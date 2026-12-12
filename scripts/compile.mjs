@@ -2,8 +2,7 @@ import { build, transform } from "esbuild"
 import { minify } from "terser"
 import { declarations } from "./declarations.mjs"
 import { brotliCompressSync } from "node:zlib"
-import { chmod } from "node:fs/promises"
-import { readFile, writeFile } from "node:fs/promises"
+import { chmod, readFile, writeFile } from "node:fs/promises"
 import { globSync } from "node:fs"
 import * as api from "../dist/index.js"
 import { embedStyles, notices } from "./standalone.mjs"
@@ -33,11 +32,11 @@ const config = {
   target: "es2022",
   legalComments: "none",
 }
-async function engine() {
+async function esm(entry, output, options) {
   const { outputFiles } = await build({
     ...config,
-    entryPoints: ["src/index.ts"],
-    external: ["katex"],
+    ...options,
+    entryPoints: [entry],
     charset: "utf8",
     minify: false,
     minifySyntax: true,
@@ -49,7 +48,7 @@ async function engine() {
     compress: { passes: 3 },
     format: { comments: false },
   })
-  await writeFile("dist/index.js", code + "\n")
+  await writeFile(output, code + "\n")
 }
 
 // Bundle Node-only code separately from the browser runtime. Assets are
@@ -70,28 +69,20 @@ async function cli() {
         ).code
   }
   await writeFile("dist/studio.br", brotliCompressSync(JSON.stringify(pages)))
-  await build({
-    ...config,
+  await esm("scripts/lyranim.mjs", "dist/cli.mjs", {
     platform: "node",
     target: "node22",
-    entryPoints: ["scripts/lyranim.mjs"],
     external: ["../dist/index.js", "../dist/showcase/index.js", "playwright", "katex"],
     define: { PACKED_STUDIO: "true" },
-    outfile: "dist/cli.mjs",
   })
   await chmod("dist/cli.mjs", 0o755)
 }
 await Promise.all([
-  engine(),
+  esm("src/index.ts", "dist/index.js", { external: ["katex"] }),
   cli(),
   build({ ...config, entryPoints: ["src/react.ts"], bundle: false, outfile: "dist/react.js" }),
   declarations([...wrappers.keys()]),
-  build({
-    ...config,
-    entryPoints: ["src/showcase/index.ts"],
-    external: ["../index.js"],
-    outfile: "dist/showcase/index.js",
-  }),
+  esm("src/showcase/index.ts", "dist/showcase/index.js", { external: ["../index.js"] }),
   build({
     ...config,
     entryPoints: ["src/index.ts"],

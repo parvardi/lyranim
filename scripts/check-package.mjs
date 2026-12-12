@@ -105,6 +105,37 @@ const p:Promise<Player>=el.ready
   command(exe, ["from-tikz", resolve("examples/projection.tex"), "-o", "scene.json"])
   assert.match(command(exe, ["to-tikz", "scene.json", "--portable"]), /\\begin\{tikzpicture\}/)
   command(exe, ["export", "scene.json", "-o", "scene.html"])
+  // Exercise the browser path only after testing the install with KaTeX
+  // alone. Playwright and React types are supplied by the host project.
+  symlinkSync(resolve("node_modules/playwright"), join(dir, "node_modules/playwright"), "dir")
+  const audit = JSON.parse(command(exe, ["audit", "scene.json", "--both-themes"]))
+  assert.equal(audit.themes, 2)
+  assert.equal(audit.failed + audit.browserErrors, 0)
+  for (const ext of ["svg", "tex"]) {
+    command(exe, ["export", "scene.json", "-o", "frame." + ext, "--time", "3.7"])
+    assert.match(
+      readFileSync(join(dir, "frame." + ext), "utf8"),
+      ext === "svg" ? /<svg/ : /\\documentclass/,
+    )
+  }
+  const frames = JSON.parse(
+    command(exe, [
+      "render-video",
+      "scene.json",
+      "-o",
+      "two.mp4",
+      "--from",
+      "1",
+      "--to",
+      "1.03",
+      "--png",
+    ]),
+  )
+  assert.deepEqual([frames.codec, frames.frames, frames.fps], ["png", 2, 60])
+  for (const n of [0, 1]) {
+    const png = readFileSync(join(dir, frames.output, "frame-00000" + n + ".png"))
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1920, 1080])
+  }
   const cli = spawn(exe, ["studio", "--port", "0", "--no-open"], { cwd: dir })
   const browser = await chromium.launch()
   try {
@@ -132,7 +163,7 @@ const p:Promise<Player>=el.ready
     await browser.close()
   }
   console.log(
-    "Installed ESM, v1 subpaths, strict declarations, CLI, Studio and offline HTML passed.",
+    "Installed ESM, v1 subpaths, strict declarations, CLI, Studio, offline HTML, two-theme audit, vector exports and 1080p60 PNGs passed.",
   )
 } finally {
   rmSync(dir, { recursive: true, force: true })

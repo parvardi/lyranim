@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
 import { parseTape, adaptTape, markup, sliders, fromTikz, toTikzTex } from "../dist/index.js"
 import { browserSession } from "./browser.mjs"
+import { studio } from "./studio.mjs"
+import { renderVideo } from "./video.mjs"
+import { standaloneHTML } from "./standalone.mjs"
 const [command, file, ...flags] = process.argv.slice(2)
 const flag = (name) => flags[flags.indexOf(name) + 1]
 function sceneFile(path) {
@@ -13,7 +16,6 @@ function sceneFile(path) {
 }
 if (command === "studio") {
   const args = process.argv.slice(3)
-  const { studio } = await import("./studio.mjs")
   await studio({
     file: file?.startsWith("--") ? undefined : file,
     port: args.includes("--port") ? Number(args[args.indexOf("--port") + 1]) : undefined,
@@ -37,7 +39,6 @@ if (command === "studio") {
   const opts = { theme, background: !flags.includes("--transparent") }
   let data
   if (command === "render-video" || format === "mp4" || format === "webm") {
-    const { renderVideo } = await import("./video.mjs")
     const seconds = (name) => (flags.includes(name) ? Number(flag(name)) : undefined)
     const result = await renderVideo(tape, output, {
       theme,
@@ -48,7 +49,6 @@ if (command === "studio") {
     })
     console.log(JSON.stringify(result))
   } else if (format === "html") {
-    const { standaloneHTML } = await import("./standalone.mjs")
     data = standaloneHTML(tape, {
       theme,
       time: flags.includes("--time") || flags.includes("--ms") ? ms / 1000 : 0,
