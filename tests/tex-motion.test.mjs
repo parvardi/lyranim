@@ -500,3 +500,81 @@ test("GPU • reject unknown unmatched transitions and text reveal modes", () =>
     }),
   )
 })
+
+const matrix = (contents) => "\\begin{pmatrix}" + contents + "\\end{pmatrix}"
+const groupCases = [
+  ["swap rows", matrix("a&b\\\\c&d"), matrix("c&d\\\\a&b"), [2, 3, 0, 1]],
+  [
+    "swap repeated labels with their rows",
+    matrix("p&q\\\\p&r"),
+    matrix("p&r\\\\p&q"),
+    [2, 3, 0, 1],
+  ],
+  ["swap columns", matrix("a&b\\\\c&d"), matrix("b&a\\\\d&c"), [1, 0, 3, 2]],
+  ["transpose", matrix("a&b\\\\c&d"), matrix("a&c\\\\b&d"), [0, 2, 1, 3]],
+  [
+    "transpose three rows",
+    matrix("1&2&3\\\\4&5&6\\\\7&8&9"),
+    matrix("1&4&7\\\\2&5&8\\\\3&6&9"),
+    [0, 3, 6, 1, 4, 7, 2, 5, 8],
+  ],
+  ["diagonal", matrix("a&b\\\\c&d"), matrix("d&b\\\\c&a"), [3, 1, 2, 0]],
+  ["wide capitals", matrix("V&W\\\\X&Y"), matrix("X&Y\\\\V&W"), [2, 3, 0, 1]],
+  ["subscript versus exponent", "x_i+x^i", "x^i+x_i", [3, 4, 2, 0, 1]],
+  ["unbraced accent arguments", "\\hat y+\\vec x", "\\vec x+\\hat y", [2, 1, 0]],
+]
+for (const [name, a, b, ids] of groupCases) {
+  test("TeX syntax • " + name, () => {
+    const diff = L.diffTex(a, b)
+    assert.deepEqual(diff.indices, ids)
+    for (const term of [diff.from, diff.to]) {
+      const markup = L.markup(term.marked)
+      assert.equal(markup.match(/\bid="ly\d+"/g)?.length, ids.length)
+    }
+  })
+  test("GPU • " + name + " keeps separate glyphs in both directions", async () => {
+    await show(scene(a, b))
+    const result = await page.evaluate(() => {
+      let minGap = Infinity,
+        minEdge = Infinity,
+        minTerms = Infinity,
+        fences = 0
+      for (let frame = 0; frame < 360; frame++) {
+        const i = frame < 180 ? frame : 359 - frame
+        p.seek(1 + i / 60)
+        const boxes = []
+        for (const el of document.querySelectorAll("[data-flip]")) {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          boxes.push(range.getBoundingClientRect())
+        }
+        minTerms = Math.min(minTerms, boxes.length)
+        const extras = []
+        for (const el of document.querySelectorAll(".mopen,.mclose")) {
+          let opacity = 1
+          for (let a = el; a; a = a.parentElement) opacity *= Number(getComputedStyle(a).opacity)
+          if (opacity > 0) {
+            const r = el.getBoundingClientRect()
+            if (r.width) {
+              extras.push(r)
+              fences++
+            }
+          }
+        }
+        boxes.forEach((q, j) => {
+          minEdge = Math.min(minEdge, q.left, q.top, 960 - q.right, 540 - q.bottom)
+          for (const r of [...boxes.slice(0, j), ...extras])
+            minGap = Math.min(
+              minGap,
+              Math.max(q.left - r.right, r.left - q.right, q.top - r.bottom, r.top - q.bottom),
+            )
+        })
+      }
+      return { minGap, minEdge, minTerms, fences }
+    })
+    assert.equal(result.minTerms, ids.length)
+    assert.ok(result.minEdge > 0, JSON.stringify(result))
+    assert.ok(result.minGap >= -0.001, JSON.stringify(result))
+    if (a.startsWith("\\begin")) assert.ok(result.fences > 0)
+  })
+}

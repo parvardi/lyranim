@@ -122,3 +122,11 @@ The first scan found four fragments below the stricter target, all on warm paper
 After reviewing the rewrite at 42–44% and 63% in 34, I applied the same treatment to the entering reasons and formulas. A justification had been readable for a moment as a different, shorter phrase. The new text scales about its authored anchor in both the browser and the print export. In the last close-ups at 45–47% and 60% in 24, and 42%, 43%, 63% and 85% in 34, I could follow each complete line as a unit. During the brief change of goal the shared prefix remains on the same baseline.
 
 The repeat scan passed 648 frames, 18,894 text fragments and 476,694 background samples, with a minimum contrast of 5.14977 to 1. I also checked the animated text against each theme's paper at 601 instants per study in 24, 28 and 34. The automated regression includes motion between the contact sheet times.
+
+## Matrix and script exchanges
+
+At 60 px I inspected a two-row exchange, a column exchange and a transposition. The first automatic row match sent both letters in each column through the same place. The transpose had the same issue on its diagonal. I opened space between the cells for the exchange, keeping the letters as individual DOM terms. The repeated p in the test matrix travels with its original row.
+
+I then inspected a three-row transposition at 10%, 25%, 50% and 90% of its transfer. With one common angle, 7 crossed 2 and 3 crossed 8. With a wider route for the long diagonal, the digits cleared one another but the returning parentheses cut through 1 and 9. They now wait until the last digit is in place. I checked the revised handover and the exchange of wide capitals. I also checked the exchange of x with a subscript and x with an exponent. The initial paths left both small letters over the plus sign. I now measure the extra room on the right of the base and move both pieces together.
+
+The automated checks compare DOM ranges with one another, the viewport and the visible delimiter boxes at 180 successive positions and on the way back. Adjacent base and script boxes can touch. The largest observed rounding error at such a join was 0.0000611 logical pixel.

@@ -11,10 +11,11 @@ type Node = {
   mode?: string
   text?: string
   name?: string
+  label?: string
   font?: string
   family?: string
   loc?: { lexer: { input: string }; start: number; end: number }
-  body?: Node | Node[]
+  body?: Node | Node[] | Node[][]
   base?: Node
   sub?: Node
   sup?: Node
@@ -35,9 +36,12 @@ export function texTree(source: string, macros: Record<string, string> = {}) {
     source,
     settings,
   )
-  function visit(n: Node, argument = false): string {
+  function visit(n: Node | Node[], argument = false): string {
+    // KaTeX arrays give us real rows. Keep the row as a subtree so two
+    // occurrences of a letter in different rows retain their neighbours.
+    if (Array.isArray(n)) return visit({ type: "row", body: n })
     const { loc, type, family } = n
-    if (!n || !type) return ""
+    if (!type) return ""
     if (
       loc &&
       n.mode === "math" &&
@@ -61,10 +65,11 @@ export function texTree(source: string, macros: Record<string, string> = {}) {
     }
     const start = tokens.length,
       parts: string[] = []
-    const child = (v?: Node | Node[], arg = false) => {
-      if (v) parts.push(Array.isArray(v) ? v.map((x) => visit(x, arg)).join(",") : visit(v, arg))
+    const child = (v?: Node["body"], arg = false) => {
+      // Retain empty positions. x_i and x^i have the same leaves.
+      parts.push(!v ? "" : Array.isArray(v) ? v.map((x) => visit(x, arg)).join(",") : visit(v, arg))
     }
-    child(n.base)
+    child(n.base, type !== "supsub")
     child(n.sub, true)
     child(n.sup, true)
     child(n.numer, true)
@@ -75,7 +80,7 @@ export function texTree(source: string, macros: Record<string, string> = {}) {
       (type !== "ordgroup" && !Array.isArray(n.body)) ||
         (type === "ordgroup" && !!loc && source[loc.start] !== "{"),
     )
-    const key = [type, n.font, n.name, n.text, ...parts].join("|")
+    const key = [type, n.font, n.name, n.label, n.text, ...parts].join("|")
     if (tokens.length - start > 1)
       groups.push({ key, indices: tokens.slice(start).map((_, i) => start + i) })
     return "(" + key + ")"
@@ -175,6 +180,8 @@ export function paintTerms(
 type Flight = {
   theta: number
   detour?: boolean
+  grid?: XY
+  right?: number
   lift: number
   clone: boolean
   width: number
@@ -197,20 +204,44 @@ function alongPath(a: Flight, t: number) {
         lerp(a.start[1], a.end[1], t),
       ]
     : arcMix(a.start, a.end, t, a.theta)
+  // In a matrix exchange, open the cell gaps in both dimensions.
+  if (a.grid) for (const k of [0, 1]) p[k] += (p[k] - a.grid[k]) * 0.44 * offsetWeight(t)
   p[1] += offsetWeight(t) * a.lift
   return p
 }
 function scaleAt(a: Flight, t: number) {
-  return lerp(a.ratio, 1, t) * (a.clone ? smooth(clamp((t - 0.058) / 0.235)) : 1)
+  return (
+    lerp(a.ratio, 1, t) *
+    (a.grid ? 1 - 0.36 * offsetWeight(t) : 1) *
+    (a.clone ? smooth(clamp((t - 0.058) / 0.235)) : 1)
+  )
 }
 /** Short moves claim their lanes first. At fixed time f the horizontal
  * positions are known. An overlap there excludes an interval of vertical
  * offsets. Merge these exclusions to find the shortest clear detour. */
 function lanes(flights: Flight[], em: number) {
   if (flights.length > 48) return
-  const ordered = [...flights].sort(
-    (a, b) => Number(a.clone) - Number(b.clone) || dist(a.start, a.end) - dist(b.start, b.end),
-  )
+  const scripts = new Map<Flight, Flight>()
+  for (const a of flights) {
+    const base = flights.find(
+      (b) =>
+        b.height > a.height * 1.2 &&
+        a.start[0] > b.start[0] &&
+        dist(b.start, a.start) < em &&
+        [0, 1].every((k) => Math.abs(b.end[k] - b.start[k] - a.end[k] + a.start[k]) < 0.05),
+    )
+    if (base) scripts.set(a, base)
+  }
+  for (const [a, b] of scripts) {
+    // Reserve the whole rigid script and base before moving its neighbours.
+    b.height = Math.max(b.height, a.height + 2 * Math.abs(a.start[1] - b.start[1]))
+    b.right = Math.max(b.right || 0, a.width / 2 + a.start[0] - b.start[0] - b.width / 2)
+  }
+  const ordered = flights
+    .filter((a) => !scripts.has(a))
+    .sort(
+      (a, b) => Number(a.clone) - Number(b.clone) || dist(a.start, a.end) - dist(b.start, b.end),
+    )
   const tracks: { at: XY; w: number; h: number }[][] = []
   for (const a of ordered) {
     a.detour = a.clone || (tracks.length > 0 && Math.abs(a.start[0] - a.end[0]) > 1.3 * em)
@@ -221,8 +252,10 @@ function lanes(flights: Flight[], em: number) {
         u = offsetWeight(t),
         s = scaleAt(a, t)
       const at = alongPath(a, t),
-        w = (a.width * s) / 2,
+        pad = ((a.right || 0) * s) / 2,
+        w = (a.width * s) / 2 + pad,
         h = (a.height * s) / 2
+      at[0] += pad
       path.push({ at, w, h })
       if (!s) continue
       for (const track of tracks) {
@@ -246,6 +279,11 @@ function lanes(flights: Flight[], em: number) {
       at[1] += a.lift * offsetWeight(f)
     })
     tracks.push(path)
+  }
+  for (const [a, b] of scripts) {
+    a.detour = b.detour
+    a.lift = b.lift
+    a.theta = b.theta
   }
 }
 // A term may include glue outside its ink. Keep the element center (link
@@ -400,7 +438,26 @@ function plan(
       height: y.height,
     })
   }
-  if (e.pathArc === undefined) lanes(flights, em)
+  if (e.pathArc === undefined) {
+    // Split a standalone matrix into individual cells for a permutation.
+    const grid = (tree: Tree) =>
+      tree.groups.some((g) => g.key.startsWith("array|") && g.indices.length === tree.tokens.length)
+    if (
+      grid(source) &&
+      grid(dest) &&
+      flights.every((a) => !a.clone) &&
+      flights.length === current.length &&
+      current.length === previous.length &&
+      flights.some((a) => dist(a.start, a.end) > em / 2)
+    ) {
+      const center: XY = [offset[0] + metrics.w / 2, offset[1] + metrics.h / 2]
+      for (const a of flights) {
+        a.grid = center
+        // A diagonal spanning more than one cell needs the outer arc.
+        a.theta = dist(a.start, a.end) > 3 * em ? 3.7 : 1.4
+      }
+    } else lanes(flights, em)
+  }
   const rules = [...old.querySelectorAll<HTMLElement>(".frac-line")].filter(
     (v) => !v.closest("[data-term]"),
   )
@@ -409,7 +466,8 @@ function plan(
       n.closest<HTMLElement>("[data-term]") ?? n.querySelector<HTMLElement>("[data-term]")
     return n.textContent && (!token || !used.has(token))
   })
-  const hold = delimiters && !e.highlight?.length ? 0.075 : 0
+  const grid = flights[0]?.grid
+  const hold = grid ? 0.1 : delimiters && !e.highlight?.length ? 0.075 : 0
   const finish = e.highlight?.length ? 0.4 : rules.length ? 0.54 : hold || 0.48
   const distance = Math.max(0, ...flights.map((v) => dist(v.start, v.end)))
   if (e.trail)
@@ -482,7 +540,17 @@ function plan(
         // Join the initial pause with zero velocity and recover the requested rate.
         if (f < 0.15) f *= (f / 0.15) * (2 - f / 0.15)
       }
-      const arrival = smooth(clamp((f - enter) / Math.min(1 - enter, e.highlight ? 0.26 : 0.36)))
+      // Delay matrix fences until every term has passed the outer arc.
+      const arrival = grid
+        ? smooth(clamp((f - 0.9) * 10))
+        : smooth(clamp((f - enter) / Math.min(1 - enter, e.highlight ? 0.26 : 0.36)))
+      if (grid) {
+        f = clamp(f / 0.9)
+        if (f > 0.85) {
+          const d = 1 - f
+          f = 1 - d * (d / 0.15) * (2 - d / 0.15)
+        }
+      }
       for (const node of fade) node.style.opacity = String(arrival)
       // Keep the new, colored proof term readable as it springs into place.
       for (const node of grow) node.style.transform = matrix(0, 0, arrival)

@@ -49,6 +49,15 @@ yield Write(cue, { duration: 0.3, ease: [1, 1, 1, 0, 0, 0] })
 
 For up to 48 matched terms the automatic path planner reserves shorter moves first. It samples 127 interior positions, finds the vertical offsets excluded by earlier glyph rectangles and takes a short clear lane when one fits within 2.25 em. A clone grows as it separates from its source. New operators wait for the previous occupant to leave. This is a sampled heuristic, so check tightly spaced or heavily scripted expressions. An explicit `pathArc` overrides the lane planner. Goal cards use a local rewrite on the available line. The common prefix stays visible while the changed subtree is replaced.
 
+A row of a KaTeX matrix is a subtree, so a repeated entry can stay with its row during an exchange. In a standalone matrix permutation, Lyranim gives neighbouring cells room by opening the grid, scaling the letters and using a wider arc for transfers longer than three em. The fences retire before the exchange and return once the entries are in place. For a large matrix leave room around the equation for the outer arcs and inspect the intermediate positions. This is a layout heuristic. Set `pathArc` to choose the trajectory explicitly.
+
+```ts
+const a = tex(String.raw`\begin{pmatrix}p&q\\p&r\end{pmatrix}`, [480, 270])
+yield TransformMatchingTex(a, String.raw`\begin{pmatrix}p&r\\p&q\end{pmatrix}`, { duration: 2 })
+```
+
+The parser distinguishes a subscript from an exponent even when both have the same source letter. If a small right-hand script and its base travel by the same vector, the planner reserves their shared footprint. The browser regression checks nine examples forward and backward at 60 Hz, including 2 × 2 and 3 × 3 transpositions, repeated rows, mixed scripts and bare accent arguments. The tolerance for two adjoining KaTeX ranges is 0.001 logical pixel.
+
 The player preflights DOM ranges including spacing and script sizes on mounting a static cue, refreshing after web fonts load. Preflight for a newly generated dynamic formula occurs on first encounter. Then each frame sets transform matrices and opacity on the same selectable text. Pausing keeps the current text live. At the endpoint the unobstructed KaTeX formula replaces the transition. Collision audits separately measure rendered boxes, including the in-flight terms.
 
 A `connect("source", "target")` arrow follows explicit `\htmlId` marks during a match. The link tracks the element's padded bounds independently of the glyph origin used for scaling. V6 dependency arrows use the same coordinates plus the classroom block offset or cinema camera. The regression in [tex-motion.test.mjs](../tests/tex-motion.test.mjs) instruments browser geometry reads over 601 forward and reverse seeks. A separate check compares endpoints with actual glyph elements to within 0.06 logical pixel during simultaneous transfer, scaling, camera and label movement. The two-block v6 fixture uses a 0.05 pixel tolerance. Classroom windowing reads the viewport before painting its visible blocks.
