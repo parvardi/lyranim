@@ -31,3 +31,26 @@ yield TransformMatchingTex(eq, String.raw`a+b=c\cdot d`, { duration: 3, trail: t
 The parser reads the pinned KaTeX syntax tree and matches the largest identical groups before individual atoms. Repeated targets can depart from one source. Supply `substitutions: { a: "z" }` for renamed atoms or `pathArc` in radians for a specific path. A displayed fraction's denominator gets a separate lower lane by default. Explicit `{{...}}` and `\htmlId{...}{...}` retain v1 precedence. Macro-generated ranges are left alone. Unmapped material (including a fraction rule) fades. The original trust and expansion limits apply to both formulas.
 
 The player preflights DOM ranges including spacing and script sizes on mounting a static cue, refreshing after web fonts load. Preflight for a newly generated dynamic formula occurs on first encounter. Then each frame sets transform matrices and opacity on the same selectable text. Pausing keeps the current text live. At the endpoint the unobstructed KaTeX formula replaces the transition. Collision audits separately measure rendered boxes, including the in-flight terms.
+
+## Plan for a moving obstacle
+
+```ts
+const layout = new TemporalLayoutSolver({ fps: 24, gap: 3 }).solve(1, t => ({
+  labels: [{ anchor: [480, 270], w: 50, h: 24, preserve: true }],
+  ink: [{ a: [144 + 800*t, 245], b: [144 + 800*t, 295], radius: 3 }]
+}))
+if (!layout.clear) throw Error(JSON.stringify(layout.unresolved))
+const [position] = layout.at(0.42)
+```
+
+The solver plans an entire track in seconds. Dynamic programming weighs displacement and speed, then a two-sided critically damped filter anticipates each crossing. Monotone Hermite interpolation stays inside the certified offset envelopes. Swept labels, fixed boxes and strokes are checked on every interval, including the smoothed result. The optional third argument to `solve` is a list of extra cue times.
+
+The guarantee is conditional. Keep the same number and order of labels, fixed boxes and line segments. With no speed bound, anchors, obstacle endpoints and box corners must move linearly between grid times, with radius bounded by its endpoint maximum. For nonlinear paths supply a valid `speedBound` in pixels per second, including changes in the obstacle envelope. The test is conservative and the candidate search is finite. Check `clear` and `unresolved` before claiming the result covers the interval. Increase the sampling rate or split the cue at topology changes when needed.
+
+The player plans direct `MoveTo` and `MoveAlongPath` cues with preferred labels in primitive-only blocks. Use continuous routes and sequential motion. Interactive edits, changing models, legacy diagrams and other unsupported blocks use live measured placement. Their sampled audit results carry no continuous guarantee.
+
+## Timing protocol
+
+`npm run benchmark` uses Chromium at 960 logical pixels. It retains the direct triangle redraw and adds a captured pointer drag, an input event on the live sum slider and a seek through the fraction transfer. Each runs for 20 warm-up and 240 measured animation callbacks with the default clock and again with Chromium’s frame cap and GPU vsync disabled. The live controls use a taller viewport to include the controls below the 960 × 540 stage. No sample is discarded after warm-up. Both the elapsed interval and synchronous handler cost are reported. The 60 FPS and 8 ms p95 gates apply to the uncapped run. Default display pacing is about 16.7 ms on a 60 Hz display. Callback throughput is not a measurement of monitor refresh or a guarantee for every device.
+
+A diagnostic with playback frozen and controls hidden produced a 17.6 ms p95 on the discrete sum slider. In a 180-frame trace all 21 slow callbacks followed values rounding to the same rectangle count. The live-control benchmark changes the goal during actual playback and includes repeated input values. CPU timing alone does not measure delivery cadence.

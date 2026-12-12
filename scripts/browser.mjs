@@ -24,11 +24,13 @@ window.at=async f=>{
  return p.audit()
 }
 </script>`
-export async function browserSession(hidpi = false) {
+export async function browserSession(hidpi = false, { unlocked = false } = {}) {
   const { chromium } = await import("playwright").catch(() => {
     throw Error("Install playwright and run npx playwright install chromium to use browser checks.")
   })
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({
+    args: unlocked ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [],
+  })
   try {
     const page = await browser.newPage({
       viewport: { width: 960, height: 540 },

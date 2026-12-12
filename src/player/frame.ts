@@ -1,3 +1,4 @@
+import { kineticLayout } from "../layout/kinetic.js"
 import { prepareTex } from "../tex/morph-v2.js"
 import { cubicData, measured } from "../geometry/arc-length.js"
 import { hexMix, type XY, add, scale, mix, sub, clamp, dist, arc, pathData } from "../math.js"
@@ -92,6 +93,7 @@ export class Frame {
   readonly notes: SVGSVGElement
   readonly uid = "ly" + serial++
   readonly macros: Record<string, string>
+  private kinetic?: ReturnType<typeof kineticLayout>
   private sizes = new Map<string, XY>()
   private legacy?: HTMLElement
   private texts = new Map<number, { el: HTMLElement; signature: string }>()
@@ -140,6 +142,38 @@ export class Frame {
       this.sizes.clear()
       for (const item of block.items)
         if (item.kind === "tex") prepareTex(this.layer, item, this.macros)
+      if (
+        block.items.some((p) => "prefer" in p && p.prefer) &&
+        block.items.some((p) => p.effects?.some((e) => e.kind === "move" || e.kind === "along"))
+      ) {
+        const spans = block.items
+          .filter((p): p is TextItem => p.kind === "text" || p.kind === "tex")
+          .map((p) => {
+            const el = html("span", "ly-type", this.layer)
+            Object.assign(el.style, {
+              visibility: "hidden",
+              fontSize: (p.size ?? (p.kind === "tex" ? 32 : 18)) + "px",
+              fontFamily: "var(--" + (p.family ?? "sans") + ")",
+              fontWeight: String(p.weight ?? 400),
+              letterSpacing: (p.tracking ?? 0) + "px",
+            })
+            if (p.kind === "tex") typeset(el, p.value, this.macros)
+            else el.textContent = p.value
+            return { el, p }
+          })
+        const sizes = new Map<TextItem, XY>()
+        for (const { el, p } of spans) {
+          const box = logicalBox(el, this.root),
+            k = p.effects?.some((e) => e.kind === "indicate") ? 1.09 : 1
+          sizes.set(p, [box.w * k, box.h * k])
+        }
+        spans.forEach(({ el }) => el.remove())
+        this.kinetic = kineticLayout(
+          block,
+          tape.blocks[tape.blocks.indexOf(block) + 1]?.start ?? tape.duration,
+          sizes,
+        )
+      }
     }
     prepare()
     if (document.fonts.status === "loading")
@@ -444,20 +478,31 @@ export class Frame {
       }
     const auto = this.entries.filter((x) => x.item.prefer)
     if (auto.length) {
-      const result = solve(
-        auto.map(({ item, box }) => ({
-          anchor: [box.x + box.w / 2, box.y + box.h / 2],
-          w: box.w,
-          h: box.h,
-          normal: item.normal,
-          gap: item.gap,
-          preserve: item.prefer === "avoid",
-        })),
-        this.ink,
-        this.entries.filter((x) => !x.item.prefer).map((x) => x.box),
-        960,
-        block.height,
-      )
+      const plan = this.kinetic
+      const offsets =
+        plan?.plan.clear && !Object.keys(state.points).length
+          ? plan.plan.offsets(t - block.start)
+          : null
+      const result =
+        offsets && plan
+          ? auto.map(({ item, box }) => {
+              const [x, y] = offsets[plan.labels.indexOf(item)]
+              return { ...box, x: box.x + x, y: box.y + y }
+            })
+          : solve(
+              auto.map(({ item, box }) => ({
+                anchor: [box.x + box.w / 2, box.y + box.h / 2],
+                w: box.w,
+                h: box.h,
+                normal: item.normal,
+                gap: item.gap,
+                preserve: item.prefer === "avoid",
+              })),
+              this.ink,
+              this.entries.filter((x) => !x.item.prefer).map((x) => x.box),
+              960,
+              block.height,
+            )
       auto.forEach((e, i) => {
         const b = (e.box = result[i])
         e.el.style.left =

@@ -87,7 +87,9 @@ export function solve(
         if (d > 0 && d < 90) force = add(force, [v[0] / d ** 2, v[1] / d ** 2])
       }
       const base = normal ? angle(normal) : norm(force) > 0.001 ? angle(force) : -Math.PI / 2
-      const candidates: { box: Box; cost: number }[] = []
+      // Defer exact stroke tests until a placement can beat the best
+      // already found. The cheap angular/radial cost is a lower bound.
+      const candidates: { box: Box; cost: number; extra?: number; ink?: Barrier[] }[] = []
       if (preserve) {
         const original = boxAt(anchor, w, h),
           pad = expand(original, 2)
@@ -108,17 +110,7 @@ export function solve(
             len = gap + r + Math.min(w / (2 * Math.abs(dx)), h / (2 * Math.abs(dy)))
           const box = boxAt(add(anchor, [dx * len, dy * len]), w, h)
           if (clipped(box, width, height, 4)) continue
-          const padded = expand(box, 3),
-            halo = expand(box, 7)
-          let hit = fixed.some((b) => overlaps(padded, b)),
-            density = 0
-          for (const segment of nearby) {
-            if (!intersects(halo, segment)) continue
-            density++
-            if (!hit && intersects(padded, segment)) hit = true
-          }
-          const cost = (hit ? 10000 : 0) + r + 14 * (1 - Math.cos(theta - base)) + density * 0.35
-          candidates.push({ box, cost })
+          candidates.push({ box, cost: r + 14 * (1 - Math.cos(theta - base)), ink: nearby })
         }
       if (!candidates.length) candidates.push({ box: boxAt(anchor, w, h), cost: 1e6 })
       return candidates.sort((a, b) => a.cost - b.cost)
@@ -129,10 +121,24 @@ export function solve(
       const i = pass % 2 ? labels.length - 1 - k : k
       let best = Infinity,
         next = result[i]
-      for (const { cost, box } of options[i]) {
+      for (const candidate of options[i]) {
+        const { cost, box, ink } = candidate
         if (cost >= best) break
+        if (candidate.extra == null && ink) {
+          const padded = expand(box, 3),
+            halo = expand(box, 7)
+          let hit = fixed.some((b) => overlaps(padded, b)),
+            density = 0
+          for (const segment of ink) {
+            if (!intersects(halo, segment)) continue
+            density++
+            if (!hit && intersects(padded, segment)) hit = true
+          }
+          candidate.extra = (hit ? 10000 : 0) + density * 0.35
+        }
         const energy =
           cost +
+          (candidate.extra ?? 0) +
           result.reduce((s, b, j) => s + (j !== i && overlaps(expand(box, 5), b) ? 1000 : 0), 0)
         if (energy < best) {
           best = energy
@@ -163,3 +169,4 @@ export function contrast(a: string, b: string) {
     y = luminance(b)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
+export * from "./temporal-solver.js"
