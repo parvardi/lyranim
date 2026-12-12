@@ -1,0 +1,319 @@
+import {
+  type XY,
+  type XYZ,
+  type Bounds,
+  add,
+  sub,
+  scale,
+  norm,
+  mix,
+  cis,
+  arc,
+  seq,
+  clamp,
+  lerp,
+  TAU,
+  round,
+  dist,
+} from "./math.js"
+import {
+  type Primitive,
+  type Timing,
+  type Color,
+  path,
+  dotAt,
+  ring,
+  tex,
+  label,
+  text,
+  progress,
+} from "./tape.js"
+import {
+  circumcircle,
+  orthocenter,
+  centroid,
+  ninePointCircle,
+  perpendicularFoot,
+  Line,
+  midpoint,
+} from "./geometry/index.js"
+import {
+  ThreeDStage,
+  torus,
+  heightField,
+  orbitCamera,
+  type Camera,
+  type Face,
+  crystalLattice,
+  fluxLine,
+} from "./spatial3d/index.js"
+import {
+  ConformalGrid,
+  expComplex,
+  square,
+  reciprocal,
+  logComplex,
+  phasors,
+} from "./complex/index.js"
+import { LinearTransformGrid, NonlinearWarpGrid, type Matrix2 } from "./discrete/index.js"
+import { riemann, type SumMode } from "./graphing/index.js"
+
+type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
+export type Model = Reactive &
+  (
+    | {
+        type: "triangle"
+        vertices: [XY, XY, XY]
+        draggable?: boolean
+        handles?: string[]
+        bounds?: Bounds
+      }
+    | {
+        type: "mesh"
+        shape: "torus" | "saddle" | "wave" | "crystal" | Face[]
+        camera?: Partial<Camera>
+        end?: Partial<Camera>
+        flux?: boolean
+      }
+    | {
+        type: "sums"
+        curve: "square" | "sine" | "bell"
+        domain: XY
+        method: SumMode
+        stretch?: number
+      }
+    | {
+        type: "conformal"
+        map: "square" | "reciprocal" | "exp" | "log"
+        domain: Bounds
+        divisions?: number
+        output?: Bounds
+      }
+    | { type: "linear"; matrix: Matrix2; warp?: number; domain?: Bounds }
+    | { type: "phasors"; sigma: number; n: number; alternating?: boolean }
+    | { type: "walk"; points: XY[]; closed?: boolean; color?: Color; trail?: boolean }
+  )
+export type State = { params: Record<string, number>; points: Record<string, XY>; orbit: XY }
+export const state = (): State => ({
+  params: Object.create(null),
+  points: Object.create(null),
+  orbit: [0, 0],
+})
+export function modelValue(m: Model, t: number, params: Record<string, number>) {
+  const [a, b] = m.range ?? [0, 1]
+  return m.slider && Object.hasOwn(params, m.slider)
+    ? params[m.slider]
+    : lerp(a, b, progress(t, m.timing))
+}
+export function expandModel(m: Model, t: number, state: State): Primitive[] {
+  const k = modelValue(m, t, state.params),
+    c = m.center,
+    s = m.scale
+  const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
+  const out: Primitive[] = []
+  switch (m.type) {
+    case "triangle": {
+      const handles = m.handles ?? ["A", "B", "C"]
+      const pts = m.vertices.map((p, i) => state.points[handles[i]] ?? p) as [XY, XY, XY]
+      const [a, b, d] = pts
+      const G = centroid(a, b, d)
+      out.push(
+        path(pts, { closed: true, color: "cyan", width: 2.5, fill: "cyan", fillOpacity: 0.055 }),
+      )
+      try {
+        const H = orthocenter(...pts),
+          O = circumcircle(...pts),
+          N = ninePointCircle(...pts)
+        if (O.radius < 2000) {
+          out.unshift(
+            ring(O.center, O.radius, { color: "muted", opacity: 0.55, width: 1.4 }),
+            ring(N.center, N.radius, { color: "amber", width: 2.5, glow: true }),
+          )
+          for (let i = 0; i < 3; i++) {
+            const P = pts[i],
+              Q = pts[(i + 1) % 3],
+              R = pts[(i + 2) % 3],
+              foot = perpendicularFoot(P, Line(Q, R))
+            out.push(path([P, foot], { color: "muted", width: 1.4, dash: "5 6", opacity: 0.85 }))
+            for (const p of [foot, midpoint(P, H), midpoint(Q, R)])
+              out.push(dotAt(p, { color: "amber", radius: 3.6 }))
+          }
+          out.push(
+            path([O.center, H], { color: "coral", width: 2 }),
+            dotAt(H, { color: "coral", glow: true }),
+            label(H, "H", { color: "coral" }),
+            dotAt(O.center, { color: "emerald" }),
+            label(O.center, "O", { color: "emerald" }),
+          )
+          out.push(tex("r_{9} = " + (N.radius / s).toFixed(3), c, { color: "amber", size: 24 }))
+        }
+      } catch {
+        out.push(text("Collinear vertices", c, { color: "coral" }))
+      }
+      pts.forEach((p, i) =>
+        out.push(
+          dotAt(p, {
+            id: handles[i],
+            draggable: m.draggable,
+            radius: 7,
+            glow: true,
+            color: "cyan",
+          }),
+          label(p, handles[i], { normal: sub(p, G), size: 21, gap: 12 }),
+        ),
+      )
+      break
+    }
+    case "mesh": {
+      const view = orbitCamera(m.camera ?? {}, m.end ?? { theta: 3.1 }, k)
+      const stage = new ThreeDStage(view, c, s).orbit(...state.orbit)
+      if (m.shape === "crystal") {
+        const cell = crystalLattice(undefined, 2)
+        for (const bond of cell.bonds)
+          out.push(
+            path(
+              bond.map((v) => stage.project(v).p),
+              { color: "cyan", opacity: 0.62, width: 1.8 },
+            ),
+          )
+        for (const { p, depth } of cell.atoms
+          .map((p) => stage.project(p))
+          .sort((a, b) => a.depth - b.depth)) {
+          const r = 9 + depth * 2
+          out.push(
+            dotAt(p, { radius: r, color: depth > 0 ? "amber" : "cyan", glow: depth > 0 }),
+            dotAt(add(p, [-r * 0.25, -r * 0.28]), { radius: r * 0.33, color: "ink", opacity: 0.8 }),
+          )
+        }
+        break
+      }
+      const faces = Array.isArray(m.shape)
+        ? m.shape
+        : m.shape === "torus"
+          ? torus(1, 0.43)
+          : m.shape === "saddle"
+            ? heightField((x, y) => 0.56 * (x * x - y * y), [-1, 1, -1, 1], 24, 24, "#61c8ff")
+            : heightField(
+                (x, y) =>
+                  (0.65 * Math.cos(5 * Math.hypot(x, y) - 3 * k)) / (1 + 2 * (x * x + y * y)),
+                [-1, 1, -1, 1],
+                26,
+                26,
+                "#b396fa",
+              )
+      const layers = stage
+        .mesh(faces)
+        .map((f) => ({
+          depth: f.depth,
+          item: path(f.points, {
+            color: (f.stroke ?? f.fill) as Color,
+            width: 0.76,
+            closed: true,
+            fill: f.fill as Color,
+          }),
+        }))
+      if (m.flux)
+        for (const phase of [0, Math.PI]) {
+          const line = fluxLine(1, 0.47, 2, 5, phase).map((v) => stage.project(v))
+          line
+            .slice(1)
+            .forEach(({ p, depth }, i) =>
+              layers.push({
+                depth: (line[i].depth + depth) / 2 + 0.015,
+                item: path([line[i].p, p], { width: 2.2, color: "amber" }),
+              }),
+            )
+        }
+      out.push(...layers.sort((a, b) => a.depth - b.depth).map((l) => l.item))
+      break
+    }
+    case "conformal": {
+      const map = { square, reciprocal, exp: expComplex, log: logComplex }[m.map]
+      for (const { vertical, lines } of new ConformalGrid(map, m.domain, m.divisions).warp(k, {
+        bounds: m.output ?? m.domain,
+        tolerance: 0.003,
+      })) {
+        for (const pts of lines)
+          out.push(
+            path(pts.map(xy), { color: vertical ? "cyan" : "amber", width: 1.65, opacity: 0.85 }),
+          )
+      }
+      break
+    }
+    case "linear": {
+      const g = LinearTransformGrid(m.matrix, k, m.domain)
+      const lines = m.warp
+        ? NonlinearWarpGrid(
+            ([x, y]) => [x + 0.45 * Math.sin(y * m.warp!), y + 0.45 * Math.sin(x * m.warp!)],
+            k,
+            m.domain,
+          )
+        : g.lines
+      for (const p of lines)
+        out.push(path(p.map(xy), { color: "cyan", width: 1.55, opacity: 0.68 }))
+      if (!m.warp) {
+        out.push(
+          path(g.polygon.map(xy), { color: "amber", width: 2, fill: "amber", fillOpacity: 0.23 }),
+        )
+        g.eigen.forEach((v) =>
+          out.push(
+            path([xy(scale(v.vector, -2)), xy(scale(v.vector, 2))], {
+              color: "violet",
+              dash: "6 5",
+              width: 2,
+            }),
+          ),
+        )
+        g.basis.forEach((v, i) =>
+          out.push(
+            path([c, xy(v)], { color: i ? "coral" : "emerald", width: 4, glow: true, arrow: true }),
+          ),
+        )
+      }
+      break
+    }
+    case "sums": {
+      const f = {
+        square: (x: number) => x * x,
+        sine: Math.sin,
+        bell: (x: number) => Math.exp(-x * x),
+      }[m.curve]
+      const cells = riemann(f, m.domain, clamp(Math.round(k), 1, 512), m.method)
+      const map = ([x, y]: XY) => xy([x, y * (m.stretch ?? 1)])
+      for (const { points } of cells.cells)
+        out.push(
+          path(points.map(map), {
+            color: "cyan",
+            width: 1.35,
+            fill: "cyan",
+            fillOpacity: 0.18,
+            closed: true,
+          }),
+        )
+      break
+    }
+    case "phasors": {
+      const pts = phasors([m.sigma, k], Math.min(4096, m.n), m.alternating).map(xy)
+      for (let i = 1; i < pts.length; i++)
+        out.push(
+          path([pts[i - 1], pts[i]], {
+            color: i % 2 ? "amber" : "cyan",
+            width: 2,
+            arrow: dist(pts[i - 1], pts[i]) > 17,
+          }),
+        )
+      out.push(dotAt(pts.at(-1)!, { color: "coral", radius: 6, glow: true }))
+      break
+    }
+    case "walk": {
+      const pts = m.closed ? [...m.points, m.points[0]] : m.points
+      const x = clamp(k) * (pts.length - 1),
+        i = Math.floor(x),
+        p = mix(pts[i], pts[i + 1] ?? pts[i], x - i)
+      if (m.trail)
+        out.push(path([...pts.slice(0, i + 1), p], { color: m.color ?? "amber", width: 2.7 }))
+      out.push(dotAt(p, { color: m.color ?? "amber", radius: s, glow: true }))
+    }
+  }
+  return out
+}
