@@ -164,9 +164,15 @@ export class TracedPath {
   }
 }
 function through(a: XY, b: XY, o: XY, valid: (p: XY) => boolean, tolerance?: number) {
+  const r = dist(a, o)
+  if (tolerance !== undefined) {
+    // The geodesic in the disk is the minor arc. Test a single chord
+    // first to avoid trigonometry for the shortest sides near the rim.
+    const q = sub(a, b)
+    if (tolerance >= r || dot(q, q) <= 4 * tolerance * (2 * r - tolerance)) return [a, b]
+  }
   const start = angle(sub(a, o)),
-    delta = mod(angle(sub(b, o)) - start, TAU),
-    r = dist(a, o)
+    delta = mod(angle(sub(b, o)) - start, TAU)
   const sweep = valid(add(o, cis(start + delta / 2, r))) ? delta : delta - TAU
   if (tolerance === undefined) return arc(o, r, start, sweep)
   // The sagitta of a span of angle h is 2r sin²(h/4). The sine

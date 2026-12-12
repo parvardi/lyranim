@@ -226,22 +226,32 @@ export class ThreeDStage {
       ] as XYZ[]
     ).map((v) => this.vector(v))
   }
-  mesh(faces: Face[]): Projection[] {
-    return faces
-      .map(({ vertices, color, wire }) => {
-        const v = vertices.map((p) => this.project(p)),
-          [a, b, c] = vertices
-        const normal = cross3(delta(b, a), delta(c, a))
-        const d = Math.hypot(...normal) ? Math.abs(dot3(unit3(normal), this.light)) : 0
-        const fill = hexMix(hexMix("#0a1633", color, 0.26 + 0.7 * d), "#ffffff", 0.32 * d ** 12)
-        return {
-          points: v.map((q) => q.p),
-          depth: v.reduce((s, w) => s + w.depth, 0) / v.length,
-          fill,
-          stroke: wire,
+  /** Cull only closed, opaque solids with outward-oriented facets.
+   * The screen right × screen down basis points towards the observer. */
+  mesh(faces: Face[], cull = false): Projection[] {
+    const sorted: Projection[] = []
+    for (const { vertices, color, wire } of faces) {
+      const points: XY[] = []
+      let depth = 0
+      for (const vertex of vertices) {
+        const v = this.project(vertex)
+        points.push(v.p)
+        depth += v.depth
+      }
+      if (cull) {
+        let area = 0
+        for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+          area += points[j][0] * points[i][1] - points[j][1] * points[i][0]
         }
-      })
-      .sort((a, b) => a.depth - b.depth)
+        if (area <= 0) continue
+      }
+      const [a, b, c] = vertices
+      const normal = cross3(delta(b, a), delta(c, a))
+      const d = Math.hypot(...normal) ? Math.abs(dot3(unit3(normal), this.light)) : 0
+      const fill = hexMix(hexMix("#0a1633", color, 0.26 + 0.7 * d), "#ffffff", 0.32 * d ** 12)
+      sorted.push({ points, depth: depth / points.length, fill, stroke: wire })
+    }
+    return sorted.sort((a, b) => a.depth - b.depth)
   }
   paint(ctx: CanvasRenderingContext2D, faces: Face[]) {
     for (const f of this.mesh(faces)) {

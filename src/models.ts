@@ -55,6 +55,9 @@ import { LinearTransformGrid, NonlinearWarpGrid, type Matrix2 } from "./discrete
 import { riemann, type SumMode } from "./graphing/index.js"
 
 export type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
+let ringMesh: Face[] | undefined,
+  saddleMesh: Face[] | undefined,
+  saddleHalves: ReturnType<typeof splitAtLevel> | undefined
 export type Model = Reactive &
   (
     | MoleculeModel
@@ -289,9 +292,9 @@ export function expandModel(
       const faces = Array.isArray(m.shape)
         ? m.shape
         : m.shape === "torus"
-          ? torus(1, 0.43, 44, 22)
+          ? (ringMesh ??= torus(1, 0.43, 44, 22))
           : m.shape === "saddle"
-            ? heightField(saddle, [-1, 1, -1, 1], 24, 24, "#61c8ff")
+            ? (saddleMesh ??= heightField(saddle, [-1, 1, -1, 1], 24, 24, "#61c8ff"))
             : heightField(
                 (x, y) =>
                   (0.65 * Math.cos(5 * Math.hypot(x, y) - 3 * k)) / (1 + 2 * (x * x + y * y)),
@@ -301,22 +304,21 @@ export function expandModel(
                 "#b396fa",
               )
       const layersOf = (faces: Face[]) =>
-        stage.mesh(faces).map((f) => ({
-          depth: f.depth,
-          item: path(f.points, {
+        stage.mesh(faces, m.shape === "torus").map((f) =>
+          path(f.points, {
             color: m.flux ? "#0F344B" : ((f.stroke ?? f.fill) as Color),
             width: m.flux ? 0.62 : 0.76,
             closed: true,
             fill: (m.flux ? hexMix(f.fill, "#073151", 0.28) : f.fill) as Color,
           }),
-        }))
+        )
       if (m.shape === "saddle" && m.tangent) {
         // A depth average cannot order intersecting facets. Split at the
         // tangent plane first, then paint each side from far to near.
-        const { above, below } = splitAtLevel(faces, 0)
+        const { above, below } = (saddleHalves ??= splitAtLevel(faces, 0))
         const upper = Math.sin(stage.camera.phi) >= 0
         const sheet = tangentPlane(saddle, [0, 0], 0.59).vertices.map((v) => stage.project(v).p)
-        out.push(...layersOf(upper ? below : above).map((l) => l.item))
+        out.push(...layersOf(upper ? below : above))
         out.push(
           path(sheet, {
             color: "amber",
@@ -326,11 +328,11 @@ export function expandModel(
             fillOpacity: 0.45,
           }),
         )
-        out.push(...layersOf(upper ? above : below).map((l) => l.item))
+        out.push(...layersOf(upper ? above : below))
         out.push(dotAt(c, { radius: 4.5, color: "amber", glow: true }))
         break
       }
-      out.push(...layersOf(faces).map((l) => l.item))
+      out.push(...layersOf(faces))
       if (m.flux) {
         // For coprime (2,5), adding π to the minor angle retraces the
         // same line. An extra traversal would obscure the dash pattern.

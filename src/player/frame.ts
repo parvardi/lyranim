@@ -101,7 +101,14 @@ export class Frame {
   private sizes = new Map<string, XY>()
   private legacy?: HTMLElement
   private texts = new Map<number, { el: HTMLElement; signature: string }>()
-  private pool: SVGPathElement[] = []
+  private pool: {
+    el: SVGPathElement
+    attrs: Record<string, string | number>
+    index?: number
+    span?: Primitive["sourceSpan"]
+    drag?: string
+    ball?: string
+  }[] = []
   private ink: Barrier[] = []
   private used = 0
   private pathsClipped: string[] = []
@@ -362,12 +369,28 @@ export class Frame {
       fill = item.fill ? resolve(this.theme, item.fill) : "none"
     if (this.auditing && fill !== "none")
       this.fills.push({ points: visible, fill, alpha: alpha * (item.fillOpacity ?? 1) * k })
-    const el = this.pool[this.used] ?? (this.pool[this.used] = svg("path", this.stage))
+    // Compare against our last paint, without reading the live DOM for
+    // every attribute of every facet. A slot may change owner on any seek.
+    const slot =
+      this.pool[this.used] ??
+      (this.pool[this.used] = {
+        el: svg("path", this.stage),
+        attrs: {},
+      })
     this.used++
-    this.source(el)
-    if (item.ball) el.dataset.ball = fill
-    else if (el.dataset.ball) delete el.dataset.ball
-    attr(el, {
+    const el = slot.el
+    if (slot.index !== this.sourceIndex || slot.span !== this.span) {
+      slot.index = this.sourceIndex
+      slot.span = this.span
+      this.source(el)
+    }
+    const ball = item.ball ? fill : undefined
+    if (slot.ball !== ball) {
+      slot.ball = ball
+      if (ball) el.dataset.ball = ball
+      else delete el.dataset.ball
+    }
+    const attrs: Record<string, string | number> = {
       d: geometry.cubics?.length
         ? cubicData(geometry.cubics, geometry.closed)
         : pathData(visible, geometry.closed),
@@ -380,13 +403,15 @@ export class Frame {
       opacity: alpha,
       "stroke-dasharray": item.dash ?? "none",
       filter: item.glow && this.theme === "obsidian-cinema" ? "url(#" + this.uid + ")" : "none",
-    })
-    if (id) {
-      el.dataset.drag = id
-      el.style.pointerEvents = "all"
-    } else {
-      delete el.dataset.drag
-      el.style.pointerEvents = ""
+    }
+    for (const key in attrs)
+      if (attrs[key] !== slot.attrs[key]) el.setAttribute(key, String(attrs[key]))
+    slot.attrs = attrs
+    if (slot.drag !== id) {
+      slot.drag = id
+      if (id) el.dataset.drag = id
+      else delete el.dataset.drag
+      el.style.pointerEvents = id ? "all" : ""
     }
     if (this.barriersEnabled) {
       if (width || item.fill) {
@@ -738,7 +763,7 @@ export class Frame {
         }
       }
     }
-    while (this.pool.length > this.used) this.pool.pop()!.remove()
+    while (this.pool.length > this.used) this.pool.pop()!.el.remove()
     this.annotate(t, notes)
   }
   annotate(t: number, notes: Stroke[]) {
@@ -798,7 +823,7 @@ export class Frame {
     const result = collisions(boxes, this.ink, 960, this.block.height)
     if (this.root.closest(".ly-cinema") && this.block.focus?.length) {
       const view = this.root.closest(".ly-viewport")!.getBoundingClientRect()
-      for (const el of [...this.entries.map((e) => e.el), ...this.pool]) {
+      for (const el of [...this.entries.map((e) => e.el), ...this.pool.map((p) => p.el)]) {
         const b = el.getBoundingClientRect()
         if (
           b.left < view.left - 0.1 ||

@@ -446,3 +446,59 @@ test("classroom • revealing an earlier line preserves reading order and later 
     ["abcd", true],
   ])
 })
+
+test("SVG pool restores drag, ink style, ball shading and inspector source on reverse seek", async () => {
+  const fade = [{ kind: "fade", start: 1, duration: 1 }]
+  await show(
+    tape(
+      L.dotAt([200, 220], {
+        id: "v",
+        color: "cyan",
+        draggable: true,
+        sourceSpan: { start: 17, end: 53 },
+        effects: fade,
+      }),
+      L.ring([300, 230], 24, {
+        ball: true,
+        width: 0,
+        fill: "amber",
+        sourceSpan: { start: 64, end: 90 },
+        effects: [{ kind: "fade", start: 2, duration: 1 }],
+      }),
+      L.path(
+        [
+          [230, 310],
+          [530, 300],
+        ],
+        { color: "violet", width: 3, dash: "2 5", glow: true },
+      ),
+    ),
+  )
+  const [dot, ball, line, reverseBall, reverseDot] = await page.evaluate(() => {
+    const first = document.querySelector(".ly-frame > svg > path")
+    return [0, 2, 4, 2, 0].map((t) => {
+      p.seek(t)
+      if (first !== document.querySelector(".ly-frame > svg > path")) throw Error("Replaced slot")
+      return {
+        ...first.dataset,
+        pointer: first.style.pointerEvents,
+        fill: first.getAttribute("fill"),
+        stroke: first.getAttribute("stroke"),
+        dash: first.getAttribute("stroke-dasharray"),
+        d: first.getAttribute("d"),
+        filter: first.getAttribute("filter"),
+      }
+    })
+  })
+  assert.deepEqual([dot.drag, dot.pointer, dot.item, dot.source], ["v", "all", "0", "17:53"])
+  assert.deepEqual([ball.drag, ball.pointer, ball.item, ball.source], [undefined, "", "1", "64:90"])
+  assert.ok(ball.ball)
+  assert.match(ball.fill, /^url\(/)
+  assert.deepEqual(
+    [line.drag, line.pointer, line.item, line.source, line.ball, line.dash, line.fill],
+    [undefined, "", "2", undefined, undefined, "2 5", "none"],
+  )
+  assert.match(line.filter, /^url\(/)
+  assert.deepEqual(reverseBall, ball)
+  assert.deepEqual(reverseDot, dot)
+})

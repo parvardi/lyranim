@@ -48,17 +48,15 @@ export function mod(x: number, m: number) {
   return ((x % m) + m) % m
 }
 export const round = (x: number) => Math.round(x * 1000) / 1000
-export const pathData = (pts: XY[], close = false) =>
-  pts.length
-    ? "M" +
-      pts
-        .map(([x, y]) => {
-          finite(x, y)
-          return round(x) + " " + round(y)
-        })
-        .join("L") +
-      (close ? "Z" : "")
-    : ""
+export const pathData = (pts: XY[], close = false) => {
+  let d = ""
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y] = pts[i]
+    finite(x, y)
+    d += (i ? "L" : "M") + round(x) + " " + round(y)
+  }
+  return close && d ? d + "Z" : d
+}
 export function hexMix(a: string, b: string, t: number) {
   return (
     "#" +

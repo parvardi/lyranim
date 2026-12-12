@@ -4,7 +4,6 @@ import {
   type Honeycomb,
   diskGeodesic,
   hyperbolicTessellation,
-  mobiusWalk,
   geodesicPoint,
   diskIsometry,
   sphericalTriangle,
@@ -36,26 +35,70 @@ export type WorldModel =
       | { type: "tusi"; spatial?: boolean; turns?: number }
     ))
 
-const tilings = new WeakMap<WorldModel, Honeycomb>()
+// Group adjacent geodesics once, before any camera motion. Each side
+// belongs to exactly one trail. Splits at odd vertices avoid retracing.
+function planTiling(h: Honeycomb) {
+  const levels = new Map<number, number>()
+  for (const tile of h.tiles)
+    for (const i of tile.indices) if (!levels.has(i)) levels.set(i, tile.layer)
+  const groups = new Map<number, Map<number, Set<number>>>()
+  for (const [a, b] of h.edges) {
+    const i = levels.get(a)!,
+      j = levels.get(b)!
+    const depth = i === 0 && j === 0 ? -1 : Math.min(i, j)
+    let adj = groups.get(depth)
+    if (!adj) groups.set(depth, (adj = new Map()))
+    for (const [u, v] of [
+      [a, b],
+      [b, a],
+    ]) {
+      let links = adj.get(u)
+      if (!links) adj.set(u, (links = new Set()))
+      links.add(v)
+    }
+  }
+  const trails: { ids: number[]; depth: number }[] = []
+  for (const [depth, adj] of groups) {
+    for (const odd of [true, false])
+      for (const [v, links] of adj) {
+        while (links.size && (!odd || links.size % 2)) {
+          const ids = [v]
+          let i = v
+          while (adj.get(i)!.size) {
+            const next = adj.get(i)!.values().next().value!
+            adj.get(i)!.delete(next)
+            adj.get(next)!.delete(i)
+            ids.push((i = next))
+          }
+          trails.push({ ids, depth })
+        }
+      }
+  }
+  return { h, trails }
+}
+const tilings = new WeakMap<WorldModel, ReturnType<typeof planTiling>>()
 function tiling(m: Extract<WorldModel, { type: "honeycomb" }>, c: XY, s: number, k: number) {
-  let h = tilings.get(m)
-  if (!h) tilings.set(m, (h = hyperbolicTessellation(m.p, m.q, m.layers ?? 2)))
+  let plan = tilings.get(m)
+  if (!plan) tilings.set(m, (plan = planTiling(hyperbolicTessellation(m.p, m.q, m.layers ?? 2))))
+  const { h, trails } = plan
   const target = m.target ?? [0.46, -0.18],
     theta = (m.rotation ?? 0) * k
   const at = geodesicPoint([0, 0], target, k)
-  const g = mobiusWalk(h, target, k, theta)
   const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
+  const points = h.vertices.map((z) => diskIsometry(z, at, theta))
+  function trail(ids: number[]) {
+    const ps = [xy(points[ids[0]])]
+    for (let i = 1; i < ids.length; i++) {
+      const edge = diskGeodesic(points[ids[i - 1]], points[ids[i]], 0.08 / s)
+      for (let j = 1; j < edge.length; j++) ps.push(xy(edge[j]))
+    }
+    return ps
+  }
   const out: Primitive[] = [ring(c, s, { width: 0, fill: "cyan", fillOpacity: 0.045 })]
-  const first = new Set(g.tiles[0].indices)
-  const level = new Map<number, number>()
-  for (const tile of g.tiles) {
-    for (const i of tile.indices) if (!level.has(i)) level.set(i, tile.layer)
+  for (const tile of h.tiles) {
     if (tile.layer > 1) continue
-    const tilePath = tile.vertices.flatMap((a, i) =>
-      diskGeodesic(a, tile.vertices[(i + 1) % m.p], 0.08 / s).map(xy),
-    )
     out.push(
-      path(tilePath, {
+      path(trail([...tile.indices, tile.indices[0]]), {
         closed: true,
         width: 0,
         fill: tile.layer ? "cyan" : "amber",
@@ -63,17 +106,12 @@ function tiling(m: Extract<WorldModel, { type: "honeycomb" }>, c: XY, s: number,
       }),
     )
   }
-  for (const [a, b] of g.edges) {
-    const z = g.vertices[a],
-      w = g.vertices[b],
-      main = first.has(a) && first.has(b),
-      i = Math.min(level.get(a)!, level.get(b)!)
-    const alpha = clamp((1 - Math.min(norm(z), norm(w))) * 10, 0.22, 1)
+  for (const { ids, depth: i } of trails) {
     out.push(
-      path(diskGeodesic(z, w, 0.08 / s).map(xy), {
-        color: main ? "amber" : i <= 1 ? "cyan" : "violet",
-        width: main ? 2.7 : Math.max(0.85, 1.95 - 0.28 * i),
-        opacity: main ? 1 : alpha * (i <= 1 ? 0.93 : 0.72),
+      path(trail(ids), {
+        color: i < 0 ? "amber" : i <= 1 ? "cyan" : "violet",
+        width: i < 0 ? 2.7 : Math.max(0.85, 1.95 - 0.28 * i),
+        opacity: i < 0 ? 1 : i <= 1 ? 0.93 : Math.max(0.48, 1.03 - 0.14 * i),
       }),
     )
   }
@@ -81,7 +119,11 @@ function tiling(m: Extract<WorldModel, { type: "honeycomb" }>, c: XY, s: number,
   out.push(
     path(trace, { dash: "3 6", width: 1.6, color: "ink", opacity: 0.86 }),
     ring(c, s, { color: "muted", width: 1.5 }),
-    dotAt(xy(g.tiles[0].center), { color: "amber", radius: 5, glow: true }),
+    dotAt(xy(diskIsometry(h.tiles[0].center, at, theta)), {
+      color: "amber",
+      radius: 5,
+      glow: true,
+    }),
     dotAt(c, { color: "ink", radius: 4 }),
   )
   return out

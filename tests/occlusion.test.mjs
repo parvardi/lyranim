@@ -333,3 +333,33 @@ test("Sphere • resolve an inward direction 1e-8 behind the limb", () => {
   assert.ok(eye.back(L.unit3([1, 0, -1e-8])))
   assert.ok(!eye.back(L.unit3([1, 0, 1e-8])))
 })
+
+for (const projection of ["orthographic", "perspective"])
+  test("Closed-solid culling preserves the front of every torus facet • " + projection, () => {
+    const faces = L.torus(1, 0.43, 44, 22)
+    for (const [theta, phi] of [
+      [0.33, 0.42],
+      [2.1, -0.72],
+      [0.9, 1.21],
+      [1.1, 0.01],
+    ]) {
+      const stage = new L.ThreeDStage({ theta, phi, gamma: 0.47, projection, focal: 4.2 })
+      const direction = [
+        Math.sin(theta) * Math.cos(phi),
+        Math.cos(theta) * Math.cos(phi),
+        Math.sin(phi),
+      ]
+      const visible = faces.filter(({ vertices: [a, b, c] }) => {
+        const n = L.cross3(L.add3(b, L.scale3(a, -1)), L.add3(c, L.scale3(a, -1)))
+        const ray =
+          projection === "perspective"
+            ? L.add3(L.scale3(direction, 4.2), L.scale3(a, -1))
+            : direction
+        return L.dot3(n, ray) > 0
+      })
+      const front = stage.mesh(faces, true)
+      assert.deepEqual(front, stage.mesh(visible))
+      assert.equal(stage.mesh(faces).length, 44 * 22)
+      assert.ok(visible.length > 300 && visible.length < 600)
+    }
+  })

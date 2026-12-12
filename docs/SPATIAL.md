@@ -54,3 +54,7 @@ For an arc of radius *r*, `diskGeodesic(a,b,tolerance)` chooses an angular step 
 For a [regular tiling](https://link.springer.com/content/pdf/10.1007/JHEP06%282016%29145.pdf#page=14) the initial p-gon has angle 2π/q. Reflecting in each side constructs adjacent tiles. Every edge is stored once. A neighbour index of −1 marks the finite patch boundary. Stop before 8,192 tiles, 65,536 vertices or a distance of 1e−9 from the ideal boundary. `Mobius.disk` maps its center to zero before rotation. `Mobius.halfPlane` accepts a real matrix of positive determinant.
 
 The live models `sphere` (with `construction` set to `medians`, `polar`, `triangle` or `lunes`), `stereographic`, `tusi` and `honeycomb` accept the usual timing, center, scale and optional slider. Set `spatial: true` for a rolling sphere. Drag empty space to orbit a spatial model. The timing function controls playback and the slider supplies a model value directly.
+
+### Mesh rendering
+
+For a closed, opaque solid with outward-oriented planar facets, `stage.mesh(faces, true)` discards back-facing polygons by their projected orientation. The default keeps both sides. This shortcut is useful on the torus. Keep both sides on open sheets and split intersecting surfaces or use the depth buffer. The live honeycomb precomputes trails of adjacent edges of the same weight. When the disk moves the geometry of every arc is recomputed, including edges very near the rim.

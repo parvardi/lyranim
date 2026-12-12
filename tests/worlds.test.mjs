@@ -369,3 +369,42 @@ test("Disk geodesic validates the pixel budget and preserves a radial segment", 
   for (const t of [0, -0.1, NaN, Infinity])
     assert.throws(() => L.diskGeodesic([0.1, 0.2], [0.3, 0.4], t), RangeError)
 })
+
+for (const [p, q, layers] of [
+  [7, 3, 4],
+  [4, 5, 2],
+  [3, 7, 3],
+  [5, 4, 0],
+])
+  test("Hyperbolic trails draw every geodesic exactly once • " + [p, q, layers], () => {
+    const h = L.hyperbolicTessellation(p, q, layers)
+    const target = [0.425, 0.12],
+      rotation = 0.6,
+      s = 208
+    const m = {
+      type: "honeycomb",
+      p,
+      q,
+      layers,
+      target,
+      rotation,
+      scale: s,
+      center: [254, 284],
+      timing: { start: 0, duration: 1, ease: "linear" },
+    }
+    for (const t of [0.86, 0, 1, 0.42]) {
+      const g = L.mobiusWalk(h, target, t, rotation * t)
+      const xy = ([x, y]) => [254 + s * x, 284 - s * y]
+      const key = ([x, y]) => [x.toFixed(6), y.toFixed(6)].join(" ")
+      const segments = (ps) => ps.slice(1).map((b, i) => [key(ps[i]), key(b)].sort().join("/"))
+      const expected = g.edges.flatMap(([i, j]) =>
+        segments(L.diskGeodesic(g.vertices[i], g.vertices[j], 0.08 / s).map(xy)),
+      )
+      const trails = L.expandModel(m, t, L.state()).filter(
+        (item) => item.kind === "path" && !item.closed && !item.dash,
+      )
+      const actual = trails.flatMap((item) => segments(item.points))
+      assert.deepEqual(actual.sort(), expected.sort())
+      assert.ok(trails.length < g.edges.length)
+    }
+  })
