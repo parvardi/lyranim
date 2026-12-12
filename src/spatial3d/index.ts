@@ -214,21 +214,49 @@ export class ThreeDStage {
       }
     }
   }
+  /** Split a spherical polyline at the true apparent horizon. */
+  spherePath(points: XYZ[]) {
+    const rim = this.camera.projection === "perspective" ? 1 / this.camera.focal : 0
+    if (rim >= 1) throw RangeError("Camera must be outside the sphere")
+    const groups: { back: boolean; points: XY[] }[] = []
+    for (let i = 0; i < points.length; i++) {
+      const q = unit3(points[i]),
+        { p, depth } = this.project(q),
+        back = depth < rim
+      const prev = groups.at(-1)
+      if (!prev) groups.push({ back, points: [] })
+      else if (prev.back !== back) {
+        let a = unit3(points[i - 1]),
+          b = q
+        for (let j = 0; j < 30; j++) {
+          const mid = unit3(add3(a, b))
+          if (this.project(mid).depth < rim === back) b = mid
+          else a = mid
+        }
+        const horizon = this.project(b).p
+        prev.points.push(horizon)
+        groups.push({ back, points: [horizon] })
+      }
+      groups.at(-1)!.points.push(p)
+    }
+    return groups
+  }
   sphericalTriangle(tri: SphericalTriangle) {
     const rim = this.camera.projection === "perspective" ? 1 / this.camera.focal : 0
-    const arcs = tri.flatMap((p, i) => {
-      const groups: { back: boolean; points: XY[] }[] = []
-      for (const q of greatCircle(p, tri[(i + 1) % 3])) {
-        const { depth, p } = this.project(q),
-          back = depth < rim,
-          prev = groups.at(-1)
-        if (!prev || back !== prev.back)
-          groups.push({ back, points: prev ? [prev.points.at(-1)!] : [] })
-        groups.at(-1)!.points.push(p)
-      }
-      return groups
-    })
+    const arcs = tri.flatMap((p, i) => this.spherePath(greatCircle(p, tri[(i + 1) % 3])))
     const radius = this.zoom / Math.sqrt(1 - rim * rim)
-    return { radius, arcs, shade: arcs.flatMap((g) => g.points) }
+    // Sector boundaries live in the tangent plane, then map back to the unit sphere.
+    const wedges = tri.map((v, i) => {
+      const a = unit3(v)
+      const tangent = (b: XYZ) => unit3(delta(b, scale3(a, dot3(a, b))))
+      const u = tangent(tri[(i + 1) % 3]),
+        w = tangent(tri[(i + 2) % 3])
+      return [
+        this.project(a).p,
+        ...greatCircle(u, w, 24).map((d) => this.project(unit3(add3(a, scale3(d, 0.16)))).p),
+        this.project(a).p,
+      ]
+    })
+    return { radius, arcs, shade: arcs.flatMap((g) => g.points), wedges }
   }
 }

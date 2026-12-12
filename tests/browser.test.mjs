@@ -1,0 +1,320 @@
+import { test, before, after } from "node:test"
+import assert from "node:assert/strict"
+import { gzipSync } from "node:zlib"
+import { browserSession } from "../scripts/browser.mjs"
+import { showcase } from "../dist/showcase/index.js"
+import * as L from "../dist/index.js"
+let s, page
+before(async () => {
+  s = await browserSession()
+  page = s.page
+  page.setDefaultTimeout(5000)
+})
+after(async () => {
+  await s?.close()
+  assert.deepEqual(s?.errors, [])
+})
+const show = (t, options = {}) => page.evaluate(async ([t, o]) => window.load(t, o), [t, options])
+const tape = (...items) => ({
+  version: 1,
+  title: "Geometry",
+  duration: 5,
+  blocks: [{ id: "main", height: 540, start: 0, items }],
+})
+const straight = L.path(
+  [
+    [50, 270],
+    [880, 270],
+  ],
+  { color: "cyan" },
+)
+for (const t of showcase)
+  test("visual • " + t.title, async () => {
+    assert.ok(gzipSync(JSON.stringify(t)).length < 45000)
+    await show(t)
+    const samples = await page.evaluate(async () => {
+      const out = []
+      for (const k of [0.15, 0.45, 0.75, 1]) {
+        const r = await at(k)
+        out.push({
+          errors: [...r.clipped, ...r.overlaps, ...r.broken, ...r.contrast],
+          math: document.querySelectorAll(".katex").length,
+          boxes: r.boxes.length,
+        })
+      }
+      return out
+    })
+    for (const x of samples) {
+      assert.deepEqual(x.errors, [])
+      assert.ok(x.math > 0)
+      assert.ok(x.boxes >= 3)
+    }
+    const last = await page.screenshot()
+    await page.evaluate(() => p.seek(1.5))
+    const first = await page.screenshot()
+    assert.notDeepEqual(first, last)
+    assert.equal(last.readUInt32BE(16), 960)
+    assert.equal(last.readUInt32BE(20), 540)
+    assert.ok(last.length > 7000)
+  })
+for (const [reason, items] of [
+  ["overlaps", [L.tex("x"), L.text("wrong", [480, 270])]],
+  ["overlaps", [L.tex("x"), straight]],
+  ["clipped", [L.tex("wide", [2, 5])]],
+  [
+    "clipped",
+    [
+      L.path([
+        [-1, 0],
+        [1, 3],
+      ]),
+    ],
+  ],
+  ["broken", [L.tex("\\undefinedXYZ")]],
+  ["contrast", [L.text("dark", [100, 300], { color: "#242428" })]],
+])
+  test("audit rejects " + reason + " • " + items.map((x) => x.kind).join("+"), async () => {
+    await show(tape(...items))
+    assert.ok((await page.evaluate(() => p.audit()))[reason].length)
+  })
+test("motion • duplicate FLIP destinations share one source", async () => {
+  const a = L.tex("{{x}}({{y}}+{{z}})")
+  const t = L.scene("Split", function* () {
+    yield L.TransformMatchingTex(a, "{{x}}{{y}}+{{x}}{{z}}", { pathArc: 1.4 })
+  })
+  await show(t)
+  const r = await page.evaluate(async () => {
+    await at(0.5)
+    const xs = [...document.querySelectorAll('[data-flip="ly0"]')]
+    return xs.map((x) => [x.getBoundingClientRect().x, x.getBoundingClientRect().y])
+  })
+  assert.equal(r.length, 2)
+  assert.ok(r[1][0] > r[0][0] + 8)
+  assert.notEqual(r[0][1], r[1][1])
+})
+test("math • actual mouse selection, copy affordance and LaTeX", async () => {
+  await show(tape(L.tex("\\htmlId{abcd}{abcd}")))
+  const token = page.locator('[data-term="abcd"]')
+  const b = await token.boundingBox()
+  await page.mouse.move(b.x + 1, b.y + b.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2, { steps: 10 })
+  await page.mouse.up()
+  assert.match(await page.evaluate(() => getSelection().toString()), /bc/)
+  await token.click()
+  assert.ok(await page.locator(".ly-copy").isVisible())
+  assert.equal(await page.locator(".ly-type").getAttribute("data-latex"), "{abcd}")
+})
+test("motion • cancellation and dependency arrow on seek", async () => {
+  await show(showcase[23], { time: 9.85 })
+  assert.equal(await page.locator(".ly-cancel").count(), 2)
+  assert.ok((await page.locator(".ly-frame > svg:first-child > path").count()) >= 3)
+  await page.evaluate(() => p.seek(1))
+  assert.equal(await page.locator(".ly-cancel").count(), 0)
+})
+test("layout • automatic label clears curve", async () => {
+  await show(tape(straight, L.label([400, 270], "A")))
+  assert.deepEqual(await page.evaluate(() => p.audit().overlaps), [])
+})
+test("tracker • slider updates discrete count", async () => {
+  await show(showcase[1], { controls: true })
+  const count = () => page.locator(".ly-frame > svg:first-child > path").count()
+  await page.evaluate(() => p.setSlider("N", 7))
+  const n = await count()
+  await page.evaluate(() => p.setSlider("N", 30))
+  assert.equal((await count()) - n, 23)
+})
+test("3D • pointer orbit changes projection", async () => {
+  await show(showcase[21], { time: 4 })
+  const shape = page.locator(".ly-frame > svg:first-child > path").nth(5)
+  const before = await shape.getAttribute("d")
+  await page.mouse.move(245, 270)
+  await page.mouse.down()
+  await page.mouse.move(301, 300)
+  await page.mouse.up()
+  assert.notEqual(await shape.getAttribute("d"), before)
+})
+test("construction • pointer recomputes nine-point radius", async () => {
+  await show(showcase[12], { time: 9 })
+  const before = await page.locator('[data-latex^="r_"]').getAttribute("data-latex")
+  await page.mouse.move(235, 134)
+  await page.mouse.down()
+  await page.mouse.move(245, 162, { steps: 4 })
+  await page.mouse.up()
+  const after = await page.locator('[data-latex^="r_"]').getAttribute("data-latex")
+  assert.notEqual(after, before)
+  assert.deepEqual(await page.evaluate(() => p.state.points.A), [245, 162])
+})
+test("classroom • manual detach, ink anchoring, undo and snap", async () => {
+  const t = tape(L.tex("x"))
+  t.blocks.push({ id: "two", start: 2, height: 540, items: [L.tex("y")] })
+  await show(t, { mode: "classroom", controls: true })
+  await page.locator(".ly-viewport").dispatchEvent("wheel", { deltaY: 200 })
+  await page.evaluate(() => p.seek(3))
+  assert.equal(await page.locator(".ly-viewport").evaluate((el) => el.scrollTop), 0)
+  await page.locator(".ly-live").click()
+  assert.equal(await page.locator(".ly-viewport").evaluate((el) => el.scrollTop), 540)
+  await page.getByText("Pen", { exact: true }).click()
+  await page.mouse.move(75, 85)
+  await page.mouse.down()
+  await page.mouse.move(130, 129, { steps: 5 })
+  await page.mouse.up()
+  const note = await page.evaluate(() => p.notes[0])
+  assert.equal(note.blockId, "two")
+  assert.deepEqual(note.points[0], { localX: 75, localY: 85 })
+  await page.getByText("Undo", { exact: true }).click()
+  assert.equal(await page.evaluate(() => p.notes.length), 0)
+})
+test("classroom • no zoom drift, appends blocks and virtualizes offscreen rows", async () => {
+  const t = tape(L.tex("x"))
+  t.blocks[0].focus = [{ center: [410, 240], zoom: 1.5, start: 0, duration: 1 }]
+  await show(t, { mode: "classroom" })
+  const data = await page.evaluate(() => {
+    for (let i = 1; i < 8; i++)
+      p.append({ id: "b" + i, height: 540, start: i * 5, items: [L.tex(String(i))] }, (i + 1) * 5)
+    p.seek(37, true)
+    return [
+      document.querySelector(".ly-frame").getBoundingClientRect().width,
+      document.querySelectorAll(".ly-frame").length,
+      document.querySelector(".ly-page").scrollHeight,
+    ]
+  })
+  assert.equal(data[0], 960)
+  assert.ok(data[1] < 8)
+  assert.equal(data[2], 4320)
+})
+test("worksheet • TeX and self-contained SVG preserve math", async () => {
+  await show(tape(straight, L.tex("\\frac{1}{2}", [400, 100])))
+  const result = await page.evaluate(async () => {
+    const s = await p.exportPage("svg"),
+      tex = await p.exportPage("tex")
+    const svg = new DOMParser().parseFromString(s, "image/svg+xml")
+    return {
+      tex,
+      svg: !!svg.querySelector("foreignObject .katex"),
+      font: s.includes("base64,"),
+      error: svg.querySelector("parsererror")?.textContent,
+    }
+  })
+  assert.match(result.tex, /frac\{1\}/)
+  assert.match(result.tex, /tikzpicture/)
+  assert.equal(result.error, undefined)
+  assert.ok(result.svg)
+  assert.ok(result.font)
+})
+test("worksheet • browser print PDF contains all frames", async () => {
+  await show(showcase[2])
+  let bytes
+  await page.exposeFunction("capturePDF", async () => {
+    bytes = await page.pdf({ printBackground: true })
+  })
+  await page.evaluate(async () => {
+    window.print = window.capturePDF
+    await p.exportPage("pdf")
+  })
+  assert.equal(await page.locator(".ly-paper").count(), 0)
+  assert.ok(bytes.length > 5000)
+  assert.equal(bytes.subarray(0, 4).toString(), "%PDF")
+})
+test("v6 • original chapter input renders terms and animated strokes", async () => {
+  const legacy = {
+    version: 6,
+    viewport: { width: 960 },
+    title: "v6",
+    source: "https://example.org",
+    chapterId: "v6",
+    durationMs: 3000,
+    continuity: { macros: {}, colors: {} },
+    blocks: [
+      { id: "a", height: 270, title: "Term", kind: "latex_derivation", tex: "\\htmlId{abc}{a}+b" },
+    ],
+    timeline: [
+      { blockId: "a", action: "reveal_block", tStartMs: 0, tEndMs: 3000 },
+      { blockId: "a", action: "highlight_terms", termIds: ["abc"], tStartMs: 100, tEndMs: 3000 },
+      { blockId: "a", action: "draw_anchored_stroke", strokeId: "line", tStartMs: 0, tEndMs: 1500 },
+    ],
+    strokes: [
+      {
+        id: "line",
+        blockId: "a",
+        color: "#ffffff",
+        width: 3,
+        points: [
+          { localX: 100, localY: 200 },
+          { localX: 200, localY: 200 },
+        ],
+      },
+    ],
+  }
+  await show(legacy, { time: 0.75 })
+  assert.equal(await page.locator(".ly-focus").count(), 1)
+  assert.equal(await page.locator(".ly-notes path").getAttribute("d"), "M100 200L150 200")
+})
+
+test("morph preserves live DOM token identity", async () => {
+  await show(showcase[23])
+  assert.ok(
+    await page.evaluate(() => {
+      p.seek(3)
+      const token = document.querySelector("[data-flip]")
+      const range = document.createRange()
+      range.selectNodeContents(token)
+      window.getSelection().removeAllRanges()
+      window.getSelection().addRange(range)
+      p.seek(3.25)
+      return token.isConnected && window.getSelection().toString() === "x"
+    }),
+  )
+})
+test("contrast accounts for coloured fills", async () => {
+  const box = L.path(
+    [
+      [50, 20],
+      [800, 20],
+      [800, 400],
+      [50, 400],
+    ],
+    { fill: "ink", closed: true },
+  )
+  await show(tape(box, L.tex("x")))
+  assert.deepEqual(await page.evaluate(() => p.audit().contrast), ["x"])
+})
+test("cinema detects focus clipping", async () => {
+  const t = tape(L.tex("x", [50, 50]))
+  t.blocks[0].focus = [{ start: 0, duration: 1, center: [480, 270], zoom: 2 }]
+  await show(t, { time: 2 })
+  assert.ok((await page.evaluate(() => p.audit().clipped)).length)
+})
+test("print palette remains readable", async () => {
+  await show(showcase[23], { theme: "warm-monograph", time: 10 })
+  assert.deepEqual(await page.evaluate(() => p.audit().contrast), [])
+})
+test("canvas mesh has opaque centre", async () => {
+  const pixel = await page.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    const ctx = canvas.getContext("2d")
+    new L.ThreeDStage({ phi: 1 }, [100, 60], 40).paint(
+      ctx,
+      L.heightField(() => 0, [-1, 1, -1, 1], 5),
+    )
+    return ctx.getImageData(100, 60, 1, 1).data[3]
+  })
+  assert.equal(pixel, 255)
+})
+test("adaptive subdivision keeps equation identity across slider sweeps", async () => {
+  await show(showcase[7], { time: 10 })
+  const stable = await page.evaluate(() => {
+    const equation = document.querySelector("[data-latex]")
+    for (const x of [0, 0.5, 1, 0.37, 0, 1]) {
+      p.setSlider("alpha", x)
+      if (
+        !equation.isConnected ||
+        equation.dataset.latex !== "f(z)=z^2" ||
+        p.audit().clipped.length
+      )
+        return false
+    }
+    return true
+  })
+  assert.equal(stable, true)
+})

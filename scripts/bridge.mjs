@@ -84,7 +84,20 @@ try {
           (el) => el.dataset.block === b.id,
         )
         if (!f || f.getBoundingClientRect().width !== 960) throw Error("Missing block " + b.id)
+        const review = p.audit()
+        if (review.overlaps.length || review.clipped.length)
+          errors.push([b.id, review.overlaps.slice(0, 2), review.clipped])
         const q = b.items[0].block
+        if (q.tikz)
+          for (const s of L.sliders(q.tikz)) {
+            for (let v = s.min; v <= s.max + 1e-9; v += s.step) {
+              p.setSlider(s.name, Math.min(v, s.max))
+              const r = p.audit()
+              if (r.overlaps.length || r.clipped.length || r.broken.length)
+                errors.push([b.id, s.name, v, r.overlaps, r.clipped, r.broken])
+            }
+            p.setSlider(s.name, s.value)
+          }
         if (q.tikz && !f.querySelector("svg path")) errors.push([b.id, "empty diagram"])
         if (q.tex && !f.querySelector(".ly-equation .katex")) errors.push([b.id, "missing formula"])
         for (const el of f.querySelectorAll("[data-broken]")) errors.push([b.id, el.dataset.broken])

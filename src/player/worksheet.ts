@@ -23,8 +23,14 @@ function texPage(t: LyranimTapeV1, frames: Frame[]) {
     "\\usepackage[margin=16mm]{geometry}",
     "\\usepackage{amsmath,amssymb,tikz,graphicx,cancel}",
     "\\providecommand{\\htmlId}[2]{#2}",
+    ...Object.entries(frames[0].macros).map(
+      ([key, value]) => "\\providecommand{" + key + "}{" + value + "}",
+    ),
     "\\begin{document}",
-    "\\section*{" + latexText(t.title) + "}",
+    ...(frames.length === 1 &&
+    frames[0].block.items.some((p) => p.kind === "text" && p.value === t.title)
+      ? []
+      : ["\\section*{" + latexText(t.title) + "}"]),
   ]
   for (const f of frames) {
     const legacy = f.block.items.find((i) => i.kind === "legacy")
@@ -52,6 +58,29 @@ function texPage(t: LyranimTapeV1, frames: Frame[]) {
       "\\begin{tikzpicture}[x=1pt,y=-1pt]",
       "\\useasboundingbox (0,0) rectangle (960," + f.block.height + ");",
     )
+    for (const field of f.block.items)
+      if (field.kind === "field") {
+        const [x, y] = field.at,
+          dx = field.width / field.rows[0].length,
+          dy = field.height / field.rows.length
+        field.rows.forEach((row, j) =>
+          row.forEach((color, i) => {
+            lines.push(
+              "\\definecolor{lysample}{HTML}{" +
+                color.slice(1).toUpperCase() +
+                "}\\fill[lysample] (" +
+                (x + i * dx).toFixed(2) +
+                "," +
+                (y + j * dy).toFixed(2) +
+                ") rectangle ++(" +
+                (dx + 0.1).toFixed(2) +
+                "," +
+                (dy + 0.1).toFixed(2) +
+                ");",
+            )
+          }),
+        )
+      }
     for (const p of f.root.querySelectorAll<SVGPathElement>(":scope > svg > path")) {
       const hex = (key: string) => p.getAttribute(key)?.slice(1).toUpperCase()
       const style: string[] = []
@@ -78,8 +107,8 @@ function texPage(t: LyranimTapeV1, frames: Frame[]) {
           ",line width=" +
           (p.getAttribute("stroke-width") ?? 1) +
           "pt,fill opacity=" +
-          (p.getAttribute("fill-opacity") ?? 1) +
-          ",opacity=" +
+          Number(p.getAttribute("fill-opacity") ?? 1) * Number(p.getAttribute("opacity") ?? 1) +
+          ",draw opacity=" +
           (p.getAttribute("opacity") ?? 1) +
           "] " +
           d +
@@ -90,8 +119,17 @@ function texPage(t: LyranimTapeV1, frames: Frame[]) {
       const body = el.dataset.latex
         ? "$\\displaystyle " + el.dataset.latex + "$"
         : latexText(el.textContent ?? "")
+      const anchor = el.style.transform.startsWith("translate(0")
+        ? "west"
+        : el.style.transform.startsWith("translate(-100%")
+          ? "east"
+          : "center"
+      const rgb = el.style.color.match(/\d+/g)?.slice(0, 3).join(",") ?? "0,0,0"
+      lines.push("\\definecolor{lytext}{RGB}{" + rgb + "}")
       lines.push(
-        "\\node[scale=" +
+        "\\node[text=lytext,inner sep=0pt,anchor=" +
+          anchor +
+          ",scale=" +
           (parseFloat(el.style.fontSize) / 10).toFixed(2) +
           "] at (" +
           parseFloat(el.style.left) +
@@ -164,9 +202,10 @@ export async function worksheet(
     render()
     await document.fonts.ready
     render()
+    if (page.querySelector("[data-broken]")) throw Error("Cannot export invalid math")
     if (format === "tex") return texPage(t, frames)
     if (format === "svg") return await vectorPage(frames)
-    window.print()
+    await window.print()
     return ""
   } finally {
     page.remove()

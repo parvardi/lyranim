@@ -1,17 +1,16 @@
-import { type XY, clamp, mix, lerp, dist, pathData, add, sub } from "../math.js"
+import { type XY, clamp, mix, lerp, pathData, add, sub } from "../math.js"
 import {
   type Block,
   type LyranimTapeV1,
   type Stroke,
   type Theme,
-  type Slider,
   progress,
   themes,
   parseTape,
 } from "../tape.js"
 import { adaptTape, type LyranVectorTapeV6 } from "../adapters/lyran-ai-v6.js"
 import { state, modelValue } from "../models.js"
-import { Frame, html, svg, arrowHead, type Report } from "./frame.js"
+import { Frame, html, svg, arrowHead } from "./frame.js"
 import { download, worksheet } from "./worksheet.js"
 import { typeset, terms } from "../tex/index.js"
 export { worksheet } from "./worksheet.js"
@@ -317,15 +316,22 @@ export function player(
     }
     scrub.value = String(time)
     clock.textContent = time.toFixed(1) + " / " + tape.duration.toFixed(1) + " s"
-    sliders.hidden=!controls||!ranges.some(({x})=>!x.blockId||x.blockId===tape.blocks[index].id)
+    sliders.hidden =
+      !controls || !ranges.some(({ x }) => !x.blockId || x.blockId === tape.blocks[index].id)
     for (const { x, range, output } of ranges) {
-      range.parentElement!.hidden=!!x.blockId&&x.blockId!==tape.blocks[index].id
+      range.parentElement!.hidden = !!x.blockId && x.blockId !== tape.blocks[index].id
       const p = tape.blocks[index].items.find(
-        (p) => p.kind === "model" && p.model.slider === x.name || p.kind==="redraw"&&p.slider===x.name,
+        (p) =>
+          (p.kind === "model" && p.model.slider === x.name) ||
+          (p.kind === "redraw" && p.slider === x.name),
       )
       const v =
         store.params[x.name] ??
-        (p?.kind === "model" ? modelValue(p.model, time, store.params) : p?.kind==="redraw"?lerp(p.range[0],p.range[1],progress(time,p.timing)):x.value)
+        (p?.kind === "model"
+          ? modelValue(p.model, time, store.params)
+          : p?.kind === "redraw"
+            ? lerp(p.range[0], p.range[1], progress(time, p.timing))
+            : x.value)
       range.value = String(v)
       output.value = range.value
     }

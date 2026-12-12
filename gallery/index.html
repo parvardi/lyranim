@@ -1,42 +1,67 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lyranim · Mathematical animation</title>
-<meta name="theme-color" content="#0e1420">
-<link rel="icon" href="/mark.svg" type="image/svg+xml">
-</head>
-<body>
-<header>
- <a class="brand" href="./"><img width="36" height="36" src="/mark.svg" alt="">Lyranim</a><span class="version">v1.0</span>
- <nav><button id="gallery" aria-pressed="true">Showcase</button><button id="edit" aria-pressed="false">Playground</button></nav>
- <a class="repo" href="https://github.com/parvardi/lyranim">GitHub ↗</a>
-</header>
-<main>
-<section class="work">
- <div class="tools">
-  <div class="step"><button id="prev" aria-label="Previous scene">‹</button><span id="counter"></span><button id="next" aria-label="Next scene">›</button></div>
-  <div class="modes"><button id="cinema" aria-pressed="true">Cinema</button><button id="classroom" aria-pressed="false">Classroom</button></div>
-  <button id="theme" title="Switch paper theme">☼ Paper</button>
- </div>
- <div id="stage"></div>
- <div class="info"><span id="hint"></span><button id="download" title="Download tape JSON"></button></div>
- <section id="editor" hidden>
-  <div class="tools">
-   <select id="language" aria-label="Editor language"><option>TypeScript</option><option>JSON</option></select>
-   <button id="example">New example</button><button id="revert">Reset</button>
-   <button id="run">▶ Run</button>
-  </div>
-  <textarea spellcheck="false" aria-label="Scene source" id="source"></textarea>
-  <output id="status" aria-live="polite"></output>
- </section>
-</section>
-<aside>
- <div class="railhead"><strong>Scenes</strong><span>24 studies</span></div>
- <input type="search" placeholder="Find a topic or scene" aria-label="Search scenes" id="search">
- <div id="list"></div>
-</aside>
-</main>
-<footer><span>Mathematical animation for the web</span><a href="https://github.com/parvardi/lyranim/blob/main/SKILL.md">Authoring guide ↗</a></footer>
-<script type="module" src="/main.ts"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lyranim · Mathematical animation</title>
+    <meta name="theme-color" content="#0e1420" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"><img width="36" height="36" src="/mark.svg" alt="" />Lyranim</a
+      ><span class="version">v1.0</span>
+      <nav>
+        <button id="gallery" aria-pressed="true">Showcase</button
+        ><button id="edit" aria-pressed="false">Playground</button>
+      </nav>
+      <a class="repo" href="https://github.com/parvardi/lyranim">GitHub ↗</a>
+    </header>
+    <main>
+      <section class="work">
+        <div class="tools">
+          <div class="step">
+            <button id="prev" aria-label="Previous scene">‹</button><span id="counter"></span
+            ><button id="next" aria-label="Next scene">›</button>
+          </div>
+          <div class="modes">
+            <button id="cinema" aria-pressed="true">Cinema</button
+            ><button id="classroom" aria-pressed="false">Classroom</button>
+          </div>
+          <button id="theme" title="Switch paper theme">☼ Paper</button>
+        </div>
+        <div id="stage"></div>
+        <div class="info">
+          <span id="hint"></span><button id="download" title="Download tape JSON"></button>
+        </div>
+        <section id="editor" hidden>
+          <div class="tools">
+            <select id="language" aria-label="Editor language">
+              <option>TypeScript</option>
+              <option>JSON</option>
+            </select>
+            <button id="example">New example</button><button id="revert">Reset</button>
+            <button id="run">▶ Run</button>
+          </div>
+          <textarea spellcheck="false" aria-label="Scene source" id="source"></textarea>
+          <output id="status" aria-live="polite"></output>
+        </section>
+      </section>
+      <aside>
+        <div class="railhead"><strong>Scenes</strong><span>24 studies</span></div>
+        <input
+          type="search"
+          placeholder="Find a topic or scene"
+          aria-label="Search scenes"
+          id="search"
+        />
+        <div id="list"></div>
+      </aside>
+    </main>
+    <footer>
+      <span>Mathematical animation for the web</span
+      ><a href="https://github.com/parvardi/lyranim/blob/main/SKILL.md">Authoring guide ↗</a>
+    </footer>
+    <script type="module" src="/main.ts"></script>
+  </body>
 </html>

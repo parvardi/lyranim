@@ -82,6 +82,8 @@ export function typeset(
   macros?: Record<string, string>,
   display = true,
 ) {
+  delete el.dataset.broken
+  el.classList.remove("ly-error")
   el.dataset.latex = copyTex(source)
   el.setAttribute("aria-label", el.dataset.latex)
   el.setAttribute("role", "math")
@@ -147,11 +149,20 @@ export function formula(
       value = e.tex
       continue
     }
-    const old = document.createElement("span")
-    old.className = "ly-old"
-    typeset(old, value, macros)
-    typeset(el, e.tex, macros)
-    el.append(old)
+    // Keep real text nodes stable while the user is selecting a moving term.
+    const signature = JSON.stringify([value, e.tex])
+    let previous = el.querySelector<HTMLElement>(":scope > .ly-old")
+    if (!previous || el.dataset.transition !== signature) {
+      previous = document.createElement("span")
+      previous.className = "ly-old"
+      previous.setAttribute("aria-hidden", "true")
+      typeset(previous, value, macros)
+      typeset(el, e.tex, macros)
+      el.append(previous)
+      el.dataset.transition = signature
+    }
+    const old = previous
+    for (const v of el.querySelectorAll<HTMLElement>("[data-flip]")) v.style.transform = ""
     return (root: HTMLElement) => {
       const f = progress(t, e),
         a = terms(old, root),
@@ -185,7 +196,15 @@ export function formula(
       })
     }
   }
-  typeset(el, value, macros)
+  if (el.dataset.transition || el.dataset.formula !== value) {
+    typeset(el, value, macros)
+    delete el.dataset.transition
+    el.dataset.formula = value
+  }
+  for (const token of el.querySelectorAll<HTMLElement>(".ly-cancel")) {
+    token.classList.remove("ly-cancel")
+    token.style.opacity = ""
+  }
   for (const e of effects)
     if (e.kind === "cancel" && t >= e.start) {
       const k = progress(t, e)
@@ -193,7 +212,7 @@ export function formula(
         if (e.ids.includes(token.dataset.term!)) {
           token.classList.add("ly-cancel")
           token.style.setProperty("--strike", String(Math.min(1, k * 2)))
-          token.style.opacity = String(1 - 0.8 * clamp(2 * k - 1))
+          token.style.opacity = String(1 - 0.36 * clamp(2 * k - 1))
         }
     }
 }

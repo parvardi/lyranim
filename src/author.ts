@@ -5,10 +5,8 @@ import {
   type Effect,
   type Primitive,
   type LyranimTapeV1,
-  type Slider,
   type Block,
   type TextItem,
-  type Timing,
   parseTape,
 } from "./tape.js"
 
@@ -34,8 +32,14 @@ export const FadeOut = (m: Item, o?: Options) => action(m, { kind: "fade" }, o)
 export const Indicate = (m: Item, o?: Options) => action(m, { kind: "indicate" }, o)
 export const MoveTo = (m: Item, to: XY, o?: Options) =>
   action(m, { kind: "move", to, pathArc: o?.pathArc }, o)
-export const TransformMatchingTex = (m: TextItem, to: string | TextItem, o?: Options) =>
-  action(m, { kind: "match", tex: typeof to === "string" ? to : to.value, pathArc: o?.pathArc }, o)
+export function TransformMatchingTex(m: TextItem, to: string | TextItem, o?: Options) {
+  const match = action(
+    m,
+    { kind: "match", tex: typeof to === "string" ? to : to.value, pathArc: o?.pathArc },
+    o,
+  )
+  return typeof to === "string" ? match : AnimationGroup(match, MoveTo(m, to.at, o))
+}
 export const Cancel = (m: TextItem, ids: string[], o?: Options) =>
   action(m, { kind: "cancel", ids }, o)
 export const wait = (duration: number): Animation => ({ duration, actions: [] })

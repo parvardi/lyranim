@@ -1,4 +1,4 @@
-import { type XY, clamp, lerp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
+import { type XY, clamp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
 import { ease, type Ease, rates } from "./easing.js"
 import type { Model } from "./models.js"
 import type { LegacyBlock, LegacyCue, LegacyStroke } from "./adapters/lyran-ai-v6.js"
@@ -68,7 +68,7 @@ export type TextItem = Base & {
   size?: number
   weight?: number
   tracking?: number
-  prefer?: "auto"
+  prefer?: "auto" | "avoid"
   normal?: XY
   gap?: number
   family?: "serif" | "mono" | "sans"
@@ -83,7 +83,13 @@ export type Redraw = Base & {
   range: XY
   timing: Timing
 }
-export type ColorField=Base & {kind:"field";at:XY;width:number;height:number;rows:string[][]}
+export type ColorField = Base & {
+  kind: "field"
+  at: XY
+  width: number
+  height: number
+  rows: string[][]
+}
 export type Item =
   | ColorField
   | Primitive
@@ -91,7 +97,7 @@ export type Item =
   | (Base & { kind: "model"; model: Model })
   | (Base & { kind: "legacy"; block: LegacyBlock })
 export type Slider = {
- blockId?:string
+  blockId?: string
   name: string
   min: number
   max: number
@@ -182,7 +188,7 @@ export function atTime(item: Primitive, t: number) {
         alpha *= 1 - clamp(k)
         break
       case "indicate":
-        pulse = Math.sin(Math.PI * k)
+        if (t >= e.start && t <= e.start + e.duration) pulse = Math.sin(Math.PI * k)
         break
       case "move":
         if (t >= e.start) offset = sub(arcMix(add(origin, offset), e.to, k, e.pathArc), origin)
@@ -194,7 +200,7 @@ export function atTime(item: Primitive, t: number) {
 export function redrawFrame(x: Redraw, t: number, params: Record<string, number>) {
   const [a, b] = x.range
   const k =
-    x.slider && params[x.slider] != null
+    x.slider && a !== b && Object.hasOwn(params, x.slider)
       ? clamp((params[x.slider] - a) / (b - a))
       : clamp(progress(t, x.timing))
   const index = (x.frames.length - 1) * k,
@@ -211,6 +217,140 @@ export function redrawFrame(x: Redraw, t: number, params: Record<string, number>
     return p
   })
 }
+function validPoint(p: unknown): p is XY {
+  return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+}
+function timing(c: Timing) {
+  if (
+    !(c.start >= 0 && c.duration >= 0 && Number.isFinite(c.start + c.duration)) ||
+    (c.ease != null &&
+      !(Array.isArray(c.ease)
+        ? c.ease.length >= 2 && c.ease.length <= 64 && c.ease.every(Number.isFinite)
+        : Object.hasOwn(rates, c.ease)))
+  )
+    throw Error("Invalid timing")
+}
+function validate(item: Item, nested = false) {
+  const known = ["path", "tex", "text", "arrow", "dot"]
+  if (!(nested ? known : [...known, "redraw", "model", "legacy", "field"]).includes(item.kind))
+    throw Error("Unknown item")
+  if (item.color !== undefined) resolve("obsidian-cinema", item.color)
+  if ("at" in item && !validPoint(item.at)) throw Error("Invalid position")
+  if (item.opacity !== undefined && !(item.opacity >= 0 && item.opacity <= 1))
+    throw Error("Invalid opacity")
+  if (item.kind === "tex" || item.kind === "text") {
+    if (
+      typeof item.value !== "string" ||
+      item.value.length > 8192 ||
+      (item.size !== undefined && !(item.size > 0 && item.size <= 4096))
+    )
+      throw Error("Invalid text")
+    if (item.normal && !validPoint(item.normal)) throw Error("Invalid normal")
+  }
+  if (item.kind === "path") {
+    if (
+      !Array.isArray(item.points) ||
+      item.points.length > 200000 ||
+      !item.points.every(validPoint) ||
+      (item.width !== undefined && !(item.width >= 0 && item.width <= 4096))
+    )
+      throw Error("Invalid path")
+    if (item.fill !== undefined) resolve("obsidian-cinema", item.fill)
+    if (item.dash && !/^[0-9., ]{1,100}$/.test(item.dash)) throw Error("Invalid dash pattern")
+  }
+  if (
+    item.kind === "dot" &&
+    ((item.draggable && !item.id) ||
+      (item.radius !== undefined && !(item.radius > 0 && item.radius < 50000)))
+  )
+    throw Error("Invalid point or missing handle ID")
+  if (
+    item.kind === "field" &&
+    !(item.width > 0 && item.height > 0 && Number.isFinite(item.width + item.height))
+  )
+    throw Error("Invalid field")
+  if (item.kind === "model") {
+    const m = item.model
+    timing(m.timing)
+    if (
+      !validPoint(m.center) ||
+      !(m.scale > 0 && Number.isFinite(m.scale)) ||
+      (m.range && !validPoint(m.range))
+    )
+      throw Error("Invalid model coordinates")
+    switch (m.type) {
+      case "walk":
+        if (!m.points.length || m.points.length > 200000 || !m.points.every(validPoint))
+          throw Error("Invalid walk")
+        break
+      case "triangle":
+        if (m.vertices.length !== 3 || !m.vertices.every(validPoint))
+          throw Error("Expected three vertices")
+        break
+      case "sums":
+        if (
+          !["bell", "sine", "square"].includes(m.curve) ||
+          !validPoint(m.domain) ||
+          m.domain[0] >= m.domain[1]
+        )
+          throw Error("Invalid sum")
+        break
+      case "conformal":
+        if (
+          !["reciprocal", "exp", "log", "square"].includes(m.map) ||
+          (m.divisions !== undefined &&
+            !(Number.isInteger(m.divisions) && m.divisions > 0 && m.divisions <= 512))
+        )
+          throw Error("Invalid conformal map")
+        break
+      case "linear":
+        if (m.matrix.length !== 2 || !m.matrix.every(validPoint))
+          throw Error("Expected 2 by 2 matrix")
+        break
+      case "phasors":
+        if (!Number.isFinite(m.sigma) || !(Number.isInteger(m.n) && m.n > 0 && m.n <= 4096))
+          throw Error("Invalid Dirichlet sum")
+        break
+      case "mesh":
+        if (Array.isArray(m.shape)) {
+          if (
+            m.shape.length > 50000 ||
+            m.shape.some(
+              (f) =>
+                f.vertices.length < 3 ||
+                f.vertices.some((v) => v.length !== 3 || !v.every(Number.isFinite)) ||
+                !/^#[\da-f]{6}$/i.test(f.color),
+            )
+          )
+            throw Error("Invalid mesh")
+        } else if (!["saddle", "torus", "wave", "crystal"].includes(m.shape))
+          throw Error("Unknown surface")
+        break
+      default:
+        throw Error("Unknown model")
+    }
+  }
+  if (item.kind === "redraw") {
+    timing(item.timing)
+    if (!validPoint(item.range) || !item.frames.length || item.frames.length > 10001)
+      throw Error("Invalid redraw track")
+    for (const frame of item.frames) for (const p of frame) validate(p, true)
+  }
+  for (const e of item.effects ?? []) {
+    timing(e)
+    if (!["create", "write", "move", "match", "fade", "indicate", "cancel"].includes(e.kind))
+      throw Error("Unknown effect")
+    if (e.kind === "move" && !validPoint(e.to)) throw Error("Invalid motion")
+    if (
+      "pathArc" in e &&
+      e.pathArc !== undefined &&
+      (!Number.isFinite(e.pathArc) || Math.abs(e.pathArc) >= Math.PI * 2)
+    )
+      throw Error("Arc must be shorter than one turn")
+    if (e.kind === "match" && typeof e.tex !== "string") throw Error("Missing target math")
+  }
+}
+
 export function parseTape(input: unknown): LyranimTapeV1 {
   const t = (typeof input === "string" ? JSON.parse(input) : input) as LyranimTapeV1
   if (
@@ -229,6 +369,7 @@ export function parseTape(input: unknown): LyranimTapeV1 {
   for (const b of t.blocks) {
     if (
       !b.id ||
+      typeof b.id !== "string" ||
       ids.has(b.id) ||
       !Array.isArray(b.items) ||
       !(
@@ -242,34 +383,27 @@ export function parseTape(input: unknown): LyranimTapeV1 {
       throw Error("Invalid block " + b.id)
     ids.add(b.id)
     last = b.start
-    for (const item of b.items) {
-      if (!["path", "tex", "text", "arrow", "dot", "redraw", "model", "legacy", "field"].includes(item.kind))
-        throw Error("Unknown item")
-      if (item.color) resolve(t.theme ?? "obsidian-cinema", item.color)
-      if (
-        item.kind === "path" &&
-        (!Array.isArray(item.points) ||
-          item.points.length > 200000 ||
-          item.points.some((p) => p.length !== 2 || !p.every(Number.isFinite)))
-      )
-        throw Error("Invalid path")
-      if (
-        "at" in item &&
-        (!Array.isArray(item.at) || item.at.length !== 2 || !item.at.every(Number.isFinite))
-      )
-        throw Error("Invalid position")
-      for (const e of item.effects ?? [])
-        if (
-          !(e.start >= 0 && e.duration >= 0 && Number.isFinite(e.start + e.duration)) ||
-          (e.ease &&
-            !(Array.isArray(e.ease) ? e.ease.every(Number.isFinite) : Object.hasOwn(rates, e.ease)))
-        )
-          throw Error("Invalid timing")
+    if (b.items.length > 100000) throw Error("Too many items")
+    for (const item of b.items) validate(item)
+    for (const f of b.focus ?? []) {
+      timing(f)
+      if (!validPoint(f.center) || !(f.zoom > 0 && Number.isFinite(f.zoom)))
+        throw Error("Invalid camera")
     }
+  }
+  for (const stroke of t.strokes ?? []) {
+    if (
+      !ids.has(stroke.blockId) ||
+      !/^#[\da-f]{6}$/i.test(stroke.color) ||
+      !(stroke.width > 0 && stroke.width < 128) ||
+      stroke.points.some((p) => !Number.isFinite(p.localX) || !Number.isFinite(p.localY))
+    )
+      throw Error("Invalid anchored stroke")
   }
   for (const x of t.sliders ?? [])
     if (
       !/^[a-zA-Z][\w-]*$/.test(x.name) ||
+      ![x.min, x.max, x.step, x.value].every(Number.isFinite) ||
       !(x.min <= x.value && x.value <= x.max && x.max > x.min && x.step > 0)
     )
       throw Error("Invalid slider")

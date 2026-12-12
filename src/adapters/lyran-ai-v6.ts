@@ -130,7 +130,9 @@ export function portableTikz(
       const parts = body.match(/^at\s*(\([^)]+\))\s*\{\$?(.*?)\$?\}$/s)
       if (!parts) throw Error("Unsupported node")
       const [[x, y]] = coords(parts[1])
-      items.push(tex(parts[2], [x, y + offset], { size: 17, color, effects }))
+      items.push(
+        tex(parts[2], [x, y + offset], { size: 17, color, effects, prefer: "avoid", gap: 4 }),
+      )
       continue
     }
     if (!/^\([^)]+\)(?:\s*(?:rectangle|circle|--)\s*\([^)]+\))*$/.test(body))
@@ -214,5 +216,7 @@ export function fromLyranV6(data: unknown): LyranimTapeV1 {
     metadata,
   })
 }
-export const adaptTape = (input: unknown) =>
-  (input as { version?: number })?.version === 6 ? fromLyranV6(input) : parseTape(input)
+export function adaptTape(input: unknown) {
+  const value = typeof input === "string" ? JSON.parse(input) : input
+  return value?.version === 6 ? fromLyranV6(value) : parseTape(value)
+}

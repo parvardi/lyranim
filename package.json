@@ -14,15 +14,21 @@
   "files": [
     "dist",
     "src/player/style.css",
-    "scripts",
+    "scripts/browser.mjs",
+    "scripts/lyranim.mjs",
+    "scripts/manim.py",
     "SKILL.md",
-    "docs"
+    "docs/*.md"
   ],
   "exports": {
     ".": "./dist/index.js",
     "./style.css": "./src/player/style.css",
     "./adapters/*": "./dist/adapters/*.js",
-    "./*": "./dist/*/index.js"
+    "./*": "./dist/*/index.js",
+    "./math": "./dist/math.js",
+    "./easing": "./dist/easing.js",
+    "./tape": "./dist/tape.js",
+    "./author": "./dist/author.js"
   },
   "sideEffects": [
     "*.css"
@@ -32,24 +38,27 @@
     "dev": "vite gallery --host 127.0.0.1",
     "build": "npm run compile && tsc -p gallery && vite build gallery",
     "test": "npm run compile && node --test tests/*.test.mjs",
-    "render:gallery": "npm run compile && node scripts/render-gallery.mjs",
+    "render:gallery": "npm run compile && node scripts/render-gallery.mjs && node scripts/previews.mjs",
     "audit": "node scripts/lyranim.mjs audit",
     "bridge": "npm run compile && node --experimental-strip-types scripts/bridge.mjs",
     "prepack": "npm run compile",
-    "format": "prettier --write src gallery/*.ts gallery/*.css gallery/*.html scripts tests examples",
+    "format": "prettier --write src \"gallery/*.ts\" \"gallery/*.css\" \"gallery/*.html\" \"scripts/*.mjs\" tests",
     "predev": "node scripts/playground-build.mjs",
-    "prebuild": "node scripts/playground-build.mjs"
+    "prebuild": "node scripts/playground-build.mjs",
+    "preaudit": "npm run compile",
+    "check:dev": "node scripts/check-dev.mjs",
+    "benchmark": "npm run compile && node scripts/benchmark.mjs"
   },
   "dependencies": {
-    "katex": "0.16.47"
+    "katex": "0.19.1"
   },
   "devDependencies": {
-    "@types/katex": "0.16.8",
     "esbuild": "0.28.2",
     "playwright": "1.63.0",
     "prettier": "^3.6.2",
     "sucrase": "3.35.1",
     "typescript": "5.9.3",
     "vite": "7.3.8"
-  }
+  },
+  "types": "./dist/index.d.ts"
 }

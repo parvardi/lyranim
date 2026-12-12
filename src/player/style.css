@@ -275,6 +275,25 @@
     break-inside: avoid;
   }
 }
-.ly-frame .katex-display{margin:0}
-.ly-type[data-latex]{line-height:1.2}
-.ly-type .katex-display>.katex{text-align:inherit}
+.ly-frame .katex-display {
+  margin: 0;
+}
+.ly-type[data-latex] {
+  line-height: 1.2;
+}
+.ly-type .katex-display > .katex {
+  text-align: inherit;
+}
+@media print {
+  html:has(.ly-paper),
+  body:has(.ly-paper) {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color-scheme: light;
+    max-width: none !important;
+  }
+  .ly-paper {
+    margin: 0 auto;
+  }
+}

@@ -1,21 +1,4 @@
-import {
-  type XY,
-  type XYZ,
-  type Bounds,
-  add,
-  sub,
-  scale,
-  norm,
-  mix,
-  cis,
-  arc,
-  seq,
-  clamp,
-  lerp,
-  TAU,
-  round,
-  dist,
-} from "./math.js"
+import { type XY, type Bounds, add, sub, scale, mix, clamp, lerp, dist } from "./math.js"
 import {
   type Primitive,
   type Timing,
@@ -136,15 +119,29 @@ export function expandModel(m: Model, t: number, state: State): Primitive[] {
               foot = perpendicularFoot(P, Line(Q, R))
             out.push(path([P, foot], { color: "muted", width: 1.4, dash: "5 6", opacity: 0.85 }))
             for (const p of [foot, midpoint(P, H), midpoint(Q, R)])
-              out.push(dotAt(p, { color: "amber", radius: 4.2, effects:[{kind:"create",start:.6+1.2*i,duration:.8}] }))
-            out.push(dotAt(mix(Q,midpoint(Q,R),clamp((t-i*1.7)/3.5)),{color:"emerald",radius:4,glow:true}))
+              out.push(
+                dotAt(p, {
+                  color: "amber",
+                  radius: 4.2,
+                  effects: [{ kind: "create", start: 0.6 + 1.2 * i, duration: 0.8 }],
+                }),
+              )
+            out.push(
+              dotAt(mix(Q, midpoint(Q, R), clamp((t - i * 1.7) / 3.5)), {
+                color: "emerald",
+                radius: 4,
+                glow: true,
+              }),
+            )
           }
           out.push(
             path([O.center, H], { color: "coral", width: 2 }),
             dotAt(H, { color: "coral", glow: true }),
             label(H, "H", { color: "coral" }),
             dotAt(O.center, { color: "emerald" }),
-            label(O.center, "O", { color: "emerald" }),dotAt(N.center,{color:"amber",radius:4}),label(N.center,"N",{color:"amber"}),
+            label(O.center, "O", { color: "emerald" }),
+            dotAt(N.center, { color: "amber", radius: 4 }),
+            label(N.center, "N", { color: "amber" }),
           )
           out.push(tex("r_{9} = " + (N.radius / s).toFixed(3), c, { color: "amber", size: 24 }))
         }
@@ -202,28 +199,24 @@ export function expandModel(m: Model, t: number, state: State): Primitive[] {
                 26,
                 "#b396fa",
               )
-      const layers = stage
-        .mesh(faces)
-        .map((f) => ({
-          depth: f.depth,
-          item: path(f.points, {
-            color: (f.stroke ?? f.fill) as Color,
-            width: 0.76,
-            closed: true,
-            fill: f.fill as Color,
-          }),
-        }))
+      const layers = stage.mesh(faces).map((f) => ({
+        depth: f.depth,
+        item: path(f.points, {
+          color: (f.stroke ?? f.fill) as Color,
+          width: 0.76,
+          closed: true,
+          fill: f.fill as Color,
+        }),
+      }))
       if (m.flux)
         for (const phase of [0, Math.PI]) {
           const line = fluxLine(1, 0.47, 2, 5, phase).map((v) => stage.project(v))
-          line
-            .slice(1)
-            .forEach(({ p, depth }, i) =>
-              layers.push({
-                depth: (line[i].depth + depth) / 2 + 0.015,
-                item: path([line[i].p, p], { width: 2.2, color: "amber" }),
-              }),
-            )
+          line.slice(1).forEach(({ p, depth }, i) =>
+            layers.push({
+              depth: (line[i].depth + depth) / 2 + 0.015,
+              item: path([line[i].p, p], { width: 2.2, color: "amber" }),
+            }),
+          )
         }
       out.push(...layers.sort((a, b) => a.depth - b.depth).map((l) => l.item))
       break
@@ -308,7 +301,8 @@ export function expandModel(m: Model, t: number, state: State): Primitive[] {
     }
     case "walk": {
       const pts = m.closed ? [...m.points, m.points[0]] : m.points
-      const x = clamp(k) * (pts.length - 1),
+      const u = m.range ? (k - m.range[0]) / (m.range[1] - m.range[0] || 1) : k
+      const x = clamp(u) * (pts.length - 1),
         i = Math.floor(x),
         p = mix(pts[i], pts[i + 1] ?? pts[i], x - i)
       if (m.trail)

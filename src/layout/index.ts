@@ -1,7 +1,14 @@
-import { type XY, TAU, cis, angle, add, sub, clamp, norm } from "../math.js"
+import { type XY, TAU, cis, angle, add, sub, norm } from "../math.js"
 export type Box = { x: number; y: number; w: number; h: number }
 export type Barrier = { a: XY; b: XY; radius: number }
-export type Placement = { anchor: XY; w: number; h: number; normal?: XY; gap?: number }
+export type Placement = {
+  anchor: XY
+  w: number
+  h: number
+  normal?: XY
+  gap?: number
+  preserve?: boolean
+}
 export const boxAt = ([x, y]: XY, w: number, h: number): Box => ({
   x: x - w / 2,
   y: y - h / 2,
@@ -62,7 +69,7 @@ export function solve(
   height = 540,
 ) {
   const result: Box[] = [],
-    options = labels.map(({ w, h, anchor, normal, gap = 9 }) => {
+    options = labels.map(({ w, h, anchor, normal, gap = 9, preserve }) => {
       const nearby = ink.filter((s) => intersects(boxAt(anchor, w * 2 + 230, h * 2 + 230), s))
       let force: XY = [0, 0]
       for (const { a, b } of nearby) {
@@ -72,6 +79,19 @@ export function solve(
       }
       const base = normal ? angle(normal) : norm(force) > 0.001 ? angle(force) : -Math.PI / 2
       const candidates: { box: Box; cost: number }[] = []
+      if (preserve) {
+        const original = boxAt(anchor, w, h),
+          pad = expand(original, 2)
+        if (
+          !clipped(pad, width, height) &&
+          !nearby.some((s) => intersects(pad, s)) &&
+          !fixed.some((b) => overlaps(pad, b))
+        ) {
+          candidates.push({ box: original, cost: -1 })
+          if (!labels.some((l) => l.anchor !== anchor && overlaps(pad, boxAt(l.anchor, l.w, l.h))))
+            return candidates
+        }
+      }
       for (const r of [0, 7, 16, 28, 44, 66, 92])
         for (let i = 0; i < 24; i++) {
           const theta = base + (TAU * i) / 24,

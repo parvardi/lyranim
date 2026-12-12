@@ -1,17 +1,4 @@
-import {hexMix,
-  type XY,
-  add,
-  scale,
-  mix,
-  sub,
-  norm,
-  lerp,
-  clamp,
-  dist,
-  round,
-  arc,
-  pathData,
-} from "../math.js"
+import { hexMix, type XY, add, scale, mix, sub, clamp, dist, arc, pathData } from "../math.js"
 import {
   type Block,
   type Primitive,
@@ -19,12 +6,12 @@ import {
   type Theme,
   type LyranimTapeV1,
   type Color,
-  type TextItem,type ColorField,
+  type TextItem,
+  type ColorField,
   type Stroke,
   atTime,
   resolve,
   redrawFrame,
-  progress,
   themes,
 } from "../tape.js"
 import { type State, expandModel } from "../models.js"
@@ -116,8 +103,10 @@ export class Frame {
   private used = 0
   private pathsClipped: string[] = []
   private entries: Entry[] = []
-  private rawItems: Primitive[] = []
+
   private barriersEnabled = false
+  private fills: { points: XY[]; fill: string; alpha: number }[] = []
+  private auditing = false
   constructor(
     parent: HTMLElement,
     public tape: LyranimTapeV1,
@@ -147,20 +136,52 @@ export class Frame {
     for (const input of ["wide", "tight", "SourceGraphic"]) svg("feMergeNode", merge, { in: input })
     this.layer = html("div", "ly-layer", this.root)
     this.notes = svg("svg", this.root, { width: 960, height: block.height, class: "ly-notes" })
-    block.items.forEach((item,i)=>{if(item.kind==="field")this.field(item,i)})
+    block.items.forEach((item, i) => {
+      if (item.kind === "field") this.field(item, i)
+    })
     const legacy = block.items.find((i) => i.kind === "legacy")
     if (legacy?.kind === "legacy") this.legacy = this.prose(legacy.block)
   }
-  private field(field:ColorField,index:number){
-    const {at:[x,y],width,height,rows}=field
-    if(rows.length<2||rows.length>256||rows.some(row=>row.length!==rows[0].length||row.length<2||row.length>256||row.some(color=>!/^#[a-f0-9]{6}$/i.test(color))))throw Error("Invalid colour field")
-    const n=Math.min(256,Math.ceil(height/2)),g=svg("g",this.stage,{opacity:field.opacity??1})
-    const defs=svg("defs",g)
-    for(let i=0;i<n;i++){
-      const v=(i+.5)/n*(rows.length-1),j=Math.floor(v)
-      const id=this.uid+"r"+index+"_"+i,gradient=svg("linearGradient",defs,{id})
-      rows[j].forEach((a,k)=>svg("stop",gradient,{offset:k/(rows[j].length-1),"stop-color":hexMix(a,rows[j+1][k],v-j)}))
-      svg("rect",g,{x,y:y+i*height/n,width,height:height/n+(i===n-1?0:.65),fill:"url(#"+id+")"})
+  private field(field: ColorField, index: number) {
+    const {
+      at: [x, y],
+      width,
+      height,
+      rows,
+    } = field
+    if (
+      rows.length < 2 ||
+      rows.length > 256 ||
+      rows.some(
+        (row) =>
+          row.length !== rows[0].length ||
+          row.length < 2 ||
+          row.length > 256 ||
+          row.some((color) => !/^#[a-f0-9]{6}$/i.test(color)),
+      )
+    )
+      throw Error("Invalid colour field")
+    const n = Math.min(256, Math.ceil(height / 2)),
+      g = svg("g", this.stage, { opacity: field.opacity ?? 1 })
+    const defs = svg("defs", g)
+    for (let i = 0; i < n; i++) {
+      const v = ((i + 0.5) / n) * (rows.length - 1),
+        j = Math.floor(v)
+      const id = this.uid + "r" + index + "_" + i,
+        gradient = svg("linearGradient", defs, { id })
+      rows[j].forEach((a, k) =>
+        svg("stop", gradient, {
+          offset: k / (rows[j].length - 1),
+          "stop-color": hexMix(a, rows[j + 1][k], v - j),
+        }),
+      )
+      svg("rect", g, {
+        x,
+        y: y + (i * height) / n,
+        width,
+        height: height / n + (i === n - 1 ? 0 : 0.65),
+        fill: "url(#" + id + ")",
+      })
     }
   }
   private prose(b: LegacyBlock) {
@@ -198,6 +219,8 @@ export class Frame {
     if (pts.length < 2 || alpha <= 0 || k <= 0) return
     const width = item.width ?? 2.5,
       fill = item.fill ? resolve(this.theme, item.fill) : "none"
+    if (this.auditing && fill !== "none")
+      this.fills.push({ points: pts, fill, alpha: alpha * (item.fillOpacity ?? 1) * k })
     const el = this.pool[this.used] ?? (this.pool[this.used] = svg("path", this.stage))
     this.used++
     attr(el, {
@@ -270,12 +293,24 @@ export class Frame {
   render(t: number, state: State, notes: Stroke[] = [], audit = false) {
     const { root, block, theme } = this
     this.used = 0
+    this.fills = []
+    this.auditing = audit
     this.ink = []
     this.pathsClipped = []
     this.entries = []
     const raw: Primitive[] = []
     for (const item of block.items) {
-      if(item.kind==="field"){if(clipped({x:item.at[0],y:item.at[1],w:item.width,h:item.height},960,block.height))this.pathsClipped.push("field");continue}
+      if (item.kind === "field") {
+        if (
+          clipped(
+            { x: item.at[0], y: item.at[1], w: item.width, h: item.height },
+            960,
+            block.height,
+          )
+        )
+          this.pathsClipped.push("field")
+        continue
+      }
       if (item.kind === "legacy") {
         const b = item.block
         if (b.tikz) {
@@ -295,11 +330,15 @@ export class Frame {
           raw.push(item.effects ? { ...p, effects: [...item.effects, ...(p.effects ?? [])] } : p)
       } else raw.push(item)
     }
-    this.rawItems = raw
-    this.barriersEnabled = audit || raw.some((p) => "prefer" in p && p.prefer === "auto")
+
+    this.barriersEnabled = audit || raw.some((p) => "prefer" in p && !!p.prefer)
     const alive = new Set<number>()
     const links: { from: string; to: string; color: Color; k: number }[] = []
-    for (const [i, item] of raw.entries()) {
+    // Vector subdivision changes the path count. Keep formula identity independent of that count.
+    let textIndex = -1
+    for (const item of raw) {
+      if (item.kind === "tex" || item.kind === "text") textIndex++
+      const i = textIndex
       const { alpha, draw, pulse, offset } = atTime(item, t)
       if (alpha <= 0 || draw <= 0) continue
       const color = resolve(theme, item.color)
@@ -348,11 +387,14 @@ export class Frame {
         let flip: Entry["flip"]
         if (record.signature !== sig) {
           record.signature = sig
-          el.className = "ly-type"
-          delete el.dataset.broken
-          delete el.dataset.latex
           if (item.kind === "tex") flip = formula(el, item, t, this.macros)
-          else el.textContent = item.value
+          else {
+            el.className = "ly-type"
+            for (const key of ["broken", "latex", "transition", "formula"]) delete el.dataset[key]
+            el.removeAttribute("role")
+            el.removeAttribute("aria-label")
+            el.textContent = item.value
+          }
         } else if (active) flip = formula(el, item, t, this.macros)
         Object.assign(el.style, {
           left: at[0] + "px",
@@ -364,7 +406,12 @@ export class Frame {
           opacity: String(alpha),
           fontFamily: "var(--" + (item.family ?? "sans") + ")",
           clipPath: draw < 1 ? "inset(-20% " + (100 - 100 * draw) + "% -20% -10%)" : "",
-          transform: "translate(" + (item.align==="left"?"0":item.align==="right"?"-100%":"-50%") + ",-50%) scale(" + (1 + 0.09 * pulse) + ")",
+          transform:
+            "translate(" +
+            (item.align === "left" ? "0" : item.align === "right" ? "-100%" : "-50%") +
+            ",-50%) scale(" +
+            (1 + 0.09 * pulse) +
+            ")",
         })
         this.entries.push({ el, item, box: boxAt(at, 0, 0), flip })
       }
@@ -385,6 +432,7 @@ export class Frame {
           h: box.h,
           normal: item.normal,
           gap: item.gap,
+          preserve: item.prefer === "avoid",
         })),
         this.ink,
         this.entries.filter((x) => !x.item.prefer).map((x) => x.box),
@@ -410,7 +458,17 @@ export class Frame {
             u = b.at[0],
             v = b.at[1] - dir * (b.box.h / 2 + 12)
           const r = dir * Math.min(22, Math.abs(v - y) / 3),
-            margin = Math.max(30,Math.min(...this.entries.filter(e=>e.box.y>Math.min(y,v)-100&&e.box.y<Math.max(y,v)+100).map(e=>e.box.x),x,u)-64),p: XY[] = [[x, y]]
+            margin = Math.max(
+              30,
+              Math.min(
+                ...this.entries
+                  .filter((e) => e.box.y > Math.min(y, v) - 100 && e.box.y < Math.max(y, v) + 100)
+                  .map((e) => e.box.x),
+                x,
+                u,
+              ) - 64,
+            ),
+            p: XY[] = [[x, y]]
           p.push(
             ...arc([margin, y + r], Math.abs(r), (-dir * Math.PI) / 2, (-dir * Math.PI) / 2, 12),
             ...arc([margin, v - r], Math.abs(r), Math.PI, (-dir * Math.PI) / 2, 12),
@@ -437,10 +495,14 @@ export class Frame {
       const k = c ? clamp((t * 1000 - c.tStartMs) / (c.tEndMs - c.tStartMs)) : 1
       if (!k) continue
       if (!/^#[\da-f]{6}$/i.test(s.color)) throw Error("Invalid ink")
-      const points=partial(s.points.map(p=>[p.localX,p.localY]),k)
-      if(this.barriersEnabled){
-        this.ink.push(...barriers(points,s.width))
-        if(points.some(p=>clipped(boxAt(p,s.width,s.width),960,this.block.height)))this.pathsClipped.push("ink "+s.id)
+      const points = partial(
+        s.points.map((p) => [p.localX, p.localY]),
+        k,
+      )
+      if (this.barriersEnabled) {
+        this.ink.push(...barriers(points, s.width))
+        if (points.some((p) => clipped(boxAt(p, s.width, s.width), 960, this.block.height)))
+          this.pathsClipped.push("ink " + s.id)
       }
       svg("path", this.notes, {
         d: pathData(
@@ -458,26 +520,100 @@ export class Frame {
   }
   audit(): Report {
     const boxes = this.entries.map((e) => {
-      const b=logicalBox(e.el,this.root)
-      for(const node of e.el.querySelectorAll("[data-flip],.ly-old")){
-       const q=logicalBox(node,this.root),x=Math.min(b.x,q.x),y=Math.min(b.y,q.y)
-       b.w=Math.max(b.x+b.w,q.x+q.w)-x;b.h=Math.max(b.y+b.h,q.y+q.h)-y;b.x=x;b.y=y
+      const b = logicalBox(e.el, this.root)
+      for (const node of e.el.querySelectorAll("[data-flip],.ly-old")) {
+        const q = logicalBox(node, this.root),
+          x = Math.min(b.x, q.x),
+          y = Math.min(b.y, q.y)
+        b.w = Math.max(b.x + b.w, q.x + q.w) - x
+        b.h = Math.max(b.y + b.h, q.y + q.h) - y
+        b.x = x
+        b.y = y
       }
       return b
     })
+    const names = this.entries.map((x) => x.item.value)
+    if (this.legacy)
+      for (const el of this.legacy.querySelectorAll<HTMLElement>("h3,p,.ly-equation,summary")) {
+        if (el.closest("details:not([open])") && el.tagName !== "SUMMARY") continue
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const r = range.getBoundingClientRect(),
+          b = this.root.getBoundingClientRect(),
+          scale = b.width / 960
+        if (!r.width) continue
+        boxes.push({
+          x: (r.x - b.x) / scale,
+          y: (r.y - b.y) / scale,
+          w: r.width / scale,
+          h: r.height / scale,
+        })
+        names.push(el.textContent?.slice(0, 40) ?? "prose")
+      }
     const result = collisions(boxes, this.ink, 960, this.block.height)
+    if (this.root.closest(".ly-cinema") && this.block.focus?.length) {
+      const view = this.root.closest(".ly-viewport")!.getBoundingClientRect()
+      for (const el of [...this.entries.map((e) => e.el), ...this.pool]) {
+        const b = el.getBoundingClientRect()
+        if (
+          b.left < view.left - 0.1 ||
+          b.right > view.right + 0.1 ||
+          b.top < view.top - 0.1 ||
+          b.bottom > view.bottom + 0.1
+        )
+          this.pathsClipped.push("camera: " + el.tagName)
+      }
+    }
     const low: string[] = [],
       broken = [...this.root.querySelectorAll<HTMLElement>("[data-broken]")].map(
         (n) => n.dataset.broken!,
       )
     let minContrast = 21
-    for (const { el, item } of this.entries) {
-      const ratio = contrast(resolve(this.theme, item.color), themes[this.theme].paper)
-      if (ratio < ((item.size ?? (item.kind === "tex" ? 32 : 18)) >= 24 ? 3 : 4.5))
-        low.push(item.value)
-      minContrast = Math.min(minContrast, ratio)
+    for (const [i, { el, item }] of this.entries.entries()) {
+      const box = boxes[i],
+        x = box.x + box.w / 2,
+        y = box.y + box.h / 2
+      let paper: string = themes[this.theme].paper
+      for (const field of this.block.items)
+        if (field.kind === "field") {
+          const u = (x - field.at[0]) / field.width,
+            v = (y - field.at[1]) / field.height
+          if (u >= 0 && v >= 0 && u <= 1 && v <= 1) {
+            const row = field.rows[Math.round(v * (field.rows.length - 1))]
+            paper = hexMix(paper, row[Math.round(u * (row.length - 1))], field.opacity ?? 1)
+          }
+        }
+      for (const { points, fill, alpha } of this.fills) {
+        let inside = false
+        for (let j = 0, l = points.length - 1; j < points.length; l = j++) {
+          const [u, v] = points[j],
+            [a, b] = points[l]
+          if (v > y !== b > y && x < ((a - u) * (y - v)) / (b - v) + u) inside = !inside
+        }
+        if (inside) paper = hexMix(paper, fill, alpha)
+      }
+      const limit = (item.size ?? (item.kind === "tex" ? 32 : 18)) >= 24 ? 3 : 4.5
+      const check = (foreground: string, opacity: number) => {
+        const ratio = contrast(hexMix(paper, foreground, opacity), paper)
+        if (ratio < limit) low.push(item.value)
+        minContrast = Math.min(minContrast, ratio)
+      }
+      check(resolve(this.theme, item.color), item.opacity ?? 1)
+      for (const token of el.querySelectorAll<HTMLElement>(
+        ".ly-cancel,.katex-html [style*=color]:not([data-flip])",
+      )) {
+        const rgb = getComputedStyle(token).color.match(/\d+/g)
+        if (rgb)
+          check(
+            "#" +
+              rgb
+                .slice(0, 3)
+                .map((v) => (+v).toString(16).padStart(2, "0"))
+                .join(""),
+            (item.opacity ?? 1) * Number(getComputedStyle(token).opacity),
+          )
+      }
     }
-    const names = this.entries.map((x) => x.item.value)
     return {
       boxes,
       overlaps: result.overlaps.map((v) => v + " " + names[parseInt(v)]),
