@@ -108,13 +108,14 @@ export function picture(
     return p
   }
   const coords: Record<string, XY> = Object.create(null),
-    handles = new Map<string, XY>()
+    handles = new Map<string, { at: XY; sourceSpan: SourceSpan }>()
   const named = new Map<string, (CircleType | Line)[]>()
   const items: Primitive[] = [],
     decorators = new Map<Path, Options>(),
     nodes = new Set<string>()
   const term = (s: string) => pgfMath(s, vars)
   let budget = 12000,
+    expanded = 4000000,
     vertices = 0
   function makeNode(
     at: XY,
@@ -166,8 +167,15 @@ export function picture(
   }
   function statement(kind: string, body: string, scope: Scope, sourceSpan: SourceSpan) {
     const c = new Cursor(body),
-      { styles, matrix } = scope
-    const o = options(c.options(), styles, scope.style)
+      { styles } = scope
+    const defaults = styles.get(
+      "every " + (kind === "node" || kind === "coordinate" ? kind : "path"),
+    )
+    const local = options(c.options(), styles, defaults ? options(defaults, styles) : undefined)
+    const o = new Map([...scope.style, ...local])
+    // Path transforms are local. A node scale affects its face, not its anchor.
+    const matrix =
+      kind === "node" || pixels ? scope.matrix : transform(local, scope.matrix, coords, vars)
     const p = (s: string) => tikzCoordinate(s, coords, vars, matrix)
     const name = () => (c.skip().rest.startsWith("(") ? c.group("(") : "")
     const style = (key: string) => {
@@ -190,7 +198,7 @@ export function picture(
     }
     if (kind === "coordinate" || kind === "node") {
       const id = name()
-      const attrs = style(kind)
+      const attrs = options(c.options(), styles, o)
       const raw = c.eat("at") ? c.group("(") : "0,0"
       let at = p(raw)
       if (kind === "coordinate") {
@@ -203,7 +211,7 @@ export function picture(
               (q[0] - config.origin[0]) / config.scale,
               (config.origin[1] - q[1]) / config.scale,
             ]
-          handles.set(key, at)
+          handles.set(key, { at, sourceSpan })
         }
         coords[id] = at
         const v = attrs.get("label")
@@ -435,7 +443,7 @@ export function picture(
       sourceSpan: { start, end: c.i },
     })
   }
-  function read(c: Cursor, scope: Scope, depth = 0, outer?: SourceSpan) {
+  function read(c: Cursor, scope: Scope, depth = 0, original = (i: number) => i, nested = false) {
     if (depth > 20) throw Error("TikZ nesting exceeded")
     while (c.skip().rest) {
       const start = c.i
@@ -451,11 +459,11 @@ export function picture(
       }
       if (pixels && c.eat("\\fill[lypaper] (0,0) rectangle (960,540);")) continue
       if (c.eat("\\end{scope}")) {
-        if (!depth) throw Error("Unexpected scope end")
+        if (!nested) throw Error("Unexpected scope end")
         return
       }
       if (c.eat("\\begin{scope}")) {
-        read(c, scoped(scope, c.options(), coords, vars), depth + 1, outer)
+        read(c, scoped(scope, c.options(), coords, vars), depth + 1, original, true)
         continue
       }
       if (c.eat("\\tikzset")) {
@@ -470,18 +478,30 @@ export function picture(
         if (!names.every((n) => /^[a-zA-Z]+$/.test(n))) throw Error("Invalid foreach variables")
         c.expect("in")
         const values = bindings(c.group())
-        const body = c.skip().rest.startsWith("{") ? c.group() : c.until(";") + ";"
+        const group = c.skip().rest.startsWith("{")
+        const from = c.i + Number(group)
+        const body = group ? c.group() : c.until(";") + ";"
+        const base = c.s.indexOf(body, from)
         for (const val of values) {
+          if (--budget < 0 || (expanded -= body.length) < 0)
+            throw Error("TikZ expansion budget exceeded")
           const row = split(val, "/")
           if (row.length !== names.length) throw Error("Unbalanced foreach bindings")
-          const raw = body.replace(/\\([a-zA-Z]+)/g, (match, key) =>
-            names.includes(key) ? unwrap(row[names.indexOf(key)]) : match,
-          )
-          read(
-            new Cursor(raw),
-            { ...scope, styles: new Map(scope.styles) },
-            depth + 1,
-            outer ?? { start, end: c.i },
+          // Map statement boundaries back through each length-changing
+          // substitution, including outer loops and trimmed group whitespace.
+          let delta = 0
+          const shifts = [[0, base]]
+          const raw = body.replace(/\\([a-zA-Z]+)/g, (match, key, i) => {
+            const slot = names.indexOf(key)
+            if (slot < 0) return match
+            const value = unwrap(row[slot])
+            if ((expanded -= value.length) < 0) throw Error("TikZ expansion budget exceeded")
+            delta += match.length - value.length
+            shifts.push([i + match.length - delta, base + delta])
+            return value
+          })
+          read(new Cursor(raw), { ...scope, styles: new Map(scope.styles) }, depth + 1, (pos) =>
+            original(pos + shifts.findLast(([at]) => at <= pos)![1]),
           )
         }
         continue
@@ -493,11 +513,12 @@ export function picture(
         throw Error("Unsupported TikZ command at " + start + " near " + c.rest.slice(0, 28))
       const body = c.until(";")
       try {
-        statement(kind, body, scope, outer ?? { start, end: c.i })
+        statement(kind, body, scope, { start: original(start), end: original(c.i) })
       } catch (error) {
-        throw Error("TikZ statement at " + (outer?.start ?? start) + " — " + String(error))
+        throw Error("TikZ statement at " + original(start) + " — " + String(error))
       }
     }
+    if (nested) throw Error("Missing scope end")
   }
   const c = new Cursor(source),
     tag = "\\begin{tikzpicture}"
@@ -521,7 +542,7 @@ export function picture(
       vars,
     ),
   )
-  for (const [id, at] of handles)
+  for (const [id, { at, sourceSpan }] of handles)
     if (!nodes.has(id))
       items.push(
         dotAt(at, {
@@ -530,7 +551,7 @@ export function picture(
           radius: 5.5,
           color: "amber",
           glow: true,
-          sourceSpan: findCoordinate(source, id),
+          sourceSpan,
         }),
       )
   let left = Infinity,
@@ -569,13 +590,4 @@ export function picture(
     return "at" in p ? { ...p, at: screen(p.at) } : p
   })
   return { items: rendered, coordinates: coords, origin, scale: zoom, fields }
-}
-function findCoordinate(s: string, key: string) {
-  const start = s.indexOf("(" + key + ")")
-  if (start < 0) return undefined
-  const end = s.indexOf(";", start)
-  return {
-    start: Math.max(0, s.lastIndexOf("\\coordinate", start)),
-    end: end >= 0 ? end + 1 : s.length,
-  }
 }

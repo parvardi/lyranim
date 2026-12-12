@@ -314,3 +314,105 @@ test("TikZ browser • exact docking, drags, declarations and both themes", asyn
     await session.close()
   }
 })
+
+test("TikZ • original offsets inside nested loops, with comments, Unicode and variable lengths", () => {
+  const s = r`% 🌀 (A1) appears in a comment first
+  \begin{tikzpicture}
+  \foreach \word/\number in {A/1,Long/25}{
+    \coordinate (\word\number) at (\number,0);
+    \begin{scope}
+    \foreach \j in {1,2} {
+      \draw (\word\number) -- (\number,\j);
+      \node[right] at (\number,\j) {$\word_\j$};
+    }
+    \end{scope}
+  }
+  \end{tikzpicture}`
+  const t = L.fromTikz(s)
+  const expected = {
+    dot: r`\coordinate (\word\number) at (\number,0);`,
+    path: r`\draw (\word\number) -- (\number,\j);`,
+    tex: r`\node[right] at (\number,\j) {$\word_\j$};`,
+  }
+  const state = L.state()
+  for (const dragged of [false, true]) {
+    if (dragged) state.points.Long25 = [363, 146]
+    const primitives = L.expandModel(t.blocks[0].items[0].model, 3, state)
+    assert.equal(primitives.length, 10)
+    for (const item of primitives) {
+      const { start, end } = item.sourceSpan
+      assert.equal(s.slice(start, end), expected[item.kind])
+    }
+    if (dragged) equal(primitives.find((p) => p.id === "Long25").at, [363, 146])
+  }
+})
+test("TikZ • numeric handles and single-statement loops retain their origin", () => {
+  const s = r`\foreach \x in {1,2} \coordinate (\x) at (\x,0);`
+  const result = compile(s, { draggable: true })
+  assert.equal(result.items[0].id, "pt-1")
+  for (const p of result.items)
+    assert.equal(s.slice(p.sourceSpan.start, p.sourceSpan.end), r`\coordinate (\x) at (\x,0);`)
+})
+test("TikZ • every path and local transforms compose once under scope transformations", () => {
+  const result = items(r`\begin{scope}[shift={(1,2)},scale=2,every path/.style={thick,blue}]
+    \draw[rotate=90,red] (1,0) -- ++(1,0);
+    \draw (1,0) -- ++(1,0);
+  \end{scope}`)
+  equal(result[0].points[0], [1, -4])
+  equal(result[0].points[1], [1, -6])
+  equal(result[1].points[0], [3, -2])
+  equal(result[1].points[1], [5, -2])
+  assert.deepEqual(
+    result.map((x) => [x.width, x.color]),
+    [
+      [2.8, "coral"],
+      [2.8, "cyan"],
+    ],
+  )
+})
+test("TikZ • explicit node style wins over every node", () => {
+  const result = items(r`\tikzset{every node/.style={red,small}}
+  \node[blue] at (2,2) {$a$}; \node at (5,5) {$b$};`)
+  assert.deepEqual(
+    result.map((x) => [x.size, x.color]),
+    [
+      [18, "cyan"],
+      [18, "coral"],
+    ],
+  )
+})
+test("TikZ • unclosed scopes and empty expansion bombs are rejected", () => {
+  assert.throws(() => items(r`\begin{scope}\draw(0,0)--(1,1);`), /scope/)
+  assert.throws(
+    () => items(r`\foreach \i in {1,...,500} {\foreach \j in {1,...,500} {}}`),
+    /budget/,
+  )
+})
+test("TikZ • PGF cartesian and polar arithmetic stays distinct from calc modifiers", () => {
+  equal(L.tikzCoordinate("({2*(3+1)},{-3*(4+1)})"), [8, -15])
+  equal(L.tikzCoordinate("(90:{2*(1+1)})"), [0, 4])
+  equal(L.tikzCoordinate("($2 * (A) - (P)$)", coords), [-1, 0])
+  equal(L.tikzCoordinate("($(A)!.35!90:(B)$)", coords), [1, 3.4])
+})
+for (const scale of [1e-8, 1, 1e5]) {
+  test("TikZ • analytic line, ray and segment domains at scale " + scale, () => {
+    const circle = L.Circle([0, 0], scale)
+    const check = (line, xs) => {
+      for (const [a, b] of [
+        [line, circle],
+        [circle, line],
+      ]) {
+        const hits = L.pathIntersections([a], [b])
+        assert.equal(hits.length, xs.length)
+        for (const [i, x] of xs.entries()) near(hits[i][0] / scale, x)
+      }
+    }
+    check(L.Segment([0, 0], [scale / 2, 0]), [])
+    check(L.Segment([0, 0], [scale, 0]), [1])
+    check(L.Ray([0, 0], [scale / 2, 0]), [1])
+    check(L.Ray([2 * scale, 0], [1.5 * scale, 0]), [1, -1])
+    check(L.Line([2 * scale, 0], [1.5 * scale, 0]), [1, -1])
+    check(L.Line([-scale, scale], [0, scale]), [0])
+    check(L.Line([-scale, 1.01 * scale], [0, 1.01 * scale]), [])
+  })
+}

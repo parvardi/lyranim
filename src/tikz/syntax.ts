@@ -185,7 +185,12 @@ export function tikzCoordinate(
         return k === "|-" ? [a[0], b[1]] : [b[0], a[1]]
       }
     }
-    if (s.includes("!") || s.startsWith("(") || s.includes("*(")) {
+    const cart = split(s)
+    if (cart.length === 2) return apply(m, [scalar(cart[0]), scalar(cart[1])])
+    const polar = split(s, ":")
+    if (!s.includes("!") && polar.length === 2)
+      return apply(m, cis(degrees(scalar(polar[0])), scalar(polar[1])))
+    if (s.includes("!") || s.startsWith("(") || /\*\s*\(/.test(s)) {
       let value: XY = [0, 0]
       const c = new Cursor(s)
       while (c.skip().rest) {
@@ -206,10 +211,6 @@ export function tikzCoordinate(
       }
       return value
     }
-    const cart = split(s),
-      polar = split(s, ":")
-    if (cart.length === 2) return apply(m, [scalar(cart[0]), scalar(cart[1])])
-    if (polar.length === 2) return apply(m, cis(degrees(scalar(polar[0])), scalar(polar[1])))
     const name = s.replace(/\.(?:center|north|south|west|east)$/, "")
     if (Object.hasOwn(coords, name)) return coords[name]
     throw Error("Unknown coordinate " + s)

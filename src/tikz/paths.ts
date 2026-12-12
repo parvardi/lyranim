@@ -25,16 +25,26 @@ export function pathIntersections(a: Component[], b: Component[]) {
     const c = (a.kind === "circle" ? a : b) as Circle,
       l = (a.kind === "circle" ? b : a) as Line
     const p = perpendicularFoot(c.center, l),
-      r = c.radius ** 2 - dist(c.center, p) ** 2
-    if (r < -1e-10) return []
-    const v = scale(unit(sub(l.b, l.a)), Math.sqrt(Math.max(0, r)))
-    return [sub(p, v), add(p, v)].filter((q) => dot(sub(q, l.a), sub(q, l.b)) <= 1e-9)
+      d = dist(c.center, p),
+      r = c.radius,
+      e = 16 * Number.EPSILON * Math.max(r, d, dist(l.a, l.b))
+    if (d > r + e) return []
+    const u = unit(sub(l.b, l.a))
+    const v = scale(u, Math.sqrt(Math.max(0, (r - d) * (r + d))))
+    const hits = d >= r - e ? [p] : [sub(p, v), add(p, v)]
+    return hits.filter(
+      (q) =>
+        l.kind === "line" ||
+        (dot(sub(q, l.a), u) >= -e && (l.kind === "ray" || dot(sub(q, l.b), u) <= e)),
+    )
   }
   if (a.length * b.length > 2000000) throw Error("Intersection budget exceeded")
   const out: XY[] = []
   for (const l of a)
     for (const m of b)
-      for (const p of pair(l, m)) if (!out.some((q) => dist(p, q) < 1e-7)) out.push(p)
+      for (const p of pair(l, m))
+        if (!out.some((q) => dist(p, q) <= 32 * Number.EPSILON * Math.max(1, norm(p), norm(q))))
+          out.push(p)
   return out
 }
 const palette: Record<string, Color> = {

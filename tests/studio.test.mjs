@@ -250,3 +250,29 @@ test("Studio • search reads actual installed declarations without opting into 
     await p.keyboard.press("Escape")
     assert.ok(await p.locator("#api").isHidden())
   }, "ts"))
+
+test("Studio • loop instances select the generating statement, including draggable handles", () =>
+  visit(async (p) => {
+    const source = String.raw`\foreach \i in {1,10}{
+      \coordinate (P\i) at (\i,0);
+      \draw (P\i)--++(0,1);
+      \node[above] at (\i,1) {$p_{\i}$};
+    }`
+    await p.locator("#code").fill(source)
+    await p.locator("[data-drag=P10]").click()
+    assert.equal(await selected(p), String.raw`\coordinate (P\i) at (\i,0);`)
+    await setTime(p, 5)
+    await p.locator('[data-latex="p_{1}"]').click()
+    assert.equal(await selected(p), String.raw`\node[above] at (\i,1) {$p_{\i}$};`)
+    const [x, y] = await p
+      .locator("path[data-source]")
+      .first()
+      .evaluate((path) => {
+        const pt = path
+          .getPointAtLength(path.getTotalLength() / 2)
+          .matrixTransform(path.getScreenCTM())
+        return [pt.x, pt.y]
+      })
+    await p.mouse.click(x, y)
+    assert.equal(await selected(p), String.raw`\draw (P\i)--++(0,1);`)
+  }))
