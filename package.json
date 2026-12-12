@@ -15,15 +15,18 @@
     "lyranim": "scripts/lyranim.mjs"
   },
   "files": [
-    "dist",
+    "dist/**/*.d.ts",
+    "dist/*.js",
+    "!dist/lyranim-embed.global.js",
+    "dist/*/index.js",
+    "dist/adapters/lyran-ai-v6.js",
     "src/player/style.css",
     "scripts/browser.mjs",
+    "scripts/standalone.mjs",
     "scripts/lyranim.mjs",
     "scripts/manim.py",
-    "SKILL.md",
-    "examples",
     "gallery/public/KaTeX-FONTS.txt",
-    "docs/*.md"
+    "SKILL.md"
   ],
   "exports": {
     ".": "./dist/index.js",
@@ -34,13 +37,18 @@
     "./models": "./dist/models.js",
     "./easing": "./dist/easing.js",
     "./tape": "./dist/tape.js",
-    "./author": "./dist/author.js"
+    "./author": "./dist/author.js",
+    "./element": "./dist/register.js",
+    "./react": "./dist/react.js",
+    "./dist/adapters/lyran-ai-v6": "./dist/adapters/lyran-ai-v6.js",
+    "./dist/adapters/lyran-ai-v6.js": "./dist/adapters/lyran-ai-v6.js"
   },
   "sideEffects": [
-    "*.css"
+    "*.css",
+    "./dist/register.js"
   ],
   "scripts": {
-    "compile": "tsc",
+    "compile": "tsc && node scripts/compile.mjs",
     "dev": "vite gallery --host 127.0.0.1",
     "build": "npm run compile && tsc -p gallery && vite build gallery",
     "test": "npm run compile && node --test tests/*.test.mjs",
@@ -60,9 +68,13 @@
     "katex": "0.19.1"
   },
   "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "0.28.2",
     "playwright": "1.63.0",
     "prettier": "^3.6.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "sucrase": "3.35.1",
     "typescript": "5.9.3",
     "vite": "7.3.8"

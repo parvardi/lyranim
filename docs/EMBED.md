@@ -1,0 +1,53 @@
+# Embed a lesson
+
+Upload the standalone script and your JSON tape to your own static site. A standards-mode HTML page needs two lines. The script includes the engine, KaTeX, styles and WOFF2 fonts. It registers one custom element, exposes the engine on `window.Lyranim` and isolates player styles in an open shadow root. A second embed reuses the same font faces.
+
+```html
+<script defer src="./lyranim-embed.global.js"></script>
+<lyranim-player src="./lesson.json" mode="cinema" theme="obsidian-cinema"></lyranim-player>
+```
+
+Download [the v2 script](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-embed.global.js) or build it with `npm run compile`. It lives in `dist/` in a source checkout. Keep the script and tape on the same origin or configure CORS on the tape host. The browser can also load supported TikZ source with a .tex or .tikz extension. For a standalone local file, run the command below. It works offline without a web server.
+
+```sh
+npx lyranim bundle-html lesson.json -o lesson.html --mode scroll
+npx lyranim export lesson.tex -o lesson.html --time 1.5 --theme warm-monograph
+```
+
+Use `mode="cinema"` for a responsive 16:9 aperture and `mode="scroll"` for a classroom replay at fixed logical scale. `classroom` is an alias. The player shows controls by default. Use `controls="false"` to drive it externally. Other attributes include `autoplay`, `loop`, `captions`, initial `time` in seconds, and a positive `rate`. Prefer opt-in playback for readers sensitive to motion. An inline `<script type="application/json">` child can carry a tape instead of a URL. Encode literal less-than signs as JSON Unicode escapes inside HTML. The CLI handles this automatically.
+
+```js
+await customElements.whenDefined("lyranim-player")
+const el = document.querySelector("lyranim-player")
+el.addEventListener("lyranim-error", event => console.error(event.detail))
+const player = await el.ready
+el.currentTime = 2
+el.playbackRate = 0.5
+el.theme = "warm-monograph"
+player.setSlider("angle", 1)
+await el.play()
+```
+
+Assigning a new `el.tape` accepts a v1 object, a Lyran.AI v6 tape, or a JSON string. Each load supplies a new `ready` promise. The underlying replay is available as `el.player`. Listen for `lyranim-ready`, `lyranim-timeupdate`, `lyranim-ended` and `lyranim-error`. Their detail values are respectively the player, time in seconds, the player and the error. Removing the element aborts an active fetch and stops playback. A source without JavaScript cannot register an element. Markdown hosts that strip custom HTML or scripts should link to the standalone HTML file.
+
+## ESM and React
+
+When bundling your site, import the two stylesheets and `lyranim/element` for a light-DOM player. You can also call `defineLyranim()` from the root module. The React entry point is a factory. Pass the host's React instance once at module scope. The package imports no second React runtime.
+
+```tsx
+import * as React from "react"
+import { createLyranimPlayer } from "lyranim/react"
+import "katex/dist/katex.min.css"
+import "lyranim/style.css"
+
+const Lesson = createLyranimPlayer(React)
+
+export default function Example() {
+  return <Lesson src="/lesson.json" theme="warm-monograph" mode="scroll"
+    onReady={p => p.seek(1.5)} />
+}
+```
+
+This wrapper also accepts a tape object, `className`, `style`, a forwarded element ref and `onTimeUpdate` or `onError` handlers. Use a client component when your framework separates server and browser code. Server rendering emits a placeholder. Supply React and the corresponding types in that app.
+
+The HTML export contains inline styles, scripts, font data and a module import map. On hosts enforcing a restrictive content security policy, bundle the ESM entry with your own assets and policy. Always review author-provided formulas and prose before publishing a lesson.

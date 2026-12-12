@@ -24,6 +24,8 @@ export type PlayerOptions = {
   theme?: Theme
   controls?: boolean
   autoplay?: boolean
+  onTimeUpdate?: (time: number) => void
+  onEnd?: () => void
   springFrequency?: number
   playbackRate?: number
   time?: number
@@ -380,6 +382,7 @@ export function player(
       range.value = String(sliding.get(x.name)?.target ?? v)
       output.value = range.value
     }
+    options.onTimeUpdate?.(time)
   }
   function pause() {
     playing = false
@@ -399,7 +402,10 @@ export function player(
       seek(time + dt * rate)
       stamp = now
       if (time < tape.duration) raf = requestAnimationFrame(step)
-      else pause()
+      else {
+        pause()
+        options.onEnd?.()
+      }
     }
     raf = requestAnimationFrame(step)
   }

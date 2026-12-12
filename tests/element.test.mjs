@@ -1,0 +1,355 @@
+import { test, before, after } from "node:test"
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { chromium } from "playwright"
+import { build } from "esbuild"
+import * as L from "lyranim"
+import { standaloneHTML } from "../scripts/standalone.mjs"
+import { createLyranimPlayer } from "lyranim/react"
+import * as React from "react"
+import { renderToString } from "react-dom/server"
+const file = join(process.cwd(), "dist/lyranim-embed.global.js")
+const data = {
+  version: 1,
+  title: "Element",
+  duration: 4,
+  blocks: [
+    {
+      start: 0,
+      id: "scene",
+      height: 540,
+      items: [
+        L.tex("\\frac{a+b}{c}=d", [480, 270], {
+          size: 48,
+          effects: [{ kind: "match", tex: "a+b=c\\cdot d", start: 1, duration: 1 }],
+        }),
+        L.path([
+          [98, 85],
+          [700, 94],
+        ]),
+      ],
+    },
+  ],
+}
+const dir = mkdtempSync(join(tmpdir(), "ly-embed-"))
+let browser
+const errors = []
+before(async () => {
+  browser = await chromium.launch()
+})
+after(async () => {
+  await browser.close()
+  rmSync(dir, { force: true, recursive: true })
+  assert.deepEqual(errors, [])
+})
+async function page(body = "<lyranim-player></lyranim-player>", script = true) {
+  const p = await browser.newPage({ viewport: { width: 960, height: 720 } })
+  p.setDefaultTimeout(5000)
+  p.on("pageerror", (e) => errors.push(e.message.slice(0, 300)))
+  await p.route(/^https?:/, (route) => {
+    errors.push(route.request().url().slice(0, 300))
+    return route.abort()
+  })
+  await p.setContent("<!doctype html><style>body{margin:0}</style>" + body)
+  if (script) await p.addScriptTag({ path: file })
+  return p
+}
+test("Embed • Node import and React server render need no DOM", async () => {
+  assert.equal(L.defineLyranim(), undefined)
+  assert.equal((await import("lyranim/element")).defineLyranim, L.defineLyranim)
+  assert.equal((await import("lyranim/dist/adapters/lyran-ai-v6")).adaptTape, L.adaptTape)
+  assert.equal((await import("lyranim/dist/adapters/lyran-ai-v6.js")).adaptTape, L.adaptTape)
+  const Player = createLyranimPlayer(React)
+  assert.match(
+    renderToString(React.createElement(Player, { mode: "scroll", tape: data })),
+    /<lyranim-player mode="scroll"/,
+  )
+})
+test("Embed • one self-contained script and no external assets", async () => {
+  const p = await page(
+    "<style>.katex,.ly-type{display:none}</style><lyranim-player></lyranim-player><lyranim-player mode='scroll'></lyranim-player>",
+    false,
+  )
+  await p.evaluate(
+    (data) => document.querySelectorAll("lyranim-player").forEach((el) => (el.tape = data)),
+    data,
+  )
+  await p.addScriptTag({ path: file })
+  const r = await p.evaluate(async () => {
+    const [a, b] = document.querySelectorAll("lyranim-player")
+    const [u, v] = await Promise.all([a.ready, b.ready])
+    const faces = [...document.fonts]
+    return [
+      u.root.className,
+      v.root.className,
+      a.shadowRoot.querySelector(".katex").getBoundingClientRect().width,
+      document.querySelectorAll("[data-lyranim-fonts]").length,
+      faces.length,
+      faces.some((f) => f.status === "loaded"),
+      u.audit().broken,
+      v.audit().broken,
+      customElements.get("lyranim-player") === Lyranim.defineLyranim(),
+    ]
+  })
+  assert.equal(r[0], "ly-player ly-cinema")
+  assert.equal(r[1], "ly-player ly-classroom")
+  assert.ok(r[2] > 90)
+  assert.deepEqual(r.slice(3), [1, 20, true, [], [], true])
+  assert.match(readFileSync(file, "utf8"), /Reserved Font Names/)
+  await p.close()
+})
+test("Embed • programmatic seek, switch modes, themes and preserve selection", async () => {
+  const p = await page()
+  const result = await p.evaluate(async (data) => {
+    const el = document.querySelector("lyranim-player")
+    const events = []
+    el.addEventListener("lyranim-timeupdate", (e) => events.push(e.detail))
+    const ready = el.ready
+    el.tape = data
+    const player = await ready
+    el.currentTime = 2.8
+    el.playbackRate = 1.5
+    el.setAttribute("theme", "warm-monograph")
+    el.setAttribute("mode", "scroll")
+    const isScroll = player.root.classList.contains("ly-classroom")
+    el.setAttribute("mode", "cinema")
+    const math = player.root.querySelector("[data-latex]")
+    const time = el.currentTime
+    return [
+      el.player === player,
+      isScroll,
+      time,
+      el.playbackRate,
+      events.includes(time),
+      math.dataset.latex,
+      getComputedStyle(math).userSelect,
+      player.root.querySelector(".ly-frame").style.background,
+    ]
+  }, data)
+  assert.deepEqual(result, [
+    true,
+    true,
+    2.8,
+    1.5,
+    true,
+    "a+b=c\\cdot d",
+    "text",
+    "rgb(250, 248, 243)",
+  ])
+  const formula = p.locator(".ly-type")
+  const box = await formula.boundingBox()
+  await p.mouse.move(box.x + 2, box.y + box.height / 2)
+  await p.mouse.down()
+  await p.mouse.move(box.x + box.width - 1, box.y + box.height / 2, { steps: 18 })
+  await p.mouse.up()
+  assert.ok((await p.evaluate(() => getSelection().toString())).includes("b"))
+  await p.close()
+})
+test("Embed • disconnect destroys playback and reconnect seeks back", async () => {
+  const p = await page()
+  const r = await p.evaluate(async (t) => {
+    const el = document.querySelector("lyranim-player")
+    el.tape = t
+    const a = await el.ready
+    el.seek(2)
+    await el.play()
+    el.remove()
+    const stopped = !a.playing && !a.root.isConnected && !el.player
+    document.body.append(el)
+    const b = await el.ready
+    return [stopped, b !== a, el.shadowRoot.querySelectorAll(".ly-player").length, b.time]
+  }, data)
+  assert.deepEqual(r, [true, true, 1, 2])
+  await p.close()
+})
+test("Embed • deferred JSON children never execute code", async () => {
+  const p = await page()
+  const r = await p.evaluate(async (t) => {
+    const el = document.querySelector("lyranim-player")
+    const script = document.createElement("script")
+    script.type = "application/json"
+    script.textContent = JSON.stringify(t)
+    el.append(script)
+    const b = await el.ready
+    return [b.tape.title, el.shadowRoot.querySelectorAll(".ly-player").length]
+  }, data)
+  assert.deepEqual(r, ["Element", 1])
+  await p.close()
+})
+test("Embed • abort stale fetch, recover from bad data and report errors once", async () => {
+  const p = await page("", true)
+  let requests = 0
+  await p.route("https://scene.test/**", async (route) => {
+    requests++
+    if (route.request().url().endsWith("slow"))
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    return route.fulfill({
+      body: JSON.stringify({ ...data, title: "Stale" }),
+      headers: { "Access-Control-Allow-Origin": "*" },
+    })
+  })
+  const result = await p.evaluate(async (t) => {
+    const el = document.createElement("lyranim-player"),
+      events = []
+    el.addEventListener("lyranim-error", () => events.push("error"))
+    el.addEventListener("lyranim-ready", (e) => events.push(e.detail.tape.title))
+    el.src = "https://scene.test/slow"
+    document.body.appendChild(el)
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    el.tape = t
+    await el.ready
+    await new Promise((resolve) => setTimeout(resolve, 180))
+    el.src = "data:application/json,not_a_scene"
+    await el.ready.catch(() => {})
+    el.src =
+      "data:application/json," + encodeURIComponent(JSON.stringify({ ...t, title: "Recovered" }))
+    await el.ready
+    return events
+  }, data)
+  assert.equal(requests, 1)
+  assert.deepEqual(result, ["Element", "error", "Recovered"])
+  await p.close()
+})
+test("Embed • src handles a TikZ picture and a single request before upgrade", async () => {
+  const p = await page(
+    '<lyranim-player src="https://scene.test/test.tex" mode="scroll" theme="warm-monograph"></lyranim-player>',
+    false,
+  )
+  let requests = 0
+  await p.route("https://scene.test/test.tex", (r) => {
+    requests++
+    return r.fulfill({
+      body: "\\draw (0,0) -- (2,1);",
+      headers: { "Access-Control-Allow-Origin": "*" },
+    })
+  })
+  await p.addScriptTag({ path: file })
+  assert.equal(
+    await p.evaluate(async () => {
+      const p = await document.querySelector("lyranim-player").ready
+      return p.root.classList.contains("ly-classroom")
+    }),
+    true,
+  )
+  assert.equal(requests, 1)
+  await p.close()
+})
+test("Embed • loop fires ended events without leaking extra frames", async () => {
+  const p = await page('<lyranim-player loop autoplay controls="false"></lyranim-player>')
+  await p.evaluate((t) => {
+    const el = document.querySelector("lyranim-player")
+    window.ends = 0
+    el.addEventListener("lyranim-ended", () => {
+      if (++ends === 2) el.removeAttribute("loop")
+    })
+    el.tape = { ...t, duration: 0.09 }
+  }, data)
+  await p.waitForFunction(() => ends === 2)
+  assert.equal(
+    await p.evaluate(() => document.querySelector("lyranim-player").player.playing),
+    false,
+  )
+  await p.close()
+})
+test("Embed • exported SVG from shadow host retains styles and fonts", async () => {
+  const p = await page()
+  const r = await p.evaluate(async (t) => {
+    document.querySelector("lyranim-player").tape = t
+    await document.querySelector("lyranim-player").ready
+    const result = await Lyranim.toSVG(t, 0)
+    return [
+      result.includes(".katex"),
+      result.includes("data:font/woff2"),
+      document.querySelectorAll(".ly-paper").length,
+    ]
+  }, data)
+  assert.deepEqual(r, [true, true, 0])
+  await p.close()
+})
+test("Standalone • safe JSON in local HTML with no network and no code evaluation", async () => {
+  const p = await page("", false)
+  const title = "</title><script>globalThis.injection=true</script>"
+  const tape = {
+    ...data,
+    title,
+    metadata: { note: "</script><script>globalThis.injection=true</script>" },
+  }
+  const html = standaloneHTML(tape, { theme: "warm-monograph", time: 2.5 })
+  const name = join(dir, "offline.html")
+  writeFileSync(name, html)
+  await p.goto(pathToFileURL(name).href)
+  await p.waitForFunction(() => document.querySelector("lyranim-player").player)
+  const r = await p.evaluate(async () => {
+    const p = await document.querySelector("lyranim-player").ready
+    return [
+      document.title,
+      p.tape.title,
+      p.time,
+      !!globalThis.injection,
+      p.audit().broken,
+      document.fonts.size,
+    ]
+  })
+  assert.deepEqual(r, [title, title, 2.5, false, [], 20])
+  await p.close()
+})
+test("Standalone • CLI bundle-html and export agree", () => {
+  const name = join(dir, "lesson.json"),
+    out = join(dir, "lesson.html")
+  writeFileSync(name, JSON.stringify(data))
+  for (const cmd of ["export", "bundle-html"]) {
+    execFileSync(process.execPath, [
+      "scripts/lyranim.mjs",
+      cmd,
+      name,
+      "-o",
+      out,
+      "--time",
+      "1.5",
+      "--mode",
+      "scroll",
+    ])
+    assert.equal(readFileSync(out, "utf8"), standaloneHTML(data, { time: 1.5, mode: "scroll" }))
+  }
+})
+test("React • real root, imperative ref, reactive properties and cleanup", async () => {
+  const p = await page('<div id="mount"></div>')
+  const entry = [
+    'import * as React from "react";import {createRoot} from "react-dom/client";',
+    'import {createLyranimPlayer} from "lyranim/react";const Player=createLyranimPlayer(React);',
+    'const app=createRoot(document.getElementById("mount"));const ref=React.createRef();window.loaded=[];',
+    "window.render=(tape,theme)=>app.render(React.createElement(Player,{ref,tape,theme,onReady:p=>loaded.push(p.tape.title)}));",
+    "window.app=app;window.ref=ref;",
+  ].join("\n")
+  const buildResult = await build({
+    stdin: { contents: entry, resolveDir: process.cwd() },
+    bundle: true,
+    write: false,
+    format: "iife",
+    minify: true,
+  })
+  await p.addScriptTag({ content: buildResult.outputFiles[0].text })
+  await p.evaluate((t) => render(t, "obsidian-cinema"), data)
+  await p.waitForFunction(() => loaded.length === 1)
+  await p.evaluate((t) => {
+    ref.current.seek(1)
+    render({ ...t, title: "Another" }, "warm-monograph")
+  }, data)
+  await p.waitForFunction(() => loaded.length === 2)
+  const r = await p.evaluate(() => {
+    const player = ref.current.player
+    app.unmount()
+    return [
+      loaded,
+      ref.current,
+      player.root.isConnected,
+      player.root.style.getPropertyValue("--paper"),
+    ]
+  })
+  assert.deepEqual(r, [["Element", "Another"], null, false, "#FAF8F3"])
+  await p.close()
+})

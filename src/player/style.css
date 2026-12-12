@@ -354,3 +354,6 @@
 .ly-reason .katex * {
   user-select: text;
 }
+lyranim-player {
+  display: block;
+}

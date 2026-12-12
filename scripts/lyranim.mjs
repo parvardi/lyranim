@@ -11,9 +11,14 @@ function sceneFile(path) {
   const body = readFileSync(path, "utf8")
   return /\.(tex|tikz)$/i.test(path) ? fromTikz(body) : adaptTape(JSON.parse(body))
 }
-if ((command === "export" || command === "to-tikz") && file) {
+if (["export", "to-tikz", "bundle-html"].includes(command) && file) {
   const output = flags.includes("-o") ? flag("-o") : undefined
-  const format = command === "to-tikz" ? "tex" : output?.split(".").pop()?.toLowerCase()
+  const format =
+    command === "bundle-html"
+      ? "html"
+      : command === "to-tikz"
+        ? "tex"
+        : output?.split(".").pop()?.toLowerCase()
   const tape = sceneFile(file)
   const ms = flags.includes("--ms")
     ? Number(flag("--ms"))
@@ -23,7 +28,16 @@ if ((command === "export" || command === "to-tikz") && file) {
   const theme = flags.includes("--theme") ? flag("--theme") : tape.theme
   const opts = { theme, background: !flags.includes("--transparent") }
   let data
-  if (format === "json") data = JSON.stringify(tape, null, 2) + "\n"
+  if (format === "html") {
+    const { standaloneHTML } = await import("./standalone.mjs")
+    data = standaloneHTML(tape, {
+      theme,
+      time: flags.includes("--time") || flags.includes("--ms") ? ms / 1000 : 0,
+      mode: flags.includes("--mode") ? flag("--mode") : undefined,
+      autoplay: flags.includes("--autoplay"),
+      controls: !flags.includes("--no-controls"),
+    })
+  } else if (format === "json") data = JSON.stringify(tape, null, 2) + "\n"
   else if (format === "tex" && flags.includes("--portable")) data = toTikzTex(tape, ms, opts)
   else if (format === "tex" || format === "svg") {
     const session = await browserSession()
@@ -37,7 +51,7 @@ if ((command === "export" || command === "to-tikz") && file) {
     } finally {
       await session.close()
     }
-  } else throw Error("Expected -o frame.tex, frame.svg or tape.json")
+  } else throw Error("Expected -o frame.tex, frame.svg, lesson.html or tape.json")
   if (output) writeFileSync(output, data)
   else process.stdout.write(data)
 } else if (command === "from-tikz" && file) {
@@ -242,7 +256,7 @@ if ((command === "export" || command === "to-tikz") && file) {
   }
 } else {
   console.log(
-    "lyranim export scene.json|diagram.tex -o frame.tex|svg|json [--time seconds] [--theme name] [--transparent]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
+    "lyranim export scene.json|diagram.tex -o frame.tex|svg|html|json [--time seconds] [--theme name] [--transparent]\nlyranim bundle-html scene.json|diagram.tex [-o lesson.html] [--mode cinema|scroll] [--autoplay] [--no-controls]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
   )
   if (command && command !== "--help") process.exitCode = 1
 }

@@ -1,3 +1,4 @@
+import { preparePaper } from "../player/styles.js"
 import { type XY, count, dist } from "../math.js"
 import { implicit } from "../graphing/curves.js"
 import { ArcLengthLUT } from "../geometry/arc-length.js"
@@ -18,6 +19,7 @@ export async function glyphContours(
   root.style.cssText = "position:fixed;visibility:hidden;overflow:visible;top:0;left:-10000px"
   el.className = "ly-type"
   el.style.cssText = "font-size:240px;left:0;top:0;width:max-content"
+  preparePaper(root)
   root.append(el)
   document.body.append(root)
   try {

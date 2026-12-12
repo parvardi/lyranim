@@ -1,3 +1,4 @@
+import { preparePaper } from "./styles.js"
 import { type LyranimTapeV1, type Stroke, type Theme, parseTape, themes } from "../tape.js"
 import { type State, state } from "../models.js"
 import { Frame, html } from "./frame.js"
@@ -29,6 +30,7 @@ export type Snapshot = ReturnType<typeof snapshot>
 
 export function renderStill(s: Snapshot) {
   const paper = html("div", "ly-paper", document.body)
+  preparePaper(paper)
   paper.style.setProperty("--paper", themes[s.theme].paper)
   try {
     const frame = new Frame(paper, s.tape, s.block, s.theme, true)

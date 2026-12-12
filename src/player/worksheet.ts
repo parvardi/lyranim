@@ -1,3 +1,4 @@
+import { preparePaper } from "./styles.js"
 import { type State } from "../models.js"
 import { type LyranimTapeV1, type Stroke } from "../tape.js"
 import { Frame, html, svg } from "./frame.js"
@@ -112,6 +113,7 @@ export async function worksheet(
   format: "tex" | "svg" | "pdf",
 ) {
   const page = html("div", "ly-paper", document.body)
+  preparePaper(page)
   page.style.setProperty("--paper", "#FAF8F3")
   try {
     const frames = t.blocks.map((b) => new Frame(page, t, b, "warm-monograph", true))
