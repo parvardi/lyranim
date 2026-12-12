@@ -1,5 +1,6 @@
+import { cameraAt } from "./snapshot.js"
 import { SpringTrack } from "../easing.js"
-import { type XY, clamp, mix, lerp, pathData, add, sub } from "../math.js"
+import { type XY, clamp, lerp, pathData, add, sub } from "../math.js"
 import {
   type Block,
   type LyranimTapeV1,
@@ -14,7 +15,8 @@ import { state, modelValue } from "../models.js"
 import { Frame, html, svg, arrowHead } from "./frame.js"
 import { download, worksheet } from "./worksheet.js"
 import { typeset, terms } from "../tex/index.js"
-export { worksheet } from "./worksheet.js"
+export type { FrameOptions } from "./still.js"
+export { worksheet, toSVG } from "./worksheet.js"
 export type Mode = "classroom" | "cinema"
 export type PlayerOptions = {
   mode?: Mode
@@ -301,22 +303,8 @@ export function player(
         audit,
       )
       if (cinema) {
-        let center: XY = [480, b.height / 2],
-          zoom = Math.min(1, 540 / b.height)
-        for (const cue of b.focus ?? [])
-          if (time >= cue.start) {
-            const k = progress(time, cue)
-            center = mix(center, cue.center, k)
-            zoom = lerp(zoom, cue.zoom, k)
-          }
-        f.root.style.transform =
-          "translate(" +
-          (480 - center[0] * zoom) +
-          "px," +
-          (270 - center[1] * zoom) +
-          "px) scale(" +
-          zoom +
-          ")"
+        const { x, y, zoom } = cameraAt(b, time)
+        f.root.style.transform = "translate(" + x + "px," + y + "px) scale(" + zoom + ")"
       }
     }
     arrows.replaceChildren()

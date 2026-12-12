@@ -1,5 +1,6 @@
+import { checkedOptions } from "../tex/typeset.js"
 import { type XY, finite } from "../math.js"
-import { type LyranimTapeV1, type Primitive, parseTape, model } from "../tape.js"
+import { type LyranimTapeV1, type ColorField, type Primitive, parseTape, model } from "../tape.js"
 import { sliders } from "../adapters/lyran-ai-v6.js"
 import { type TikzOptions, picture } from "./compiler.js"
 import { compileAxis, compileCD } from "./environments.js"
@@ -12,6 +13,7 @@ export function compileTikz(
   source: string,
   config: TikzOptions = {},
 ): {
+  fields?: ColorField[]
   items: Primitive[]
   coordinates: Record<string, XY>
   origin: XY
@@ -19,7 +21,7 @@ export function compileTikz(
 } {
   if (
     typeof source !== "string" ||
-    source.length > 250000 ||
+    source.length > (source.includes("\\pgfdeclarehorizontalshading") ? 4000000 : 250000) ||
     /\\(?:input|include|def|global|write|read|newcommand|catcode|csname|special|directlua|openout|usepackage)\b/.test(
       source.replace(/^[\s\S]*?(?=\\begin\{document\})/, ""),
     )
@@ -75,7 +77,17 @@ export function compileTikz(
 /** Convert TikZ to a portable v1 tape. Scalar controls and draggable base
  * coordinates retain their dependency graph as declarative TikZ data. */
 export function fromTikz(source: string, options: TikzOptions = {}): LyranimTapeV1 {
-  const { items, origin, scale } = compileTikz(source, options)
+  const { items, origin, scale, fields = [] } = compileTikz(source, options)
+  const macros: Record<string, string> = Object.create(null)
+  const header = source.slice(0, Math.max(0, source.indexOf("\\begin{document}")))
+  for (const m of header.matchAll(/\\providecommand\s*/g)) {
+    const c = new Cursor(header)
+    c.i = m.index! + m[0].length
+    const key = c.group()
+    c.options()
+    macros[key] = c.group()
+  }
+  checkedOptions("x", macros)
   const controls = sliders(source).map((s) => ({
     ...s,
     value: options.params?.[s.name] ?? s.value,
@@ -99,9 +111,22 @@ export function fromTikz(source: string, options: TikzOptions = {}): LyranimTape
     : items
   return parseTape({
     version: 1,
+    theme: /\\definecolor\{lypaper\}\{HTML\}\{FAF8F3\}/i.test(source)
+      ? "warm-monograph"
+      : undefined,
     title: options.title ?? "TikZ diagram",
     duration: start + duration,
+    metadata: Object.keys(macros).length ? { continuity: { macros } } : undefined,
     sliders: controls,
-    blocks: [{ id: "tikz", start: 0, height: 540, items: content }],
+    blocks: [
+      {
+        id: "tikz",
+        start: 0,
+        height: 540,
+        items: fields.length ? [...fields, ...content] : content,
+      },
+    ],
   })
 }
+
+export { toTikzTex, toTikzTexMeasured } from "./export.js"

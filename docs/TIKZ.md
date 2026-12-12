@@ -18,3 +18,19 @@ The bounded reader covers these constructs.
 - A single scientific axis in [bell.tex](../examples/bell.tex) accepts `\addplot` expressions and coordinate lists with marks. Specify axis limits for poles and extrema. Expression curves use adaptive subdivision in screen coordinates. When omitted, limits are estimated from data and a coarse scan.
 
 This is a data compiler for one picture, grid or axis per input. Arbitrary TeX commands, external tables, general macro expansion and library loading are outside the grammar. It rejects unknown drawing commands. Some options such as legend layout and low-level TeX hooks have no screen equivalent. Review the imported result when porting package-specific styles. Use the [projection example](../examples/projection.tex) to test a live construction.
+
+## Freeze one scene for publication
+
+```sh
+node scripts/lyranim.mjs export examples/chase.tex -o chase.svg --time 5
+node scripts/lyranim.mjs to-tikz examples/first.json --ms 2700 --theme warm-monograph -o terms.tex
+pdflatex -no-shell-escape -halt-on-error terms.tex
+```
+
+`toTikzTex(scene, timestampMs, options)` returns a standalone document, defaulting to the last frame. Supply `{theme, state, notes, background}` to freeze a live player's state or omit the paper with `background: false`. Only this timestamp and CLI `--ms` take milliseconds. CLI `--time` and the animation API use seconds.
+
+The measured CLI path uses Playwright Chromium. In a web page with Lyranim and KaTeX styles loaded, use `await toTikzTexMeasured(scene, ms)` or `await toSVG(scene, ms)` to wait for fonts. The SVG includes paths, an HTML math layer and embedded KaTeX fonts from readable stylesheets. Open it in a browser with SVG foreignObject support. Serve styles from the same origin or inline them for a portable result.
+
+The TikZ picture uses three quarters of a big point per CSS pixel. It retains cubic controls, partial strokes, arrows, camera position, sampled RGB fields and font sizes. At rest a formula remains one editable math node. During a match the browser places measured tokens and fraction rules separately. TeX fonts, accents, complex radicals and TeX line breaking can differ from browser typography. Glows are display effects. Reimporting the picture reads the frozen vector geometry, color definitions and PGF field stops. It does not reconstruct the original cues, clipping masks or drag dependencies.
+
+In Node without a DOM the synchronous API and CLI `--portable` estimate label and connection metrics. For an in-progress formula they select the nearer complete expression. Prefer measured export for evolving formulas and precise docking. Review foreign TeX sources before compiling them. The CLI only **writes** source. The separate repository check `node scripts/check-tex.mjs` runs pdfLaTeX with shell escape disabled on the project's own gallery and examples.

@@ -122,15 +122,26 @@ export function pathStyle(o: Options, kind = "draw"): Omit<Path, "kind" | "point
           : fill === "" || kind.includes("fill")
             ? color
             : undefined,
-    fillOpacity: pgfMath(o.get("fill opacity") ?? "1"),
-    opacity: pgfMath(o.get("opacity") ?? "1"),
-    dash: o.has("dotted")
-      ? "1 5"
-      : o.has("dashed")
-        ? "7 6"
-        : o.has("densely dashed")
-          ? "5 3"
-          : undefined,
+    fillOpacity: Math.min(
+      1,
+      pgfMath(o.get("fill opacity") ?? "1") /
+        (o.has("draw opacity") ? Math.max(1e-12, pgfMath(o.get("draw opacity")!)) : 1),
+    ),
+    opacity: pgfMath(o.get("draw opacity") ?? o.get("opacity") ?? "1"),
+    dash: o.has("dash pattern")
+      ? o
+          .get("dash pattern")!
+          .split(/\s*(?:on|off)\s*/)
+          .filter(Boolean)
+          .map((n) => Math.round((pgfMath(n) * 96000) / 2.54) / 1000)
+          .join(" ")
+      : o.has("dotted")
+        ? "1 5"
+        : o.has("dashed")
+          ? "7 6"
+          : o.has("densely dashed")
+            ? "5 3"
+            : undefined,
     arrow: keys.includes("<->") ? "both" : arrow,
     tip: arrow ? tip : undefined,
   }

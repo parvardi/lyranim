@@ -1,8 +1,9 @@
-import { type Dock, dockPath, arrowShapes } from "../geometry/ink.js"
+import { rawItems, positionedPath, strokeAt } from "./snapshot.js"
+import { type Dock, arrowShapes } from "../geometry/ink.js"
 import { kineticLayout } from "../layout/kinetic.js"
 import { prepareTex } from "../tex/morph-v2.js"
 import { cubicData, measured } from "../geometry/arc-length.js"
-import { hexMix, type XY, add, scale, mix, sub, clamp, dist, arc, pathData } from "../math.js"
+import { hexMix, type XY, add, scale, mix, sub, dist, arc, pathData } from "../math.js"
 import {
   type Block,
   type Primitive,
@@ -17,10 +18,9 @@ import {
   drawnPath,
   pathsAt,
   resolve,
-  redrawFrame,
   themes,
 } from "../tape.js"
-import { type State, expandModel } from "../models.js"
+import { type State } from "../models.js"
 import {
   type Box,
   type Barrier,
@@ -32,7 +32,7 @@ import {
   boxAt,
 } from "../layout/index.js"
 import { typeset, formula, logicalBox, terms } from "../tex/index.js"
-import { portableTikz, type LegacyBlock } from "../adapters/lyran-ai-v6.js"
+import { type LegacyBlock } from "../adapters/lyran-ai-v6.js"
 export function html<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   cls = "",
@@ -103,6 +103,21 @@ export class Frame {
   private used = 0
   private pathsClipped: string[] = []
   private entries: Entry[] = []
+  time = 0
+  get labels() {
+    return this.entries.map(({ el, item }) => ({ el, item }))
+  }
+  private sourceIndex = 0
+  private span?: Primitive["sourceSpan"]
+  private source(el: SVGElement | HTMLElement) {
+    const key = String(this.sourceIndex)
+    if (el.dataset.item !== key) el.dataset.item = key
+    const range = this.span && this.span.start + ":" + this.span.end
+    if (el.dataset.source !== range) {
+      if (range) el.dataset.source = range
+      else delete el.dataset.source
+    }
+  }
 
   private barriersEnabled = false
   private fills: { points: XY[]; fill: string; alpha: number }[] = []
@@ -193,6 +208,7 @@ export class Frame {
     } = field
     const n = Math.min(256, Math.ceil(height / 2)),
       g = svg("g", this.stage, { opacity: field.opacity ?? 1 })
+    g.dataset.item = String(index)
     const defs = svg("defs", g)
     for (let i = 0; i < n; i++) {
       const v = ((i + 0.5) / n) * (rows.length - 1),
@@ -255,6 +271,7 @@ export class Frame {
       this.fills.push({ points: visible, fill, alpha: alpha * (item.fillOpacity ?? 1) * k })
     const el = this.pool[this.used] ?? (this.pool[this.used] = svg("path", this.stage))
     this.used++
+    this.source(el)
     attr(el, {
       d: geometry.cubics?.length
         ? cubicData(geometry.cubics, geometry.closed)
@@ -366,6 +383,7 @@ export class Frame {
     return boxes
   }
   render(t: number, state: State, notes: Stroke[] = [], audit = false) {
+    this.time = t
     const { root, block, theme } = this
     this.used = 0
     this.fills = []
@@ -373,7 +391,8 @@ export class Frame {
     this.ink = []
     this.pathsClipped = []
     this.entries = []
-    const raw: Primitive[] = []
+    const indices: number[] = [],
+      raw = rawItems(this.tape, block, t, state, indices)
     for (const item of block.items) {
       if (item.kind === "field") {
         if (
@@ -386,24 +405,6 @@ export class Frame {
           this.pathsClipped.push("field")
         continue
       }
-      if (item.kind === "legacy") {
-        const b = item.block
-        if (b.tikz) {
-          const cue = this.tape.cues?.find(
-            (c) => c.blockId === block.id && c.action === "animate_tikz_layer",
-          )
-          const colors = (this.tape.metadata?.continuity as { colors: Record<string, string> })
-            ?.colors
-          raw.push(...portableTikz(b.tikz, 58, (cue?.tStartMs ?? 0) / 1000, state.params, colors))
-        }
-      } else if (item.kind === "model" || item.kind === "redraw") {
-        const list =
-          item.kind === "model"
-            ? expandModel(item.model, t, state, block)
-            : redrawFrame(item, t, state.params)
-        for (const p of list)
-          raw.push(item.effects ? { ...p, effects: [...item.effects, ...(p.effects ?? [])] } : p)
-      } else raw.push(item)
     }
 
     this.barriersEnabled = audit || raw.some((p) => "prefer" in p && !!p.prefer)
@@ -411,10 +412,19 @@ export class Frame {
       ? this.dockBoxes(raw, t)
       : new Map<string, Dock>()
     const alive = new Set<number>()
-    const links: { from: string; to: string; color: Color; k: number }[] = []
+    const links: {
+      from: string
+      to: string
+      color: Color
+      k: number
+      index: number
+      span?: Primitive["sourceSpan"]
+    }[] = []
     // Vector subdivision changes the path count. Keep formula identity independent of that count.
     let textIndex = -1
-    for (const item of raw) {
+    for (const [j, item] of raw.entries()) {
+      this.sourceIndex = indices[j]
+      this.span = item.sourceSpan ?? block.items[this.sourceIndex].sourceSpan
       if (item.kind === "tex" || item.kind === "text") textIndex++
       const i = textIndex
       const { alpha, draw, pulse, offset } = atTime(item, t)
@@ -432,13 +442,7 @@ export class Frame {
         )
       } else if (item.kind === "path") {
         for (const q of pathsAt(item, t)) {
-          let p = offset[0] || offset[1] ? { ...q, ...drawnPath(q, 1, offset) } : q
-          if (p.dock)
-            p = {
-              ...p,
-              cubics: undefined,
-              ...dockPath(p, docks.get(p.dock.from ?? ""), docks.get(p.dock.to ?? ""), p.dock.pad),
-            }
+          const p = positionedPath(q, offset, docks)
           this.paint(
             p.points,
             pulse ? { ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse), glow: true } : p,
@@ -448,7 +452,14 @@ export class Frame {
           )
         }
       } else if (item.kind === "arrow")
-        links.push({ from: item.from, to: item.to, color: item.color ?? "amber", k: draw })
+        links.push({
+          from: item.from,
+          to: item.to,
+          color: item.color ?? "amber",
+          k: draw,
+          index: this.sourceIndex,
+          span: this.span,
+        })
       else {
         alive.add(i)
         const at = add(item.at, offset),
@@ -475,6 +486,7 @@ export class Frame {
           this.texts.set(i, record)
         }
         const el = record.el
+        this.source(el)
         let flip: ReturnType<typeof formula>
         if (record.signature !== sig) {
           record.signature = sig
@@ -567,6 +579,8 @@ export class Frame {
     if (links.length) {
       const tokens = terms(this.layer, root)
       for (const link of links) {
+        this.sourceIndex = link.index
+        this.span = link.span
         const a = tokens.find((v) => v.id === link.from),
           b = tokens.find((v) => v.id === link.to)
         if (a && b) {
@@ -609,26 +623,17 @@ export class Frame {
     this.notes.replaceChildren()
     for (const s of [...(this.tape.strokes ?? []), ...notes]) {
       if (s.blockId !== this.block.id) continue
-      const c = this.tape.cues?.find((c) => c.strokeId === s.id)
-      const k = c ? clamp((t * 1000 - c.tStartMs) / (c.tEndMs - c.tStartMs)) : 1
-      if (!k) continue
+      const stroke = strokeAt(this.tape, s, t)
+      if (!stroke) continue
+      const { points } = stroke
       if (!/^#[\da-f]{6}$/i.test(s.color)) throw Error("Invalid ink")
-      const points = partial(
-        s.points.map((p) => [p.localX, p.localY]),
-        k,
-      )
       if (this.barriersEnabled) {
         this.ink.push(...barriers(points, s.width))
         if (points.some((p) => clipped(boxAt(p, s.width, s.width), 960, this.block.height)))
           this.pathsClipped.push("ink " + s.id)
       }
       svg("path", this.notes, {
-        d: pathData(
-          partial(
-            s.points.map((p) => [p.localX, p.localY]),
-            k,
-          ),
-        ),
+        d: pathData(points),
         stroke: s.color,
         "stroke-width": s.width,
         "stroke-linecap": "round",

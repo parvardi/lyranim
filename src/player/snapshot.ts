@@ -1,0 +1,83 @@
+import { type XY, clamp, add, lerp, mix } from "../math.js"
+import {
+  type Primitive,
+  type LyranimTapeV1,
+  type Block,
+  type Path,
+  type Stroke,
+  progress,
+  redrawFrame,
+  drawnPath,
+  path,
+} from "../tape.js"
+import { type Dock, dockPath } from "../geometry/ink.js"
+import { measured } from "../geometry/arc-length.js"
+import { type State, expandModel } from "../models.js"
+import { portableTikz } from "../adapters/lyran-ai-v6.js"
+
+export function cameraAt(b: Block, t: number) {
+  let center: XY = [480, b.height / 2],
+    zoom = Math.min(1, 540 / b.height)
+  for (const cue of b.focus ?? [])
+    if (t >= cue.start) {
+      const k = progress(t, cue)
+      center = mix(center, cue.center, k)
+      zoom = lerp(zoom, cue.zoom, k)
+    }
+  return { zoom, x: 480 - center[0] * zoom, y: 270 - center[1] * zoom }
+}
+export function rawItems(
+  tape: LyranimTapeV1,
+  block: Block,
+  t: number,
+  state: State,
+  indices?: number[],
+) {
+  const raw: Primitive[] = []
+  block.items.forEach((item, i) => {
+    if (item.kind === "field") return
+    const start = raw.length
+    if (item.kind === "legacy") {
+      const b = item.block
+      if (b.tikz) {
+        const cue = tape.cues?.find(
+          (c) => c.blockId === block.id && c.action === "animate_tikz_layer",
+        )
+        const colors = (tape.metadata?.continuity as { colors: Record<string, string> })?.colors
+        raw.push(...portableTikz(b.tikz, 58, (cue?.tStartMs ?? 0) / 1000, state.params, colors))
+      }
+    } else if (item.kind === "model" || item.kind === "redraw") {
+      const list =
+        item.kind === "model"
+          ? expandModel(item.model, t, state, block)
+          : redrawFrame(item, t, state.params)
+      for (const p of list)
+        raw.push(item.effects ? { ...p, effects: [...item.effects, ...(p.effects ?? [])] } : p)
+    } else raw.push(item)
+    if (indices) for (let j = start; j < raw.length; j++) indices.push(i)
+  })
+  return raw
+}
+export function positionedPath(q: Path, offset: XY, docks: Map<string, Dock>) {
+  let p = offset[0] || offset[1] ? { ...q, ...drawnPath(q, 1, offset) } : q
+  if (p.dock)
+    p = {
+      ...p,
+      cubics: undefined,
+      ...dockPath(p, docks.get(p.dock.from ?? ""), docks.get(p.dock.to ?? ""), p.dock.pad),
+    }
+  return p
+}
+export function strokeAt(tape: LyranimTapeV1, s: Stroke, t: number) {
+  const c = tape.cues?.find((c) => c.strokeId === s.id)
+  const k = c ? clamp((t * 1000 - c.tStartMs) / (c.tEndMs - c.tStartMs)) : 1
+  if (!k || !s.points.length) return
+  const points = s.points.map((p): XY => [p.localX, p.localY])
+  return path(k === 1 ? points : measured({ points }).draw(k), {
+    color: s.color as `#${string}`,
+    width: s.width,
+  })
+}
+export function atAnchor(p: XY, offset: XY, w: number, align?: string): XY {
+  return add(add(p, offset), [align === "left" ? w / 2 : align === "right" ? -w / 2 : 0, 0])
+}

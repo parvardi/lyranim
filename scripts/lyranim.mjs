@@ -3,11 +3,44 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
-import { parseTape, adaptTape, markup, sliders, fromTikz } from "../dist/index.js"
+import { parseTape, adaptTape, markup, sliders, fromTikz, toTikzTex } from "../dist/index.js"
 import { browserSession } from "./browser.mjs"
 const [command, file, ...flags] = process.argv.slice(2)
 const flag = (name) => flags[flags.indexOf(name) + 1]
-if (command === "from-tikz" && file) {
+function sceneFile(path) {
+  const body = readFileSync(path, "utf8")
+  return /\.(tex|tikz)$/i.test(path) ? fromTikz(body) : adaptTape(JSON.parse(body))
+}
+if ((command === "export" || command === "to-tikz") && file) {
+  const output = flags.includes("-o") ? flag("-o") : undefined
+  const format = command === "to-tikz" ? "tex" : output?.split(".").pop()?.toLowerCase()
+  const tape = sceneFile(file)
+  const ms = flags.includes("--ms")
+    ? Number(flag("--ms"))
+    : 1000 * (flags.includes("--time") ? Number(flag("--time")) : tape.duration)
+  if (!Number.isFinite(ms) || ms < 0 || ms > tape.duration * 1000)
+    throw RangeError("Timestamp outside the scene")
+  const theme = flags.includes("--theme") ? flag("--theme") : tape.theme
+  const opts = { theme, background: !flags.includes("--transparent") }
+  let data
+  if (format === "json") data = JSON.stringify(tape, null, 2) + "\n"
+  else if (format === "tex" && flags.includes("--portable")) data = toTikzTex(tape, ms, opts)
+  else if (format === "tex" || format === "svg") {
+    const session = await browserSession()
+    try {
+      data = await session.page.evaluate(
+        ([t, ms, opts, format]) =>
+          format === "svg" ? L.toSVG(t, ms, opts) : L.toTikzTexMeasured(t, ms, opts),
+        [tape, ms, opts, format],
+      )
+      if (session.errors.length) throw Error(session.errors.join("\n"))
+    } finally {
+      await session.close()
+    }
+  } else throw Error("Expected -o frame.tex, frame.svg or tape.json")
+  if (output) writeFileSync(output, data)
+  else process.stdout.write(data)
+} else if (command === "from-tikz" && file) {
   const tape = fromTikz(readFileSync(file, "utf8"), {
     title: flags.includes("--title") ? flag("--title") : undefined,
     draggable: !flags.includes("--static"),
@@ -36,7 +69,7 @@ if (command === "from-tikz" && file) {
   const output = flag("-o"),
     format = output.split(".").pop()
   if (!["tex", "svg", "pdf"].includes(format)) throw Error("Expected .tex, .svg or .pdf output")
-  const t = adaptTape(JSON.parse(readFileSync(file, "utf8")))
+  const t = sceneFile(file)
   const session = await browserSession()
   try {
     const { page } = session
@@ -69,7 +102,7 @@ if (command === "from-tikz" && file) {
   const both = options.includes("--both-themes")
   const tapes =
     file && !file.startsWith("--")
-      ? [adaptTape(JSON.parse(readFileSync(file, "utf8")))]
+      ? [sceneFile(file)]
       : (await import("../dist/showcase/index.js")).showcase
   const session = await browserSession()
   let failed = 0,
@@ -205,7 +238,7 @@ if (command === "from-tikz" && file) {
   }
 } else {
   console.log(
-    "lyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
+    "lyranim export scene.json|diagram.tex -o frame.tex|svg|json [--time seconds] [--theme name] [--transparent]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
   )
   if (command && command !== "--help") process.exitCode = 1
 }

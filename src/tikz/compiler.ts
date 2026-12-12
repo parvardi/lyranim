@@ -9,7 +9,16 @@ import {
   flattenCubics,
   ArcLengthLUT,
 } from "../geometry/index.js"
-import { type Primitive, type Path, type SourceSpan, tex, text, path, dotAt } from "../tape.js"
+import {
+  type Primitive,
+  type ColorField,
+  type Path,
+  type SourceSpan,
+  tex,
+  text,
+  path,
+  dotAt,
+} from "../tape.js"
 import {
   Cursor,
   type Options,
@@ -83,6 +92,21 @@ export function picture(
   vars: Vars,
   styles: Map<string, string>,
 ) {
+  const colors = new Map(
+    [...source.matchAll(/\\definecolor\s*\{([\w-]+)\}\s*\{HTML\}\s*\{([\da-f]{6})\}/gi)].map(
+      (m) => [m[1], "#" + m[2]],
+    ),
+  )
+  const fields: ColorField[] = []
+  let pixels = false
+  const attrsFor = (o: Options, kind: string) => {
+    const map = new Map<string, string>()
+    for (const [key, v] of o) map.set(colors.get(key) ?? key, colors.get(v) ?? v)
+    const p = pathStyle(map, kind)
+    if (pixels && p.width && map.has("line width"))
+      p.width = (pgfMath(map.get("line width")!) * 96) / 2.54
+    return p
+  }
   const coords: Record<string, XY> = Object.create(null),
     handles = new Map<string, XY>()
   const named = new Map<string, (CircleType | Line)[]>()
@@ -106,14 +130,30 @@ export function picture(
     }
     if (!body) return
     const isMath = body.startsWith("$") && body.endsWith("$")
-    const value = isMath ? body.slice(1, -1) : body
+    const value = isMath
+      ? body.slice(1, -1).replace(/^\\displaystyle\s+/, "")
+      : body
+          .replace(/^(?:\\(?:rmfamily|ttfamily|sffamily|bfseries)\s*)+/, "")
+          .replace(/\\textbackslash\{\}/g, "\\")
+          .replace(/\\textasciitilde\{\}/g, "~")
+          .replace(/\\textasciicircum\{\}/g, "^")
+          .replace(/\\([&$#%_{}])/g, "$1")
     const direction = normal(o)
     const item = (isMath ? tex : text)(value, at, {
       sourceSpan,
-      color: pathStyle(o, "node").color,
-      size: o.has("small") ? 18 : 24,
+      color: attrsFor(o, "node").color,
+      size:
+        pixels && o.has("scale") ? (term(o.get("scale")!) * 960) / 72.27 : o.has("small") ? 18 : 24,
+      opacity: term(o.get("opacity") ?? "1"),
+      family: body.startsWith("\\rmfamily")
+        ? "serif"
+        : body.startsWith("\\ttfamily")
+          ? "mono"
+          : undefined,
+      weight: body.includes("\\bfseries") ? 700 : undefined,
+      align: o.get("anchor") === "west" ? "left" : o.get("anchor") === "east" ? "right" : undefined,
       id: name ? identifier(name) : undefined,
-      prefer: direction ? "auto" : name || pin ? undefined : "avoid",
+      prefer: direction ? "auto" : name || pin || pixels ? undefined : "avoid",
       normal: direction,
       gap: direction ? 14 : 5,
     })
@@ -183,7 +223,7 @@ export function picture(
       lastName = Object.hasOwn(coords, spec) ? identifier(spec) : ""
       return q
     }
-    const attrs = pathStyle(o, kind)
+    const attrs = attrsFor(o, kind)
     const paths: (CircleType | Line)[] = []
     const emit = (g: Path, circle?: CircleType) => {
       vertices += g.points.length
@@ -282,8 +322,10 @@ export function picture(
                 local.get("radius") ?? local.get("y radius"),
               ]
             : c.group("(").split(/\s+and\s+/)
-          const x = term(raw[0]!),
-            y = term(raw[1] ?? raw[0]!)
+          const length = (s: string) =>
+            term(s) * (pixels && /(?:pt|bp|cm|px|in|mm)$/.test(s) ? 96 / 2.54 : 1)
+          const x = length(raw[0]!),
+            y = length(raw[1] ?? raw[0]!)
           if (!(x > 0 && y > 0)) throw Error("Invalid radius")
           const rx = norm(scale(matrix.x, x)),
             ry = norm(scale(matrix.y, y))
@@ -334,12 +376,75 @@ export function picture(
     }
     if (o.has("name path")) named.set(o.get("name path")!, paths)
   }
+  // PGF horizontal RGB shadings remain sampled vector fields when the
+  // publication picture is reimported. Parse the stops, never execute TeX.
+  function shading(c: Cursor, scope: Scope, start: number) {
+    const rows: string[][] = []
+    let x = 0,
+      y = 0,
+      width = 0,
+      end = 0
+    while (c.eat("\\pgfdeclarehorizontalshading")) {
+      const name = c.group(),
+        h = (term(c.group()) * 96) / 2.54
+      const row = c
+        .group()
+        .split(";")
+        .map((stop) => {
+          const match = /^\s*rgb\(([\d.]+bp)\)=\(([\d.]+),([\d.]+),([\d.]+)\)\s*$/.exec(stop)
+          if (!match) throw Error("Invalid PGF color stop")
+          width = (term(match[1]) * 96) / 2.54
+          return (
+            "#" +
+            match
+              .slice(2)
+              .map((n) =>
+                Math.round(term(n) * 255)
+                  .toString(16)
+                  .padStart(2, "0"),
+              )
+              .join("")
+          )
+        })
+      if (rows.length >= 256 || row.length > 256) throw Error("PGF field budget exceeded")
+      c.expect("\\pgftext")
+      const where = /^left,top,at=\{\\pgfpointxy\{([-\d.]+)\}\{([-\d.]+)\}\}$/.exec(c.options())
+      if (!where || c.group() !== "\\pgfuseshading{" + name + "}")
+        throw Error("Unsupported shading placement")
+      const q = tikzCoordinate(where[1] + "," + where[2], coords, vars, scope.matrix)
+      if (!rows.length) {
+        x = q[0]
+        y = -q[1]
+      }
+      end = -q[1] + h
+      rows.push(row)
+    }
+    if (rows.length === 1) rows.push(rows[0].slice())
+    fields.push({
+      kind: "field",
+      at: [x, y],
+      width,
+      height: end - y,
+      rows,
+      opacity: term(scope.style.get("opacity") ?? "1"),
+      sourceSpan: { start, end: c.i },
+    })
+  }
   function read(c: Cursor, scope: Scope, depth = 0, outer?: SourceSpan) {
     if (depth > 20) throw Error("TikZ nesting exceeded")
     while (c.skip().rest) {
       const start = c.i
       if (--budget < 0) throw Error("TikZ expansion budget exceeded")
       if (c.eat(";")) continue
+      if (pixels && c.rest.startsWith("\\pgfdeclarehorizontalshading")) {
+        shading(c, scope, start)
+        continue
+      }
+      if (c.eat("\\useasboundingbox") || (pixels && c.eat("\\clip"))) {
+        c.until(";")
+        continue
+      }
+      if (pixels && c.eat("\\fill[lypaper] (0,0) rectangle (960,540);")) continue
       if (c.eat("\\end{scope}")) {
         if (!depth) throw Error("Unexpected scope end")
         return
@@ -398,7 +503,17 @@ export function picture(
     c.i = pos + tag.length
     list = c.options()
   }
-  read(c, scoped({ styles, matrix: identity, style: new Map() }, list, coords, vars))
+  const units = options(list)
+  pixels = /^0?\.75bp$/.test(units.get("x") ?? "") && /^-0?\.75bp$/.test(units.get("y") ?? "")
+  read(
+    c,
+    scoped(
+      { styles, matrix: pixels ? { ...identity, y: [0, -1] } : identity, style: new Map() },
+      list,
+      coords,
+      vars,
+    ),
+  )
   for (const [id, at] of handles)
     if (!nodes.has(id))
       items.push(
@@ -423,13 +538,15 @@ export function picture(
       top = Math.max(top, y)
     }
   }
-  if (!items.length && Object.keys(coords).length === 0) throw Error("Empty TikZ picture")
+  if (!items.length && !fields.length && !pixels && Object.keys(coords).length === 0)
+    throw Error("Empty TikZ picture")
   if (!items.length) left = right = bottom = top = 0
-  const zoom = config.scale ?? Math.min(160, 780 / (right - left || 1), 380 / (top - bottom || 1))
-  const origin: XY = config.origin ?? [
-    480 - ((left + right) * zoom) / 2,
-    270 + ((top + bottom) * zoom) / 2,
-  ]
+  const zoom =
+    config.scale ??
+    (pixels ? 1 : Math.min(160, 780 / (right - left || 1), 380 / (top - bottom || 1)))
+  const origin: XY =
+    config.origin ??
+    (pixels ? [0, 0] : [480 - ((left + right) * zoom) / 2, 270 + ((top + bottom) * zoom) / 2])
   finite(zoom, ...origin)
   if (!(zoom > 0)) throw Error("Invalid TikZ scale")
   const screen = ([x, y]: XY): XY => [origin[0] + zoom * x, origin[1] - zoom * y]
@@ -444,7 +561,7 @@ export function picture(
     }
     return "at" in p ? { ...p, at: screen(p.at) } : p
   })
-  return { items: rendered, coordinates: coords, origin, scale: zoom }
+  return { items: rendered, coordinates: coords, origin, scale: zoom, fields }
 }
 function findCoordinate(s: string, key: string) {
   const start = s.indexOf("(" + key + ")")
