@@ -388,7 +388,15 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
   )
   plate("Dynamical systems", "Spiralling to equilibrium", [
     ...vectorField(field, bounds, 15, 13).map((v) =>
-      pen([f(v.a), f(v.b)], v.color as Color, 1.5, { arrow: true, opacity: 0.64 }),
+      pen(
+        [f(v.a), f(v.b)],
+        {
+          dark: v.color as `#${string}`,
+          light: hexMix("#003B59", "#733700", Math.tanh(v.speed)) as `#${string}`,
+        },
+        1.5,
+        { arrow: true, opacity: 0.64 },
+      ),
     ),
     ...runs.flatMap((r, i) => [
       pen(r.map(f), i % 2 ? "cyan" : "amber", 1.5, { opacity: 0.34 }),
@@ -426,7 +434,8 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
       curves.map((p) =>
         pen(
           p.map(f),
-          level > 0 ? "amber" : level < 0 ? "cyan" : "ink",
+          // These lines always sit on the same dark field, including in print.
+          level > 0 ? "#FFCA73" : level < 0 ? "#54DEFA" : "#F3F6FC",
           level ? 1.7 : 2.7,
           draw(0.35 + i * 0.61, 3.5),
         ),
@@ -552,15 +561,18 @@ for (const inverse of [false, true]) {
         timing,
         slider: "t",
         alternating: true,
+        trail: true,
+        readout: [590, 472],
       }),
       pin(c, "emerald"),
       ...note(
         "\\eta_{34}(s)=\\sum_{n=1}^{34}\\frac{(-1)^{n-1}}{n^s}",
-        ["At the marked zeta zero,", "the finite sum nearly closes.", "The strip shows height t."],
+        ["The tip traces a coral path.", "At the marked zeta zero,", "the sum nearly closes."],
         "Critical line",
-        "s=\\tfrac12+it,\\quad t\\approx14.135",
+        "",
         25,
-      ),
+      ).slice(0, -1),
+      tex("s=\\tfrac12+it", [832, 418], { color: "amber", size: 21, ...write(3.05, 0.58) }),
     ],
     [control("t", 13.4, 14.8, 0.001, "Height")],
   )
@@ -998,6 +1010,7 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
         center: [276, 300],
         scale: saddle ? 155 : torus ? 155 : 112,
         flux: torus,
+        ...(saddle ? { tangent: true } : {}),
         timing,
         slider: "orbit",
         camera: { theta: 0.37, phi: saddle ? 0.46 : 0.56 },
@@ -1009,7 +1022,7 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
             [
               "Along one axis the graph rises.",
               "Along the other it falls.",
-              "The tangent plane is level.",
+              "The gold plane is tangent.",
             ],
             "Hessian determinant",
             "\\det H(0,0)=-1.2544",

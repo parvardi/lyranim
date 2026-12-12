@@ -29,8 +29,20 @@ export const themes = {
   },
 } as const
 export type Theme = keyof typeof themes
-export type Color = keyof (typeof themes)[Theme] | `#${string}`
-export function resolve(theme: Theme, key: Color = "ink") {
+type Paint = keyof (typeof themes)[Theme] | `#${string}`
+export type Color = Paint | { dark: Paint; light: Paint }
+export function resolve(theme: Theme, color: Color = "ink") {
+  if (
+    typeof color !== "string" &&
+    (!color ||
+      ![color.dark, color.light].every(
+        (p) =>
+          typeof p === "string" && (/^#[\da-f]{6}$/i.test(p) || Object.hasOwn(themes[theme], p)),
+      ))
+  )
+    throw Error("Invalid dual-theme paint")
+  const key =
+    typeof color === "string" ? color : theme === "obsidian-cinema" ? color.dark : color.light
   if (/^#[\da-f]{6}$/i.test(key)) return key
   if (!Object.hasOwn(themes[theme], key)) throw Error("Unknown paint " + key)
   return themes[theme][key as keyof (typeof themes)[Theme]]
@@ -370,7 +382,11 @@ function validate(item: Item, nested = false) {
           throw Error("Expected 2 by 2 matrix")
         break
       case "phasors":
-        if (!Number.isFinite(m.sigma) || !(Number.isInteger(m.n) && m.n > 0 && m.n <= 4096))
+        if (
+          !Number.isFinite(m.sigma) ||
+          (m.readout !== undefined && !validPoint(m.readout)) ||
+          !(Number.isInteger(m.n) && m.n > 0 && m.n <= 4096)
+        )
           throw Error("Invalid Dirichlet sum")
         break
       case "mesh":

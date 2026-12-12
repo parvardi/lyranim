@@ -107,6 +107,39 @@ export function tangentPlane(f: (x: number, y: number) => number, [x, y]: XY, r 
     "#ffc76b",
   )[0]
 }
+/** Clip convex facets to each side of z = level. Coplanar facets go below.
+ * The two lists can be depth sorted independently around a transparent plane. */
+export function splitAtLevel(faces: Face[], level: number) {
+  const above: Face[] = [],
+    below: Face[] = []
+  for (const face of faces) {
+    const vs = face.vertices
+    if (vs.every((p) => p[2] <= level)) {
+      below.push(face)
+      continue
+    }
+    if (vs.every((p) => p[2] >= level)) {
+      above.push(face)
+      continue
+    }
+    const top: XYZ[] = [],
+      bottom: XYZ[] = []
+    vs.forEach((a, i) => {
+      const b = vs[(i + 1) % vs.length]
+      if (a[2] >= level) top.push(a)
+      if (a[2] <= level) bottom.push(a)
+      if ((a[2] < level && b[2] > level) || (a[2] > level && b[2] < level)) {
+        const k = (level - a[2]) / (b[2] - a[2])
+        const p: XYZ = [lerp(a[0], b[0], k), lerp(a[1], b[1], k), level]
+        top.push(p)
+        bottom.push(p)
+      }
+    })
+    if (top.length >= 3) above.push({ ...face, vertices: top })
+    if (bottom.length >= 3) below.push({ ...face, vertices: bottom })
+  }
+  return { above, below }
+}
 export function levelSlice(faces: Face[], z: number) {
   return faces.flatMap(({ vertices: v }) => {
     const pts: XYZ[] = []

@@ -94,6 +94,19 @@ export function phasors([sigma, t]: XY, n: number, alternating = false) {
   return pts
 }
 export const dirichletSum = (s: XY, n = 100) => phasors(s, n).at(-1)!
+/** Locus of the final partial sum as the imaginary part changes. */
+export function phasorTrace(
+  sigma: number,
+  heights: XY,
+  n: number,
+  alternating = false,
+  options: Sampling = {},
+) {
+  const [a, b] = heights
+  const value = (t: number) => phasors([sigma, t], n, alternating).at(-1)!
+  if (a === b) return [[value(a)]]
+  return parametric((u) => value(a + (b - a) * u), [0, 1], options)
+}
 /** Euler transform of Dirichlet eta divided by 1 - 2^(1-s). */
 export function zeta(s: XY, n = 48) {
   const values = seq(count(n, 512), (i) => cis(-s[1] * Math.log(i + 1), (i + 1) ** -s[0]))

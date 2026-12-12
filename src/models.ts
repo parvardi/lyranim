@@ -29,6 +29,8 @@ import {
   type Face,
   crystalLattice,
   fluxLine,
+  splitAtLevel,
+  tangentPlane,
 } from "./spatial3d/index.js"
 import {
   ConformalGrid,
@@ -37,6 +39,7 @@ import {
   reciprocal,
   logComplex,
   phasors,
+  phasorTrace,
 } from "./complex/index.js"
 import { LinearTransformGrid, NonlinearWarpGrid, type Matrix2 } from "./discrete/index.js"
 import { riemann, type SumMode } from "./graphing/index.js"
@@ -57,6 +60,7 @@ export type Model = Reactive &
         camera?: Partial<Camera>
         end?: Partial<Camera>
         flux?: boolean
+        tangent?: boolean
       }
     | {
         type: "sums"
@@ -73,7 +77,14 @@ export type Model = Reactive &
         output?: Bounds
       }
     | { type: "linear"; matrix: Matrix2; warp?: number; domain?: Bounds }
-    | { type: "phasors"; sigma: number; n: number; alternating?: boolean }
+    | {
+        type: "phasors"
+        sigma: number
+        n: number
+        alternating?: boolean
+        trail?: boolean
+        readout?: XY
+      }
     | { type: "walk"; points: XY[]; closed?: boolean; color?: Color; trail?: boolean }
   )
 export type State = {
@@ -198,12 +209,16 @@ export function expandModel(
         }
         break
       }
+      const saddle = (x: number, y: number) => {
+        const z = 0.56 * (x * x - y * y)
+        return Math.abs(z) < 1e-14 ? 0 : z
+      }
       const faces = Array.isArray(m.shape)
         ? m.shape
         : m.shape === "torus"
           ? torus(1, 0.43)
           : m.shape === "saddle"
-            ? heightField((x, y) => 0.56 * (x * x - y * y), [-1, 1, -1, 1], 24, 24, "#61c8ff")
+            ? heightField(saddle, [-1, 1, -1, 1], 24, 24, "#61c8ff")
             : heightField(
                 (x, y) =>
                   (0.65 * Math.cos(5 * Math.hypot(x, y) - 3 * k)) / (1 + 2 * (x * x + y * y)),
@@ -212,15 +227,37 @@ export function expandModel(
                 26,
                 "#b396fa",
               )
-      const layers = stage.mesh(faces).map((f) => ({
-        depth: f.depth,
-        item: path(f.points, {
-          color: (f.stroke ?? f.fill) as Color,
-          width: 0.76,
-          closed: true,
-          fill: f.fill as Color,
-        }),
-      }))
+      const layersOf = (faces: Face[]) =>
+        stage.mesh(faces).map((f) => ({
+          depth: f.depth,
+          item: path(f.points, {
+            color: (f.stroke ?? f.fill) as Color,
+            width: 0.76,
+            closed: true,
+            fill: f.fill as Color,
+          }),
+        }))
+      if (m.shape === "saddle" && m.tangent) {
+        // A depth average cannot order intersecting facets. Split at the
+        // tangent plane first, then paint each side from far to near.
+        const { above, below } = splitAtLevel(faces, 0)
+        const upper = Math.sin(stage.camera.phi) >= 0
+        const sheet = tangentPlane(saddle, [0, 0], 0.59).vertices.map((v) => stage.project(v).p)
+        out.push(...layersOf(upper ? below : above).map((l) => l.item))
+        out.push(
+          path(sheet, {
+            color: "amber",
+            width: 2,
+            closed: true,
+            fill: { dark: "amber", light: "#FFB226" },
+            fillOpacity: 0.45,
+          }),
+        )
+        out.push(...layersOf(upper ? above : below).map((l) => l.item))
+        out.push(dotAt(c, { radius: 4.5, color: "amber", glow: true }))
+        break
+      }
+      const layers = layersOf(faces)
       if (m.flux)
         for (const phase of [0, Math.PI]) {
           const line = fluxLine(1, 0.47, 2, 5, phase).map((v) => stage.project(v))
@@ -300,7 +337,13 @@ export function expandModel(
       break
     }
     case "phasors": {
-      const pts = phasors([m.sigma, k], Math.min(4096, m.n), m.alternating).map(xy)
+      const chain = phasors([m.sigma, k], Math.min(4096, m.n), m.alternating)
+      const pts = chain.map(xy)
+      if (m.trail)
+        for (const line of phasorTrace(m.sigma, [m.range?.[0] ?? 0, k], m.n, m.alternating, {
+          tolerance: 0.25 / s,
+        }))
+          out.push(path(line.map(xy), { color: "coral", width: 2.5, opacity: 0.78 }))
       for (let i = 1; i < pts.length; i++)
         out.push(
           path([pts[i - 1], pts[i]], {
@@ -310,6 +353,21 @@ export function expandModel(
           }),
         )
       out.push(dotAt(pts.at(-1)!, { color: "coral", radius: 6, glow: true }))
+      if (m.readout) {
+        const name = (m.alternating ? "\\eta" : "S") + "_{" + m.n + "}"
+        out.push(
+          tex(
+            "t=" +
+              k.toFixed(3) +
+              ",\\quad |" +
+              name +
+              "|=" +
+              Math.hypot(...chain.at(-1)!).toFixed(3),
+            m.readout,
+            { size: 22, align: "left" },
+          ),
+        )
+      }
       break
     }
     case "walk": {

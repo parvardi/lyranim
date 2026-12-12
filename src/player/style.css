@@ -98,8 +98,8 @@
   left: -7%;
   width: 114%;
   top: 50%;
-  transform: rotate(-32deg) scaleX(var(--strike));
-  transform-origin: left;
+  transform: translateY(-50%) rotate(-32deg);
+  clip-path: inset(0 calc(100% - var(--strike) * 100%) 0 0);
 }
 .ly-old {
   position: absolute;

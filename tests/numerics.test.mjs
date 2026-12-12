@@ -143,3 +143,37 @@ test("3D • nonlinear warp curves the interior of each lattice line", () => {
   near(g[0][0][2] - g[0][1][2], 0.125)
   near(g[0][2][2] - g[0][1][2], 0.125)
 })
+test("phasor tip follows the final partial sum through reverse seeking", () => {
+  const t = L.phasorTrace(0.5, [14.8, 13.4], 34, true)
+  assert.equal(t.length, 1)
+  near(L.dist(t[0][0], L.phasors([0.5, 14.8], 34, true).at(-1)), 0)
+  near(L.dist(t[0].at(-1), L.phasors([0.5, 13.4], 34, true).at(-1)), 0)
+})
+test("phasor trace • coincident endpoints return one sample", () => {
+  assert.deepEqual(L.phasorTrace(2, [0, 0], 10), [[L.dirichletSum([2, 0], 10)]])
+})
+test("level split • intersecting plane shares the exact seam", () => {
+  const { above, below } = L.splitAtLevel(
+    L.heightField((x) => x, [-1, 1, -1, 1], 1),
+    0,
+  )
+  const rim = (a) => a[0].vertices.filter((v) => v[2] === 0)
+  assert.deepEqual(rim(above), rim(below))
+  assert.equal(rim(above).length, 2)
+  assert.ok(above[0].vertices.every((v) => v[2] >= 0))
+  assert.ok(below[0].vertices.every((v) => v[2] <= 0))
+})
+test("level split • a coplanar tile is painted once", () => {
+  const { above, below } = L.splitAtLevel(
+    L.heightField(() => 2, [-1, 1, -1, 1], 1),
+    2,
+  )
+  assert.equal(above.length, 0)
+  assert.equal(below.length, 1)
+})
+test("dual-theme paints • both variants must be valid", () => {
+  const paint = { dark: "amber", light: "#442211" }
+  assert.equal(L.resolve("warm-monograph", paint), "#442211")
+  assert.equal(L.resolve("obsidian-cinema", paint), L.themes["obsidian-cinema"].amber)
+  assert.throws(() => L.resolve("warm-monograph", { ...paint, dark: "unrecognized" }))
+})
