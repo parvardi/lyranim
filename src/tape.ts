@@ -1,6 +1,7 @@
+import { odeSystems } from "./science/ode.js"
 import { unit3, dot3, cross3 } from "./geometry/index.js"
 import type { ArrowTip } from "./geometry/ink.js"
-import { type XY, clamp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
+import { type XY, inside, clamp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
 import {
   type Curve,
   type PathGeometry,
@@ -478,6 +479,55 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid 3D camera")
     }
     switch (m.type) {
+      case "ode": {
+        const f = m.system,
+          dim = f === "lorenz" ? 3 : 2
+        if (
+          typeof f === "string"
+            ? !Object.hasOwn(odeSystems, f)
+            : !f ||
+              !validBounds(f.bounds) ||
+              !Array.isArray(f.vectors) ||
+              f.vectors.length < 2 ||
+              f.vectors.length > 129 ||
+              f.vectors.some(
+                (row) =>
+                  !Array.isArray(row) ||
+                  row.length < 2 ||
+                  row.length > 129 ||
+                  row.length !== f.vectors[0].length ||
+                  !row.every(validPoint),
+              )
+        )
+          throw Error("Invalid differential system")
+        if (
+          !Array.isArray(m.initial) ||
+          m.initial.length !== dim ||
+          !m.initial.every(Number.isFinite) ||
+          !(Number.isFinite(m.horizon) && m.horizon > 0) ||
+          (m.parameters !== undefined &&
+            (!Array.isArray(m.parameters) ||
+              m.parameters.length > 4 ||
+              !m.parameters.every(Number.isFinite))) ||
+          (m.handle !== undefined && !validId(m.handle)) ||
+          (m.origin !== undefined && !validPoint(m.origin)) ||
+          (m.bounds !== undefined && !validBounds(m.bounds)) ||
+          (m.samples !== undefined &&
+            !(Number.isInteger(m.samples) && m.samples > 0 && m.samples < 50000))
+        )
+          throw Error("Invalid trajectory")
+        const bounds = m.bounds ?? (typeof f === "string" ? undefined : f.bounds)
+        if (bounds && !inside([m.initial[0], m.initial[dim - 1]], bounds))
+          throw Error("Initial state outside phase window")
+        if (
+          typeof f !== "string" &&
+          bounds &&
+          (!inside([bounds[0], bounds[2]], f.bounds) || !inside([bounds[1], bounds[3]], f.bounds))
+        )
+          throw Error("Trajectory outside sampled field")
+        if (m.color !== undefined) resolve("obsidian-cinema", m.color)
+        break
+      }
       case "sphere": {
         if (
           !["medians", "polar", "lunes", "triangle"].includes(m.construction) ||

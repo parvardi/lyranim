@@ -1,3 +1,4 @@
+import { phaseDragBounds } from "../science/phase.js"
 import { cameraAt } from "./snapshot.js"
 import { SpringTrack } from "../easing.js"
 import { type XY, clamp, lerp, pathData, add, sub } from "../math.js"
@@ -439,9 +440,16 @@ export function player(
       stroke.points.push({ localX: p[0], localY: p[1] })
       frame.annotate(time, notes)
     } else if (id) {
-      const item = frame.block.items.find((x) => x.kind === "model" && x.model.type === "triangle")
+      const item = frame.block.items.find(
+        (x) =>
+          x.kind === "model" &&
+          (x.model.type === "ode"
+            ? x.model.handle === id
+            : x.model.type === "triangle" && (x.model.handles ?? ["A", "B", "C"]).includes(id)),
+      )
+      const m = item?.kind === "model" ? item.model : undefined
       const b =
-        item?.kind === "model" && item.model.type === "triangle" ? item.model.bounds : undefined
+        m?.type === "ode" ? phaseDragBounds(m) : m?.type === "triangle" ? m.bounds : undefined
       const target: XY = b ? [clamp(p[0], b[0], b[1]), clamp(p[1], b[2], b[3])] : p
       if (playing) {
         let pair = dragging.get(id)

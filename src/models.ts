@@ -1,3 +1,4 @@
+import { type ODEModel, phasePortrait } from "./science/phase.js"
 import { type WorldModel, expandWorld } from "./spatial3d/constructions.js"
 import { compileTikz } from "./tikz/index.js"
 import { measured } from "./geometry/arc-length.js"
@@ -51,6 +52,7 @@ import { riemann, type SumMode } from "./graphing/index.js"
 export type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
 export type Model = Reactive &
   (
+    | ODEModel
     | WorldModel
     | {
         type: "triangle"
@@ -130,6 +132,8 @@ export function expandModel(
   const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
   const out: Primitive[] = []
   switch (m.type) {
+    case "ode":
+      return phasePortrait(m, k, state.points)
     case "sphere":
     case "honeycomb":
     case "tusi":
