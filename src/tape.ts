@@ -479,6 +479,33 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid 3D camera")
     }
     switch (m.type) {
+      case "fourier": {
+        const n = m.samples ?? 512
+        if (
+          !Number.isInteger(m.harmonics) ||
+          m.harmonics < 1 ||
+          m.harmonics > 1024 ||
+          !Number.isInteger(n) ||
+          n < 2 ||
+          n > 8192 ||
+          (m.circles !== undefined &&
+            !(Number.isInteger(m.circles) && m.circles >= 0 && m.circles <= 1024)) ||
+          !Array.isArray(m.contours) ||
+          !m.contours.length ||
+          m.contours.length > 128 ||
+          m.contours.some(
+            (line) =>
+              !Array.isArray(line) ||
+              line.length < 2 ||
+              line.length > 65536 ||
+              !line.every(validPoint),
+          ) ||
+          m.contours.length * n * Math.min(m.harmonics, n) > 16000000
+        )
+          throw Error("Invalid Fourier contours")
+        if (m.color !== undefined) resolve("obsidian-cinema", m.color)
+        break
+      }
       case "ode": {
         const f = m.system,
           dim = f === "lorenz" ? 3 : 2
