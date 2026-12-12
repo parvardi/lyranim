@@ -163,18 +163,30 @@ export class TracedPath {
     this.points = []
   }
 }
-function through(a: XY, b: XY, o: XY, valid: (p: XY) => boolean) {
+function through(a: XY, b: XY, o: XY, valid: (p: XY) => boolean, tolerance?: number) {
   const start = angle(sub(a, o)),
     delta = mod(angle(sub(b, o)) - start, TAU),
     r = dist(a, o)
-  return arc(o, r, start, valid(add(o, cis(start + delta / 2, r))) ? delta : delta - TAU)
+  const sweep = valid(add(o, cis(start + delta / 2, r))) ? delta : delta - TAU
+  if (tolerance === undefined) return arc(o, r, start, sweep)
+  // The sagitta of a span of angle h is 2r sin²(h/4). The sine
+  // formulation stays accurate near a diameter (huge circle radius).
+  const h = 4 * Math.asin(Math.sqrt(Math.min(1, tolerance / (2 * r))))
+  const n = Math.max(1, Math.ceil(Math.abs(sweep) / h))
+  if (n === 1) return [a, b]
+  const pts = arc(o, r, start, sweep, n)
+  pts[0] = a
+  pts[n] = b
+  return pts
 }
-export function diskGeodesic(a: XY, b: XY) {
+export function diskGeodesic(a: XY, b: XY, tolerance: number | undefined = undefined) {
+  if (tolerance !== undefined && !(Number.isFinite(tolerance) && tolerance > 0))
+    throw RangeError("Invalid chord tolerance")
   if (Math.max(norm(a), norm(b)) > 1 + EPS) throw RangeError("Outside unit disk")
   const d = 2 * cross(a, b)
   if (Math.abs(d) < EPS) return [a, b]
   const o = scale(sub(scale(perp(a), 1 + dot(b, b)), scale(perp(b), 1 + dot(a, a))), 1 / d)
-  return through(a, b, o, (p) => norm(p) <= 1)
+  return through(a, b, o, (p) => norm(p) <= 1, tolerance)
 }
 export const hyperbolicPolygon = (v: XY[]) =>
   v.flatMap((a, i) => diskGeodesic(a, v[(i + 1) % v.length]))

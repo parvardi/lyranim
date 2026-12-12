@@ -72,6 +72,26 @@ export function positionedPath(q: Path, offset: XY, docks: Map<string, Dock>) {
     }
   return p
 }
+/** A partial closed stroke has no closing chord. Fade the complete
+ * silhouette independently so SVG and TikZ never invent that edge. */
+export function paintLayers(p: Path, k: number, paint: (q: Path, draw: number) => void) {
+  if (p.fill && k > 0 && k < 1) {
+    paint(
+      {
+        ...p,
+        width: 0,
+        glow: false,
+        arrow: false,
+        fillOpacity: (p.fillOpacity ?? 1) * k * k * (3 - 2 * k),
+      },
+      1,
+    )
+    if (p.width === 0) return
+    p = { ...p, fill: undefined }
+  }
+  paint(p, k)
+}
+
 /** Separate placement envelopes from the actual, possibly incomplete ink
  * passed to the auditor. Seek order must never affect a label's position. */
 export function layoutInk(raw: Primitive[], t: number, state: State, docks: Map<string, Dock>) {

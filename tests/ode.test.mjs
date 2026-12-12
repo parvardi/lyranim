@@ -227,3 +227,18 @@ test("ODE • no silent extrapolation beyond the sampled field", () => {
   assert.throws(() => tape({ initial: [5, 2] }))
   assert.throws(() => tape({ bounds: [-3, 3, -2, 2] }))
 })
+
+test("ODE • the screen-space trace resolves turns between sparse requests", () => {
+  const m = { ...spec, samples: 4, guide: true }
+  const paths = L.expandModel(m, 2, L.state())
+  const guide = paths[0].points
+  assert.ok(guide.length > 64)
+  for (let j = 1; j < guide.length; j++) {
+    const p = L.mix(guide[j - 1], guide[j], 0.5)
+    near(L.dist(p, m.center), m.scale, 0.11)
+  }
+  point(paths.at(-2).at, [390, 270], 0.0005)
+  const half = paths.at(-3).points
+  point(half.at(-1), paths.at(-2).at)
+  assert.ok(half.length < guide.length)
+})

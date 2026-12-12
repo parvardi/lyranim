@@ -52,7 +52,7 @@ function tiling(m: Extract<WorldModel, { type: "honeycomb" }>, c: XY, s: number,
     for (const i of tile.indices) if (!level.has(i)) level.set(i, tile.layer)
     if (tile.layer > 1) continue
     const tilePath = tile.vertices.flatMap((a, i) =>
-      diskGeodesic(a, tile.vertices[(i + 1) % m.p]).map(xy),
+      diskGeodesic(a, tile.vertices[(i + 1) % m.p], 0.08 / s).map(xy),
     )
     out.push(
       path(tilePath, {
@@ -70,7 +70,7 @@ function tiling(m: Extract<WorldModel, { type: "honeycomb" }>, c: XY, s: number,
       i = Math.min(level.get(a)!, level.get(b)!)
     const alpha = clamp((1 - Math.min(norm(z), norm(w))) * 10, 0.22, 1)
     out.push(
-      path(diskGeodesic(z, w).map(xy), {
+      path(diskGeodesic(z, w, 0.08 / s).map(xy), {
         color: main ? "amber" : i <= 1 ? "cyan" : "violet",
         width: main ? 2.7 : Math.max(0.85, 1.95 - 0.28 * i),
         opacity: main ? 1 : alpha * (i <= 1 ? 0.93 : 0.72),

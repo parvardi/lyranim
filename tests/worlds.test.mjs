@@ -326,3 +326,46 @@ test("World model • direct slider values bypass easing", () => {
   const x = L.expandModel(model, 0.5, L.state()).at(-1).at[0]
   approx(x, 120 + 100 * Math.cos(L.TAU * L.rates.smooth(0.25)))
 })
+
+test("Adaptive Poincaré chords stay within 0.08 logical pixel along the heptagon walk", (t) => {
+  const h = L.hyperbolicTessellation(7, 3, 4)
+  let worst = 0,
+    chords = 0
+  for (const k of [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1]) {
+    const g = L.mobiusWalk(h, [0.425, 0.12], k, 0.6 * k)
+    for (const [i, j] of g.edges) {
+      const a = g.vertices[i],
+        b = g.vertices[j]
+      const points = L.diskGeodesic(a, b, 0.08 / 208)
+      same(a, points[0], 1e-7)
+      same(b, points.at(-1), 1e-7)
+      const d = 2 * (a[0] * b[1] - b[0] * a[1])
+      if (Math.abs(d) < 1e-9) {
+        for (const p of points) approx(a[0] * p[1] - p[0] * a[1], 0, 1e-8)
+        continue
+      }
+      // The geodesic's circle meets the unit circle orthogonally.
+      const u = 1 + a[0] ** 2 + a[1] ** 2,
+        v = 1 + b[0] ** 2 + b[1] ** 2
+      const x = (u * b[1] - v * a[1]) / d,
+        y = (v * a[0] - u * b[0]) / d
+      const r = Math.hypot(x - a[0], y - a[1])
+      for (let n = 1; n < points.length; n++) {
+        const [p, q] = [points[n - 1], points[n]]
+        const sag = Math.abs(r - Math.hypot(x - (p[0] + q[0]) / 2, y - (p[1] + q[1]) / 2)) * 208
+        worst = Math.max(worst, sag)
+        chords++
+        assert.ok(sag <= 0.080001, "Sagitta " + sag)
+      }
+    }
+  }
+  t.diagnostic(chords + " chords checked, largest deviation " + worst + " px")
+})
+test("Disk geodesic validates the pixel budget and preserves a radial segment", () => {
+  assert.deepEqual(L.diskGeodesic([0.1, 0.2], [0.3, 0.6], 0.01), [
+    [0.1, 0.2],
+    [0.3, 0.6],
+  ])
+  for (const t of [0, -0.1, NaN, Infinity])
+    assert.throws(() => L.diskGeodesic([0.1, 0.2], [0.3, 0.4], t), RangeError)
+})

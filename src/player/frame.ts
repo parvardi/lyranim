@@ -1,6 +1,6 @@
 import { fieldProgress } from "../science/visuals.js"
 import { fieldColors } from "../science/fields.js"
-import { rawItems, layoutInk, positionedPath, strokeAt } from "./snapshot.js"
+import { rawItems, layoutInk, paintLayers, positionedPath, strokeAt } from "./snapshot.js"
 import { type Dock, arrowShapes } from "../geometry/ink.js"
 import { kineticLayout } from "../layout/kinetic.js"
 import { prepareTex } from "../tex/morph-v2.js"
@@ -539,12 +539,10 @@ export class Frame {
       } else if (item.kind === "path") {
         for (const q of pathsAt(item, t)) {
           const p = positionedPath(q, offset, docks)
-          this.paint(
-            p.points,
+          paintLayers(
             pulse ? { ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse), glow: true } : p,
             draw,
-            alpha,
-            color,
+            (q, k) => this.paint(q.points, q, k, alpha, color),
           )
         }
       } else if (item.kind === "arrow")

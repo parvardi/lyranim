@@ -20,6 +20,8 @@ A derivative receives time and a state vector. Pass an end time or a pair of sta
 
 The embedded [Dormand–Prince pair](https://katana.iwr.uni-heidelberg.de/pdfs/NumODE21_notes.pdf#page=40) advances with the fifth-order estimate. It controls the RMS embedded error against `atol + rtol * max(abs(old), abs(next))` per component. The defaults are 1e−9 and 1e−7 for the numerical API. The live model uses 1e−8 and 1e−6. A [quartic continuous extension](https://mesastar.org/mesa/num/private/mod_dopri5.f.gcov.html) supplies dense samples. `times`, `states`, `accepted`, `rejected` and `evaluations` describe the solve. Sampling past the interval returns the nearest endpoint. The optional scalar `event` stops at the first bracketed sign change. Use `maxStep` to resolve repeated crossings. Tangencies or two roots within one step can be missed.
 
+The live trace includes every accepted step boundary and the time grid requested by `samples`. It bisects a segment when the projected trajectory at the midpoint differs from the chord midpoint by more than 0.105 CSS pixel. This visual refinement helps resolve tight turns. The head and the trailing highlights follow integration time. They speed up when the system speeds up.
+
 `odeStreamplot((point, time) => velocity, seeds, bounds)` uses the v1 planar field convention. It traces both time directions by default. Specify `direction: "forward"` or `"backward"` for one branch. Each branch ends at its first bracketed window exit. Local error controls do not imply a global error bound for chaotic or stiff equations. The demo systems are mathematical models. No observational measurements or formal verification are implied.
 
 ## Fourier drawing

@@ -7,7 +7,7 @@ import { type ODEModel, phasePortrait } from "./science/phase.js"
 import { type WorldModel, expandWorld } from "./spatial3d/constructions.js"
 import { compileTikz } from "./tikz/index.js"
 import { measured } from "./geometry/arc-length.js"
-import { type XY, type Bounds, add, sub, scale, clamp, lerp, dist } from "./math.js"
+import { type XY, type Bounds, add, sub, scale, clamp, lerp, dist, hexMix } from "./math.js"
 import {
   type Primitive,
   type Timing,
@@ -289,7 +289,7 @@ export function expandModel(
       const faces = Array.isArray(m.shape)
         ? m.shape
         : m.shape === "torus"
-          ? torus(1, 0.43)
+          ? torus(1, 0.43, 44, 22)
           : m.shape === "saddle"
             ? heightField(saddle, [-1, 1, -1, 1], 24, 24, "#61c8ff")
             : heightField(
@@ -304,10 +304,10 @@ export function expandModel(
         stage.mesh(faces).map((f) => ({
           depth: f.depth,
           item: path(f.points, {
-            color: (f.stroke ?? f.fill) as Color,
-            width: 0.76,
+            color: m.flux ? "#0F344B" : ((f.stroke ?? f.fill) as Color),
+            width: m.flux ? 0.62 : 0.76,
             closed: true,
-            fill: f.fill as Color,
+            fill: (m.flux ? hexMix(f.fill, "#073151", 0.28) : f.fill) as Color,
           }),
         }))
       if (m.shape === "saddle" && m.tangent) {
@@ -336,12 +336,19 @@ export function expandModel(
         // same line. An extra traversal would obscure the dash pattern.
         const groups = torusFlux(stage, 1, 0.43, 2, 5)
         for (const g of groups)
-          if (!g.back) out.push(path(g.points, { color: "#0C2032", width: 4.9, opacity: 0.86 }))
+          out.push(
+            path(g.points, {
+              color: "#071A30",
+              width: g.back ? 3.25 : 6,
+              opacity: g.back ? 0.52 : 0.92,
+              dash: g.back ? "4 6" : undefined,
+            }),
+          )
         out.push(
           ...visibilityPaths(
             groups,
-            { color: { dark: "amber", light: "#FFE29C" }, width: 2.65 },
-            { dash: "4 5", width: 1.7, opacity: 0.66 },
+            { color: "#FFE19A", width: 3.1 },
+            { dash: "4 6", width: 1.7, opacity: 0.78 },
           ),
         )
       }

@@ -21,7 +21,14 @@ import {
   renderStill,
   measuredStill,
 } from "../player/still.js"
-import { rawItems, layoutInk, atAnchor, positionedPath, strokeAt } from "../player/snapshot.js"
+import {
+  rawItems,
+  layoutInk,
+  paintLayers,
+  atAnchor,
+  positionedPath,
+  strokeAt,
+} from "../player/snapshot.js"
 import { type Dock, arrowShapes } from "../geometry/ink.js"
 import { cubicData } from "../geometry/arc-length.js"
 import { solve, boxAt } from "../layout/index.js"
@@ -495,7 +502,9 @@ class Picture {
       } else if (item.kind === "path")
         for (const q of pathsAt(item, t)) {
           const p = positionedPath(q, offset, docks)
-          emit({ ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse) }, draw, alpha)
+          paintLayers({ ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse) }, draw, (q, k) =>
+            emit(q, k, alpha),
+          )
         }
     }
     const placement = ({ at, item, width: w = 0, height: h = 0 }: Label) => ({

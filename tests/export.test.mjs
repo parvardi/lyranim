@@ -307,3 +307,51 @@ test("Measured export • bare operators preserve their own AST IDs", async () =
   for (const term of ["x", "y", "+"])
     assert.equal(tex.split("\\displaystyle " + term + "$").length - 1, 1, tex)
 })
+
+test("Progressive ink • complete wash and open stroke export without a chord", async () => {
+  const t = tape(
+    L.path(
+      [
+        [30, 40],
+        [130, 40],
+        [130, 140],
+        [30, 140],
+      ],
+      {
+        closed: true,
+        fill: "amber",
+        color: "cyan",
+        fillOpacity: 0.24,
+        effects: [{ kind: "create", start: 0, duration: 2, ease: "linear" }],
+      },
+    ),
+  )
+  const measured = await page.evaluate((t) => L.toTikzTexMeasured(t, 1000), t)
+  for (const tex of [L.toTikzTex(t, 1000), measured]) {
+    assert.match(
+      tex,
+      /\[fill=lyamber, fill opacity=0\.12\] \(30,40\) -- \(130,40\) -- \(130,140\) -- \(30,140\) -- cycle;/,
+    )
+    assert.match(
+      tex,
+      /\[draw=lycyan, line width=1\.875bp\] \(30,40\) -- \(130,40\) -- \(130,140\);/,
+    )
+  }
+  const states = await page.evaluate(async (t) => {
+    await load(t)
+    return [0.9, 2, 0.9].map((time) => {
+      p.seek(time)
+      return [...document.querySelectorAll("article>svg:first-child>path")].map((n) => [
+        n.getAttribute("fill"),
+        n.getAttribute("stroke"),
+        n.getAttribute("d"),
+      ])
+    })
+  }, t)
+  assert.deepEqual(states[0], states[2])
+  assert.equal(states[0][0][1], "none")
+  assert.equal(states[0][1][0], "none")
+  assert.equal(states[1].length, 1)
+  assert.ok(states[0][0][2].endsWith("Z"))
+  assert.ok(!states[0][1][2].endsWith("Z"))
+})

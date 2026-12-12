@@ -97,8 +97,36 @@ function trajectory(m: Live, drag?: XY) {
   const time = s.times.at(-1)!
   const at = (t: number) => screen(plane(s.at(t)))
   const count = m.samples ?? Math.min(4800, Math.max(128, Math.ceil(90 * time)))
-  const points = samples(count, (k) => at(k * time))
-  return { time, at, points, anchor: drag?.slice() as XY | undefined }
+  // Dense output is quartic on every accepted step. A finer uniform
+  // time grid alone undersamples fast turns and overdraws stationary ones.
+  const knots = [...new Set([...s.times, ...samples(count, (k) => k * time)])].sort((a, b) => a - b)
+  const times = [0],
+    points = [at(0)]
+  function trace(a: number, b: number, left: XY, right: XY, depth: number) {
+    const t = (a + b) / 2,
+      mid = at(t)
+    if (Math.hypot(mid[0] - (left[0] + right[0]) / 2, mid[1] - (left[1] + right[1]) / 2) > 0.105) {
+      if (depth === 12 || points.length > 180000) throw RangeError("Phase curve budget exceeded")
+      trace(a, t, left, mid, depth + 1)
+      trace(t, b, mid, right, depth + 1)
+    } else {
+      times.push(b)
+      points.push(right)
+    }
+  }
+  for (let i = 1; i < knots.length; i++)
+    trace(knots[i - 1], knots[i], points.at(-1)!, at(knots[i]), 0)
+  const index = (t: number) => {
+    let l = 0,
+      r = times.length
+    while (r - l > 1) {
+      const mid = (l + r) >>> 1
+      if (times[mid] <= t) l = mid
+      else r = mid
+    }
+    return l
+  }
+  return { time, at, points, index, anchor: drag?.slice() as XY | undefined }
 }
 const cache = new WeakMap<Live, ReturnType<typeof trajectory>>()
 export function phasePortrait(m: Live, k: number, points: Record<string, XY> = {}): Primitive[] {
@@ -109,21 +137,19 @@ export function phasePortrait(m: Live, k: number, points: Record<string, XY> = {
     cache.set(m, track)
   }
   const out: Primitive[] = [],
-    { time, at, points: ps } = track
-  const now = Math.min(time, clamp(k) * m.horizon),
-    f = time ? now / time : 0
+    { time, at, points: ps, index } = track
+  const now = Math.min(time, clamp(k) * m.horizon)
   const head = at(now),
     color = m.color ?? "cyan"
   if (m.guide) out.push(path(ps, { color, opacity: 0.2, width: 1.2 }))
   if (now) {
-    const end = Math.floor((ps.length - 1) * f)
-    const trail = Math.min(end, Math.ceil(ps.length * 0.085))
-    if (end > trail)
-      out.push(path(ps.slice(0, end - trail + 1), { color, opacity: 0.75, width: 1.5 }))
-    out.push(path([...ps.slice(end - trail, end + 1), head], { color, width: 2.4 }))
-    const last = Math.min(trail, Math.ceil(ps.length * 0.012))
-    if (last > 0)
-      out.push(path([...ps.slice(end - last, end + 1), head], { color: "amber", width: 2.7 }))
+    const end = index(now),
+      trail = index(now - 0.085 * time),
+      last = index(now - 0.012 * time)
+    if (trail) out.push(path(ps.slice(0, trail + 1), { color, opacity: 0.66, width: 1.45 }))
+    out.push(path([...ps.slice(trail, end + 1), head], { color, width: 2.15 }))
+    if (end > last)
+      out.push(path([...ps.slice(last, end + 1), head], { color: "amber", width: 2.8 }))
   }
   out.push(dotAt(head, { radius: 5, color: "amber", glow: true }))
   if (m.handle)

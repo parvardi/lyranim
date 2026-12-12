@@ -360,7 +360,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
     pen(points, "violet", 1.8, { fill: "violet", fillOpacity: 0.09 }),
     walk(points, "amber", true),
     ...[0, 2, 4, 6, 8, 10].map((i) =>
-      tex(r.spokes[i].tex, add(c, scale(r.spokes[i].end, 224)), { color: "muted", size: 17 }),
+      tex(r.spokes[i].tex, map(c, 224)(r.spokes[i].end), { color: "muted", size: 17 }),
     ),
     ...note(
       "r=\\cos(5\\theta)",
@@ -468,6 +468,17 @@ for (const inverse of [false, true]) {
     "Complex analysis",
     inverse ? "Turning the plane inside out" : "Squaring the complex plane",
     [
+      pen(
+        [
+          [-2, -1.85],
+          [2, -1.85],
+          [2, 1.85],
+          [-2, 1.85],
+        ].map((q) => map(c, s)(q as XY)),
+        "major",
+        1.2,
+        { closed: true },
+      ),
       model({
         type: "conformal",
         map: inverse ? "reciprocal" : "square",
@@ -1030,7 +1041,7 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
         timing,
         slider: "orbit",
         camera: { theta: 0.37, phi: saddle ? 0.46 : 0.56 },
-        end: { theta: 4.48, phi: saddle ? 0.72 : 0.26 },
+        end: { theta: 4.48, phi: saddle ? 0.72 : torus ? 0.79 : 0.26 },
       }),
       ...(saddle
         ? note(
@@ -1127,24 +1138,20 @@ plate(
       type: "sphere",
       construction: "medians",
       vertices: [
-        [1, 0.4, -0.3],
-        [-0.4, 1, -0.36],
-        [-0.07, -0.48, 1],
+        [1, 0.6, -0.25],
+        [-0.4, 1, -0.25],
+        [0.14, -0.2, 1],
       ],
       center: [284, 294],
       scale: 209,
-      camera: { phi: 0.34, theta: -0.5 },
-      end: { theta: 2.1, phi: 0.68 },
+      camera: { phi: 0.12, theta: -1.38 },
+      end: { theta: 0.42, phi: 0.54 },
       timing,
       slider: "orbit",
     }),
     ...note(
       "G=\\frac{a+b+c}{\\|a+b+c\\|}",
-      [
-        "Join each vertex to the midpoint",
-        "of the opposite arc. All three",
-        "medians meet at the white point.",
-      ],
+      ["Join each vertex to the midpoint", "of the opposite arc. All three", "medians meet at G."],
       "Unit position vectors",
       "\\|a\\|=\\|b\\|=\\|c\\|=1",
       30,
@@ -1162,11 +1169,11 @@ plate(
       type: "honeycomb",
       p: 7,
       q: 3,
-      layers: 3,
+      layers: 4,
       center: [284, 294],
       scale: 208,
       timing,
-      target: [0.54, 0.18],
+      target: [0.425, 0.12],
       rotation: 0.6,
       slider: "walk",
     }),
@@ -1222,7 +1229,7 @@ plate(
         contours: [outline],
         harmonics: 48,
         samples: 512,
-        circles: 16,
+        circles: 9,
         guide: true,
         timing: { start: 0.15, duration: 9.6, ease: "linear" },
         slider: "phase",
@@ -1362,9 +1369,9 @@ plate("Dynamical systems", "The Lorenz attractor", [
   model({
     type: "ode",
     system: "lorenz",
-    initial: [1, 1, 1],
-    horizon: 40,
-    samples: 4200,
+    initial: [5, 1, 1],
+    horizon: 32,
+    samples: 2304,
     center: [285, 295],
     scale: 8.4,
     bounds: [-27, 27, -2, 51],
@@ -1376,7 +1383,7 @@ plate("Dynamical systems", "The Lorenz attractor", [
     "\\begin{aligned}\\dot x&=10(y-x)\\\\\\dot y&=x(28-z)-y\\\\\\dot z&=xy-\\tfrac83 z\\end{aligned}",
     ["The orbit switches between", "two lobes. Drag the red seed", "to change the initial state."],
     "Numerical solution",
-    "(x,z)\\quad 0\\le t\\le 40",
+    "(x,z)\\quad 0\\le t\\le 32",
     24,
   ),
 ])
@@ -1395,6 +1402,16 @@ plate(
       end: { theta: 2.13, phi: 0.65 },
       timing,
       slider: "orbit",
+    }),
+    ...(["Ca", "Ti", "O"] as const).flatMap((key, i) => {
+      const x = 603 + i * 108
+      return [
+        dotAt([x, 113], {
+          radius: [8, 6.5, 5.25][i],
+          color: (["cyan", "amber", "coral"] as const)[i],
+        }),
+        tex("\\mathrm{" + key + "}", [x + 17, 113], { size: 19, align: "left" }),
+      ]
     }),
     ...note(
       "(110)\\quad x+y=1",
@@ -1560,6 +1577,8 @@ plate(
         394,
       ),
       mono("TWO DIMENSIONS", 65, 509),
+      mono("−  BLUE", 246, 509, "cyan", 13),
+      mono("+  GOLD", 366, 509, "amber", 13),
       mono("ONE DIMENSION", 532, 509),
       tex("u_{tt}=\\Delta u", [724, 146], { size: 38, color: "cyan" }),
       text("The two pulses start at rest.", [724, 206], { family: "serif", size: 22 }),
