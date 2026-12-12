@@ -161,8 +161,15 @@ export const model = (spec: Model, opts: Base = {}): Item => ({
   model: spec,
   ...opts,
 })
-export const progress = (t: number, c: Timing) =>
-  ease(c.ease, c.duration ? (t - c.start) / c.duration : +(t >= c.start))
+export function progress(t: number, c: Timing) {
+  if (!c.duration) return ease(c.ease, +(t >= c.start))
+  // Remove cancellation noise from the shared classroom clock. Snap only
+  // differences within floating-point error of a whole nanosecond.
+  const elapsed = t - c.start
+  const ns = Math.round(elapsed * 1e9) / 1e9
+  const tolerance = 4 * Number.EPSILON * Math.max(Math.abs(t), c.start)
+  return ease(c.ease, (Math.abs(ns - elapsed) <= tolerance ? ns : elapsed) / c.duration)
+}
 export function arcMix(a: XY, b: XY, t: number, theta = 0): XY {
   if (Math.abs(theta) < 1e-6 || !dist(a, b)) return mix(a, b, t)
   const d = sub(b, a),
@@ -220,6 +227,17 @@ export function redrawFrame(x: Redraw, t: number, params: Record<string, number>
 function validPoint(p: unknown): p is XY {
   return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
 }
+function validBounds(b: unknown) {
+  return (
+    Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) && b[0] < b[1] && b[2] < b[3]
+  )
+}
+function unitInterval(x: number) {
+  return Number.isFinite(x) && x >= 0 && x <= 1
+}
+function validId(id: unknown) {
+  return typeof id === "string" && /^[a-zA-Z][\w-]{0,79}$/.test(id)
+}
 function timing(c: Timing) {
   if (
     !(c.start >= 0 && c.duration >= 0 && Number.isFinite(c.start + c.duration)) ||
@@ -235,14 +253,24 @@ function validate(item: Item, nested = false) {
   if (!(nested ? known : [...known, "redraw", "model", "legacy", "field"]).includes(item.kind))
     throw Error("Unknown item")
   if (item.color !== undefined) resolve("obsidian-cinema", item.color)
-  if ("at" in item && !validPoint(item.at)) throw Error("Invalid position")
-  if (item.opacity !== undefined && !(item.opacity >= 0 && item.opacity <= 1))
-    throw Error("Invalid opacity")
+  if (
+    (item.kind === "dot" || item.kind === "text" || item.kind === "tex" || item.kind === "field") &&
+    !validPoint(item.at)
+  )
+    throw Error("Invalid position")
+  if (item.opacity !== undefined && !unitInterval(item.opacity)) throw Error("Invalid opacity")
   if (item.kind === "tex" || item.kind === "text") {
     if (
       typeof item.value !== "string" ||
       item.value.length > 8192 ||
-      (item.size !== undefined && !(item.size > 0 && item.size <= 4096))
+      (item.size !== undefined &&
+        !(Number.isFinite(item.size) && item.size > 0 && item.size <= 4096)) ||
+      (item.tracking !== undefined && !Number.isFinite(item.tracking)) ||
+      (item.weight !== undefined && !Number.isFinite(item.weight)) ||
+      (item.gap !== undefined && !(Number.isFinite(item.gap) && item.gap >= 0)) ||
+      (item.prefer !== undefined && !["avoid", "auto"].includes(item.prefer)) ||
+      (item.align !== undefined && !["left", "center", "right"].includes(item.align)) ||
+      (item.family !== undefined && !["serif", "sans", "mono"].includes(item.family))
     )
       throw Error("Invalid text")
     if (item.normal && !validPoint(item.normal)) throw Error("Invalid normal")
@@ -252,7 +280,9 @@ function validate(item: Item, nested = false) {
       !Array.isArray(item.points) ||
       item.points.length > 200000 ||
       !item.points.every(validPoint) ||
-      (item.width !== undefined && !(item.width >= 0 && item.width <= 4096))
+      (item.width !== undefined &&
+        !(Number.isFinite(item.width) && item.width >= 0 && item.width <= 4096)) ||
+      (item.fillOpacity !== undefined && !unitInterval(item.fillOpacity))
     )
       throw Error("Invalid path")
     if (item.fill !== undefined) resolve("obsidian-cinema", item.fill)
@@ -261,12 +291,26 @@ function validate(item: Item, nested = false) {
   if (
     item.kind === "dot" &&
     ((item.draggable && !item.id) ||
-      (item.radius !== undefined && !(item.radius > 0 && item.radius < 50000)))
+      (item.radius !== undefined &&
+        !(Number.isFinite(item.radius) && item.radius > 0 && item.radius < 50000)))
   )
     throw Error("Invalid point or missing handle ID")
+  if (item.kind === "arrow" && (!validId(item.from) || !validId(item.to)))
+    throw Error("Invalid dependency ID")
   if (
     item.kind === "field" &&
-    !(item.width > 0 && item.height > 0 && Number.isFinite(item.width + item.height))
+    (!(item.width > 0 && item.height > 0 && Number.isFinite(item.width + item.height)) ||
+      !Array.isArray(item.rows) ||
+      item.rows.length < 2 ||
+      item.rows.length > 256 ||
+      item.rows.some(
+        (row) =>
+          !Array.isArray(row) ||
+          row.length !== item.rows[0].length ||
+          row.length < 2 ||
+          row.length > 256 ||
+          row.some((c) => typeof c !== "string" || !/^#[a-f0-9]{6}$/i.test(c)),
+      ))
   )
     throw Error("Invalid field")
   if (item.kind === "model") {
@@ -280,16 +324,27 @@ function validate(item: Item, nested = false) {
       throw Error("Invalid model coordinates")
     switch (m.type) {
       case "walk":
+        if (m.color !== undefined) resolve("obsidian-cinema", m.color)
         if (!m.points.length || m.points.length > 200000 || !m.points.every(validPoint))
           throw Error("Invalid walk")
         break
       case "triangle":
-        if (m.vertices.length !== 3 || !m.vertices.every(validPoint))
+        if (
+          m.vertices.length !== 3 ||
+          !m.vertices.every(validPoint) ||
+          (m.bounds !== undefined && !validBounds(m.bounds)) ||
+          (m.handles !== undefined &&
+            (m.handles.length !== 3 ||
+              new Set(m.handles).size !== 3 ||
+              !m.handles.every((x) => typeof x === "string" && x.length > 0)))
+        )
           throw Error("Expected three vertices")
         break
       case "sums":
         if (
           !["bell", "sine", "square"].includes(m.curve) ||
+          !["left", "right", "midpoint", "trapezoid", "lower", "upper"].includes(m.method) ||
+          (m.stretch !== undefined && !Number.isFinite(m.stretch)) ||
           !validPoint(m.domain) ||
           m.domain[0] >= m.domain[1]
         )
@@ -298,13 +353,20 @@ function validate(item: Item, nested = false) {
       case "conformal":
         if (
           !["reciprocal", "exp", "log", "square"].includes(m.map) ||
+          !validBounds(m.domain) ||
+          (m.output !== undefined && !validBounds(m.output)) ||
           (m.divisions !== undefined &&
             !(Number.isInteger(m.divisions) && m.divisions > 0 && m.divisions <= 512))
         )
           throw Error("Invalid conformal map")
         break
       case "linear":
-        if (m.matrix.length !== 2 || !m.matrix.every(validPoint))
+        if (
+          m.matrix.length !== 2 ||
+          !m.matrix.every(validPoint) ||
+          (m.domain !== undefined && !validBounds(m.domain)) ||
+          (m.warp !== undefined && !Number.isFinite(m.warp))
+        )
           throw Error("Expected 2 by 2 matrix")
         break
       case "phasors":
@@ -312,6 +374,17 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid Dirichlet sum")
         break
       case "mesh":
+        for (const view of [m.camera, m.end])
+          if (
+            view &&
+            ([view.phi, view.theta, view.gamma, view.focal].some(
+              (x) => x !== undefined && !Number.isFinite(x),
+            ) ||
+              (view.focal !== undefined && view.focal <= 0) ||
+              (view.projection !== undefined &&
+                !["perspective", "orthographic"].includes(view.projection)))
+          )
+            throw Error("Invalid 3D camera")
         if (Array.isArray(m.shape)) {
           if (
             m.shape.length > 50000 ||
@@ -319,7 +392,8 @@ function validate(item: Item, nested = false) {
               (f) =>
                 f.vertices.length < 3 ||
                 f.vertices.some((v) => v.length !== 3 || !v.every(Number.isFinite)) ||
-                !/^#[\da-f]{6}$/i.test(f.color),
+                !/^#[\da-f]{6}$/i.test(f.color) ||
+                (f.wire !== undefined && !/^#[\da-f]{6}$/i.test(f.wire)),
             )
           )
             throw Error("Invalid mesh")
@@ -347,7 +421,16 @@ function validate(item: Item, nested = false) {
       (!Number.isFinite(e.pathArc) || Math.abs(e.pathArc) >= Math.PI * 2)
     )
       throw Error("Arc must be shorter than one turn")
-    if (e.kind === "match" && typeof e.tex !== "string") throw Error("Missing target math")
+    if (
+      e.kind === "match" &&
+      (item.kind !== "tex" || typeof e.tex !== "string" || e.tex.length > 8192)
+    )
+      throw Error("Missing target math")
+    if (
+      e.kind === "cancel" &&
+      (item.kind !== "tex" || !Array.isArray(e.ids) || !e.ids.length || !e.ids.every(validId))
+    )
+      throw Error("Invalid cancellation")
   }
 }
 
@@ -355,15 +438,15 @@ export function parseTape(input: unknown): LyranimTapeV1 {
   const t = (typeof input === "string" ? JSON.parse(input) : input) as LyranimTapeV1
   if (
     t?.version !== 1 ||
-    !t.title ||
     typeof t.title !== "string" ||
+    !t.title.trim() ||
     !Array.isArray(t.blocks) ||
     !t.blocks.length ||
     t.blocks.length > 10000 ||
     !(t.duration > 0 && Number.isFinite(t.duration))
   )
     throw Error("Invalid LyranimTapeV1")
-  if (t.theme && !Object.hasOwn(themes, t.theme)) throw Error("Unknown theme")
+  if (t.theme !== undefined && !Object.hasOwn(themes, t.theme)) throw Error("Unknown theme")
   const ids = new Set<string>()
   let last = -1
   for (const b of t.blocks) {
@@ -372,6 +455,8 @@ export function parseTape(input: unknown): LyranimTapeV1 {
       typeof b.id !== "string" ||
       ids.has(b.id) ||
       !Array.isArray(b.items) ||
+      !Number.isFinite(b.height) ||
+      !Number.isFinite(b.start) ||
       !(
         b.height > 0 &&
         b.height <= 50000 &&
@@ -400,13 +485,18 @@ export function parseTape(input: unknown): LyranimTapeV1 {
     )
       throw Error("Invalid anchored stroke")
   }
-  for (const x of t.sliders ?? [])
+  const names = new Set<string>()
+  for (const x of t.sliders ?? []) {
     if (
-      !/^[a-zA-Z][\w-]*$/.test(x.name) ||
+      !validId(x.name) ||
+      names.has(x.name) ||
+      (x.blockId !== undefined && !ids.has(x.blockId)) ||
       ![x.min, x.max, x.step, x.value].every(Number.isFinite) ||
       !(x.min <= x.value && x.value <= x.max && x.max > x.min && x.step > 0)
     )
       throw Error("Invalid slider")
+    names.add(x.name)
+  }
   return t
 }
 export async function tapeBytes(t: LyranimTapeV1) {

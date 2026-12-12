@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
-import { parseTape, adaptTape } from "../dist/index.js"
+import { parseTape, adaptTape, markup, sliders } from "../dist/index.js"
 import { browserSession } from "./browser.mjs"
 const [command, file, ...flags] = process.argv.slice(2)
 const flag = (name) => flags[flags.indexOf(name) + 1]
@@ -51,6 +51,12 @@ if (command === "from-manim" && file) {
     await session.close()
   }
 } else if (command === "audit") {
+  const options = process.argv.slice(3)
+  const fps = options.includes("--fps") ? Number(options[options.indexOf("--fps") + 1]) : 0
+  if (options.includes("--fps") && !(Number.isInteger(fps) && fps >= 1 && fps <= 240))
+    throw Error("Expected --fps between 1 and 240")
+  const allSliders = options.includes("--all-sliders")
+  const both = options.includes("--both-themes")
   const tapes =
     file && !file.startsWith("--")
       ? [adaptTape(JSON.parse(readFileSync(file, "utf8")))]
@@ -63,7 +69,7 @@ if (command === "from-manim" && file) {
   const totals = { overlaps: 0, clipped: 0, broken: 0, contrast: 0 }
   try {
     for (const base of tapes)
-      for (const t of process.argv.includes("--both-themes")
+      for (const t of both
         ? [
             { ...base, theme: "obsidian-cinema" },
             { ...base, theme: "warm-monograph" },
@@ -72,35 +78,88 @@ if (command === "from-manim" && file) {
         const bytes = gzipSync(JSON.stringify(t)).length
         peak = Math.max(peak, bytes)
         const times = new Set()
+        if (fps * t.duration > 1000000) throw Error("Over one million samples. Lower --fps.")
+        for (let i = 0; i < fps * t.duration; i++) times.add(i / fps)
+        const formulas = new Set()
+        const params = []
+        function checkpoints(e) {
+          for (const k of [0, 0.5, 1]) times.add(e.start + e.duration * k)
+          if (e.kind === "match") formulas.add(e.tex)
+        }
+        function inspect(x) {
+          if (x.kind === "tex") formulas.add(x.value)
+          for (const e of x.effects ?? []) checkpoints(e)
+          if (x.kind === "redraw") {
+            checkpoints(x.timing)
+            for (const frame of x.frames) for (const primitive of frame) inspect(primitive)
+          }
+          if (x.kind === "model") checkpoints(x.model.timing)
+          if (x.kind === "legacy" && x.block.tex) formulas.add(x.block.tex)
+        }
         for (const [i, b] of t.blocks.entries()) {
           const end = t.blocks[i + 1]?.start ?? t.duration
+          const last =
+            i === t.blocks.length - 1 ? end : end - Math.min(1e-5, (end - b.start) * 0.01)
           for (const k of [0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.75, 0.9, 1])
-            times.add(
-              k === 1 && i < t.blocks.length - 1 ? end - 0.00001 : b.start + (end - b.start) * k,
-            )
-          for (const x of b.items)
-            for (const e of x.effects ?? [])
-              for (const k of [0.5, 1]) times.add(e.start + e.duration * k)
+            times.add(k === 1 ? last : b.start + (end - b.start) * k)
+          for (const e of b.focus ?? []) checkpoints(e)
+          for (const x of b.items) inspect(x)
+          const names = new Set(
+            b.items.flatMap((x) =>
+              x.kind === "legacy"
+                ? sliders(x.block.tikz ?? "").map((v) => v.name)
+                : x.kind === "model"
+                  ? [x.model.slider]
+                  : x.kind === "redraw"
+                    ? [x.slider]
+                    : [],
+            ),
+          )
+          for (const x of t.sliders ?? []) {
+            if (x.blockId ? x.blockId !== b.id : !names.has(x.name) && i !== t.blocks.length - 1)
+              continue
+            const n = Math.floor((x.max - x.min) / x.step + 1e-10)
+            if (allSliders && n > 100000) throw Error("Over 100000 steps for " + x.name)
+            const values = allSliders
+              ? Array.from({ length: n + 1 }, (_, j) => Math.min(x.max, x.min + x.step * j))
+              : [x.min, (x.min + x.max) / 2, x.max]
+            if (values.at(-1) < x.max - 1e-10) values.push(x.max)
+            params.push({ time: last, name: x.name, values })
+          }
         }
+        const invalid = []
+        for (const tex of formulas) {
+          try {
+            markup(tex, t.metadata?.continuity?.macros)
+          } catch (e) {
+            invalid.push(String(e))
+          }
+        }
+        totals.broken += invalid.length
         const reports = await session.page.evaluate(
-          async ({ t, times }) => {
+          async ({ t, times, params }) => {
             await load(t)
             const result = []
-            const check = async (time) => {
+            const check = async (time, slider) => {
               const { boxes, strokes, ...r } = await at(time / t.duration)
-              result.push({ time, ...r })
+              result.push({ time, slider, ...r })
             }
             for (const time of times) await check(time)
-            for (const x of t.sliders ?? []) {
-              for (const v of [x.min, (x.min + x.max) / 2, x.max]) {
-                p.setSlider(x.name, v)
-                await check(t.duration)
+            for (const { name, time, values } of params) {
+              p.seek(time)
+              for (const v of values) {
+                p.setSlider(name, v)
+                await check(time, [name, v])
               }
-              delete p.state.params[x.name]
+              delete p.state.params[name]
             }
             return result
           },
-          { t, times: [...times].filter((x) => x >= 0 && x <= t.duration) },
+          {
+            t,
+            times: [...times].filter((x) => x >= 0 && x <= t.duration).sort((a, b) => a - b),
+            params,
+          },
         )
         checks += reports.length
         for (const r of reports) {
@@ -108,15 +167,20 @@ if (command === "from-manim" && file) {
           minContrast = Math.min(minContrast, r.minContrast)
         }
         const bad = reports.filter((r) => Object.keys(totals).some((k) => r[k].length))
-        if (bytes >= 45000 || bad.length) {
+        if (bytes >= 45000 || bad.length || invalid.length) {
           failed++
-          console.error(t.title, bytes, JSON.stringify(bad.slice(0, 2)).slice(0, 650))
+          console.error(
+            t.title,
+            t.theme,
+            bytes,
+            JSON.stringify([...invalid, ...bad].slice(0, 2)).slice(0, 650),
+          )
         }
       }
     console.log(
       JSON.stringify({
         scenes: tapes.length,
-        themes: process.argv.includes("--both-themes") ? 2 : 1,
+        themes: both ? 2 : 1,
         checks,
         failed,
         ...totals,
@@ -131,7 +195,7 @@ if (command === "from-manim" && file) {
   }
 } else {
   console.log(
-    "lyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
+    "lyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
   )
   if (command && command !== "--help") process.exitCode = 1
 }

@@ -48,9 +48,20 @@ try {
           paths = items.filter((x) => x.kind === "path")
         assert.equal(labels.length, native.labels.length)
         assert.equal(paths.length, native.paths.length)
-        labels.forEach((x, i) => assert.equal(x.value, native.labels[i].tex))
+        labels.forEach((x, i) => {
+          const y = native.labels[i]
+          assert.equal(x.value, y.tex)
+          assert.equal(x.effects[0].start * 1000, y.tStartMs)
+          assert.equal(x.effects[0].duration * 1000, y.tEndMs - y.tStartMs)
+        })
         paths.forEach((x, i) => {
           const y = native.paths[i]
+          assert.equal(x.width, y.stroke === "none" ? 0 : y.strokeWidth)
+          assert.equal(x.dash, y.dash)
+          assert.equal(x.opacity, y.opacity)
+          assert.equal(x.fillOpacity, y.fillOpacity)
+          assert.equal(Boolean(x.fill), y.fill !== "none")
+          assert.equal(x.arrow, y.arrow === "<->" ? "both" : Boolean(y.arrow))
           assert.equal(x.effects[0].start * 1000, y.tStartMs)
           assert.equal(x.effects[0].duration * 1000, y.tEndMs - y.tStartMs)
           const u = x.points.map((p) => p[0]),

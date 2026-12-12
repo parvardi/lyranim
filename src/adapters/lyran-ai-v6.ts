@@ -66,13 +66,35 @@ const palette: Record<string, Color> = {
   red: "coral",
   gold: "amber",
   slate: "muted",
+  muted: "muted",
+  gray: "muted",
+  grey: "muted",
+  cyan: "cyan",
+  green: "emerald",
+  mint: "emerald",
+  violet: "violet",
+  purple: "violet",
+  coral: "coral",
+  amber: "amber",
+  yellow: "amber",
+  orange: "amber",
+  rose: "coral",
+  pink: "coral",
+  navy: "#1E3458",
+  white: "#FFFFFF",
+  black: "#000000",
+  warning: "coral",
+  sky: "cyan",
+  accent: "emerald",
   focus: "amber",
   hypothesis: "cyan",
   goal: "emerald",
 }
 export function sliders(source: string): Slider[] {
   return [
-    ...source.matchAll(/^[#%]\s*@slider\s+(\w+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)/gm),
+    ...source.matchAll(
+      /^[ \t]*[#%]\s*@slider\s+([\w-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)/gm,
+    ),
   ].map(([, name, a, b, step, value]) => ({ name, min: +a, max: +b, step: +step, value: +value }))
 }
 // The portable catalogue uses affine slider coordinates. Reject unknown syntax.
@@ -98,9 +120,9 @@ export function portableTikz(
   const vars = { ...Object.fromEntries(sliders(source).map((x) => [x.name, x.value])), ...params }
   let timing: Effect = { kind: "create", start, duration: 1 }
   const items: Primitive[] = []
-  const commands = source.replace(/^(%[^\n]*|#[^\n]*)/gm, "$1;").split(/(?<!\\);/)
+  const commands = source.replace(/^[ \t]*(%[^\n]*|#[^\n]*)/gm, "$1;").split(/(?<!\\);/)
   for (const cmd of commands.map((x) => x.trim()).filter(Boolean)) {
-    const beat = cmd.match(/^%\s*@beat:\s*(\d+)\.\.(\d+)/)
+    const beat = cmd.match(/^[#%]\s*@beat:\s*(\d+)\.\.(\d+)/)
     if (beat) {
       timing = {
         kind: "create",
@@ -110,17 +132,30 @@ export function portableTikz(
       continue
     }
     if (/^[#%]/.test(cmd)) continue
-    const parsed = cmd.match(/^\\(draw|filldraw|fill|node)(?:\[([^\]]*)\])?\s+(.*)$/s)
+    const parsed = cmd.match(/^\\(draw|filldraw|fill|node)\b\s*(?:\[([^\]]*)\])?\s*(.*)$/s)
     if (!parsed) throw Error("Unsupported v6 command " + cmd.slice(0, 40))
     const [, kind, style = "", body] = parsed
-    const name = style.split(",")[0].replace(/^text=/, "")
-    const color = (
-      Object.hasOwn(colors, name)
-        ? colors[name]
-        : Object.hasOwn(palette, name)
-          ? palette[name]
-          : "ink"
-    ) as Color
+    const tokens = style
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+    const attrs = new Map(tokens.map((t) => t.split("=").map((x) => x.trim()) as [string, string]))
+    const paint = (name: string): Color => {
+      if (Object.hasOwn(colors, name) && /^#[\da-f]{6}$/i.test(colors[name]))
+        return colors[name] as Color
+      if (/^#[\da-f]{6}$/i.test(name)) return name as Color
+      if (Object.hasOwn(palette, name)) return palette[name]
+      throw Error("Unknown portable colour " + name)
+    }
+    const base =
+      tokens.find(
+        (x) => Object.hasOwn(palette, x) || Object.hasOwn(colors, x) || x.startsWith("#"),
+      ) ?? "ink"
+    const color = paint(attrs.get(kind === "node" ? "text" : "draw") ?? attrs.get("color") ?? base)
+    const opacity = Number(attrs.get("opacity") ?? 1)
+    const fillOpacity = Number(attrs.get("fill opacity") ?? 1)
+    if (![opacity, fillOpacity].every((x) => x >= 0 && x <= 1))
+      throw Error("Invalid portable opacity")
     const coords = (str: string) =>
       [...str.matchAll(/\(([^()]+)\)/g)].map(([, v]) =>
         v.split(",").map((x) => coordinate(x.trim(), vars)),
@@ -131,11 +166,18 @@ export function portableTikz(
       if (!parts) throw Error("Unsupported node")
       const [[x, y]] = coords(parts[1])
       items.push(
-        tex(parts[2], [x, y + offset], { size: 17, color, effects, prefer: "avoid", gap: 4 }),
+        tex(parts[2], [x, y + offset], {
+          size: 17,
+          color,
+          opacity,
+          effects,
+          prefer: "avoid",
+          gap: 4,
+        }),
       )
       continue
     }
-    if (!/^\([^)]+\)(?:\s*(?:rectangle|circle|--)\s*\([^)]+\))*$/.test(body))
+    if (!/^\([^)]+\)(?:\s*(?:rectangle|circle|--)\s*\([^)]+\))+(?:\s*--\s*cycle)?$/.test(body))
       throw Error("Unsupported path syntax")
     const points = coords(body),
       [[x, y], [a, b]] = points
@@ -149,29 +191,46 @@ export function portableTikz(
       : body.includes("circle")
         ? arc([x, y], a)
         : (points as XY[])
-    const fill = kind !== "draw" ? color : undefined
+    if (
+      points[0].length !== 2 ||
+      points.slice(1).some((p) => p.length !== (body.includes("circle") ? 1 : 2))
+    )
+      throw Error("Invalid portable coordinate")
+    const fill = attrs.has("fill")
+      ? attrs.get("fill") === "none"
+        ? undefined
+        : paint(attrs.get("fill") ?? base)
+      : kind !== "draw"
+        ? color
+        : undefined
+    const width =
+      kind === "fill"
+        ? 0
+        : Number(
+            attrs.get("line width") ??
+              (attrs.has("ultra thick")
+                ? 6
+                : attrs.has("very thick")
+                  ? 4
+                  : attrs.has("thick")
+                    ? 3
+                    : attrs.has("thin")
+                      ? 1
+                      : 2),
+          )
+    if (!(width >= 0 && width <= 48)) throw Error("Invalid portable line width")
     items.push(
       path(
         pts.map(([x, y]) => [x, y + offset]),
         {
           color,
           fill,
-          closed: !!fill || /rectangle|circle/.test(body),
-          fillOpacity: Number(style.match(/fill opacity=([\d.]+)/)?.[1] ?? 1),
-          width:
-            kind === "fill"
-              ? 0
-              : style.includes("ultra")
-                ? 6
-                : style.includes("very")
-                  ? 4
-                  : style.includes("thick")
-                    ? 3
-                    : style.includes("thin")
-                      ? 1
-                      : 2,
-          dash: style.includes("dashed") ? "8 6" : undefined,
-          arrow: style.includes("<->") ? "both" : style.includes("->"),
+          closed: kind === "fill" || /rectangle|circle|cycle/.test(body),
+          fillOpacity,
+          opacity,
+          width,
+          dash: attrs.has("dashed") ? "9 7" : attrs.has("dotted") ? "1 6" : undefined,
+          arrow: attrs.has("<->") ? "both" : attrs.has("->"),
           effects,
         },
       ),
@@ -190,8 +249,8 @@ export function fromLyranV6(data: unknown): LyranimTapeV1 {
     t.timeline.length > 2048 ||
     !Array.isArray(t.strokes) ||
     !t.continuity ||
-    !/^https:\/\//.test(t.source) ||
-    JSON.stringify(t).length > 1000000
+    !/^https:\/\/[^\s]+$/.test(t.source) ||
+    new TextEncoder().encode(JSON.stringify(t)).length > 1000000
   )
     throw Error("Expected Lyran.AI v6 chapter")
   const { version, viewport, title, durationMs, blocks, timeline, source, strokes, ...metadata } = t
