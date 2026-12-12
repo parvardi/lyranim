@@ -1,9 +1,11 @@
 import { type XY, lerp, samples } from "./math.js"
+import { geometryOf, type MorphInput } from "./morph/optical-morph.js"
 import type { Ease } from "./easing.js"
 import {
   type Item,
   type Effect,
   type Primitive,
+  type Path,
   type LyranimTapeV1,
   type Block,
   type TextItem,
@@ -32,6 +34,26 @@ export const FadeOut = (m: Item, o?: Options) => action(m, { kind: "fade" }, o)
 export const Indicate = (m: Item, o?: Options) => action(m, { kind: "indicate" }, o)
 export const MoveTo = (m: Item, to: XY, o?: Options) =>
   action(m, { kind: "move", to, pathArc: o?.pathArc }, o)
+function geometry(input: MorphInput, closed?: boolean) {
+  const g = geometryOf(input, closed)
+  return { points: g.points, cubics: g.cubics, closed: g.closed }
+}
+export const MoveAlongPath = (m: Item, route: MorphInput, o?: Options) =>
+  action(m, { kind: "along", route: geometry(route) }, o)
+export const MorphPath = (m: Path, to: MorphInput, o?: Options) =>
+  action(m, { kind: "morph", to: [geometry(to, Array.isArray(to) ? m.closed : undefined)] }, o)
+export const MorphShape = (m: Path, to: MorphInput | Path[], o?: Options) =>
+  action(
+    m,
+    {
+      kind: "morph",
+      to:
+        Array.isArray(to) && to.length && !Array.isArray(to[0])
+          ? (to as Path[]).map((p) => geometry(p))
+          : [geometry(to as MorphInput, Array.isArray(to) ? true : undefined)],
+    },
+    o,
+  )
 export function TransformMatchingTex(m: TextItem, to: string | TextItem, o?: Options) {
   const match = action(
     m,

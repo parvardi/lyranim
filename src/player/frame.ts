@@ -1,3 +1,4 @@
+import { cubicData, measured } from "../geometry/arc-length.js"
 import { hexMix, type XY, add, scale, mix, sub, clamp, dist, arc, pathData } from "../math.js"
 import {
   type Block,
@@ -10,6 +11,8 @@ import {
   type ColorField,
   type Stroke,
   atTime,
+  drawnPath,
+  pathsAt,
   resolve,
   redrawFrame,
   themes,
@@ -72,15 +75,7 @@ export type Report = {
   minContrast: number
 }
 export function partial(pts: XY[], k: number) {
-  if (k >= 1) return pts
-  const lengths = pts.slice(1).map((p, i) => dist(pts[i], p))
-  let left = lengths.reduce((a, b) => a + b, 0) * k
-  for (let i = 0; i < lengths.length; i++) {
-    if (left <= lengths[i])
-      return [...pts.slice(0, i + 1), mix(pts[i], pts[i + 1], left / (lengths[i] || 1))]
-    left -= lengths[i]
-  }
-  return pts
+  return k >= 1 || pts.length < 2 ? pts : measured({ points: pts }).draw(k)
 }
 export function arrowHead(a: XY, b: XY, len = 10) {
   const v = scale(sub(b, a), len / (dist(a, b) || 1)),
@@ -205,14 +200,18 @@ export class Frame {
   }
   private paint(pts: XY[], item: Path, k: number, alpha: number, color: string, id?: string) {
     if (pts.length < 2 || alpha <= 0 || k <= 0) return
+    const geometry = k < 1 ? drawnPath({ ...item, points: pts }, k) : item
+    const visible = k < 1 ? geometry.points : pts
     const width = item.width ?? 2.5,
       fill = item.fill ? resolve(this.theme, item.fill) : "none"
     if (this.auditing && fill !== "none")
-      this.fills.push({ points: pts, fill, alpha: alpha * (item.fillOpacity ?? 1) * k })
+      this.fills.push({ points: visible, fill, alpha: alpha * (item.fillOpacity ?? 1) * k })
     const el = this.pool[this.used] ?? (this.pool[this.used] = svg("path", this.stage))
     this.used++
     attr(el, {
-      d: pathData(pts, item.closed),
+      d: geometry.cubics?.length
+        ? cubicData(geometry.cubics, geometry.closed)
+        : pathData(visible, geometry.closed),
       fill,
       "fill-opacity": (item.fillOpacity ?? 1) * k,
       stroke: width ? color : "none",
@@ -220,12 +219,9 @@ export class Frame {
       "stroke-linecap": "round",
       "stroke-linejoin": "round",
       opacity: alpha,
-      "stroke-dasharray": k < 1 ? "1" : (item.dash ?? "none"),
-      "stroke-dashoffset": k < 1 ? 1 - k : 0,
+      "stroke-dasharray": item.dash ?? "none",
       filter: item.glow && this.theme === "obsidian-cinema" ? "url(#" + this.uid + ")" : "none",
     })
-    if (k < 1) el.setAttribute("pathLength", "1")
-    else el.removeAttribute("pathLength")
     if (id) {
       el.dataset.drag = id
       el.style.pointerEvents = "all"
@@ -233,7 +229,6 @@ export class Frame {
       delete el.dataset.drag
       el.style.pointerEvents = ""
     }
-    const visible = k < 1 ? partial(item.closed ? [...pts, pts[0]] : pts, k) : pts
     if (this.barriersEnabled) {
       if (width || item.fill) {
         for (const barrier of barriers(visible, width, k >= 1 && item.closed))
@@ -342,13 +337,16 @@ export class Frame {
           item.draggable ? item.id : undefined,
         )
       } else if (item.kind === "path") {
-        this.paint(
-          offset[0] || offset[1] ? item.points.map((p) => add(p, offset)) : item.points,
-          pulse ? { ...item, width: (item.width ?? 2.5) * (1 + 0.6 * pulse), glow: true } : item,
-          draw,
-          alpha,
-          color,
-        )
+        for (const q of pathsAt(item, t)) {
+          const p = offset[0] || offset[1] ? { ...q, ...drawnPath(q, 1, offset) } : q
+          this.paint(
+            p.points,
+            pulse ? { ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse), glow: true } : p,
+            draw,
+            alpha,
+            color,
+          )
+        }
       } else if (item.kind === "arrow")
         links.push({ from: item.from, to: item.to, color: item.color ?? "amber", k: draw })
       else {

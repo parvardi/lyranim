@@ -1,3 +1,4 @@
+import { measured } from "./geometry/arc-length.js"
 import { type XY, type Bounds, add, sub, scale, mix, clamp, lerp, dist } from "./math.js"
 import {
   type Primitive,
@@ -371,13 +372,10 @@ export function expandModel(
       break
     }
     case "walk": {
-      const pts = m.closed ? [...m.points, m.points[0]] : m.points
+      const metric = measured(m)
       const u = m.range ? (k - m.range[0]) / (m.range[1] - m.range[0] || 1) : k
-      const x = clamp(u) * (pts.length - 1),
-        i = Math.floor(x),
-        p = mix(pts[i], pts[i + 1] ?? pts[i], x - i)
-      if (m.trail)
-        out.push(path([...pts.slice(0, i + 1), p], { color: m.color ?? "amber", width: 2.7 }))
+      const p = metric.pointAt(u)
+      if (m.trail) out.push(path(metric.draw(u), { color: m.color ?? "amber", width: 2.7 }))
       out.push(dotAt(p, { color: m.color ?? "amber", radius: s, glow: true }))
     }
   }

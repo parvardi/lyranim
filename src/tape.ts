@@ -1,4 +1,13 @@
 import { type XY, clamp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
+import {
+  type Curve,
+  type PathGeometry,
+  type Cubic,
+  isCubicChain,
+  flattenCubics,
+  measured,
+} from "./geometry/arc-length.js"
+import { morphComponents } from "./morph/optical-morph.js"
 import { ease, type Ease, rates } from "./easing.js"
 import type { Model } from "./models.js"
 import type { LegacyBlock, LegacyCue, LegacyStroke } from "./adapters/lyran-ai-v6.js"
@@ -51,6 +60,8 @@ export type Timing = { start: number; duration: number; ease?: Ease }
 export type Effect = Timing &
   (
     | { kind: "write" | "create" | "indicate" | "fade" }
+    | { kind: "along"; route: PathGeometry }
+    | { kind: "morph"; to: PathGeometry[] }
     | { kind: "move"; to: XY; pathArc?: number }
     | { kind: "match"; tex: string; pathArc?: number }
     | { kind: "cancel"; ids: string[] }
@@ -66,6 +77,7 @@ export type Dot = Base & { kind: "dot"; at: XY; radius?: number; draggable?: boo
 export type Path = Base & {
   kind: "path"
   points: XY[]
+  cubics?: Cubic[]
   width?: number
   closed?: boolean
   fill?: Color
@@ -141,11 +153,10 @@ export type LyranimTapeV1 = {
 }
 type Props<T> = Omit<T, "kind" | "at" | "value" | "points">
 export const dotAt = (at: XY, opts: Props<Dot> = {}): Dot => ({ kind: "dot", at, ...opts })
-export const path = (points: XY[], opts: Props<Path> = {}): Path => ({
-  kind: "path",
-  points,
-  ...opts,
-})
+export const path = (points: Curve, opts: Props<Path> = {}): Path =>
+  isCubicChain(points)
+    ? { kind: "path", points: flattenCubics(points), cubics: points, ...opts }
+    : { kind: "path", points, ...opts }
 export const ring = (center: XY, r: number, opts: Props<Path> = {}) =>
   path(arc(center, r), { closed: true, ...opts })
 export const tex = (value: string, at: XY = [480, 270], opts: Props<TextItem> = {}): TextItem => ({
@@ -209,12 +220,58 @@ export function atTime(item: Primitive, t: number) {
       case "indicate":
         if (t >= e.start && t <= e.start + e.duration) pulse = Math.sin(Math.PI * k)
         break
+      case "along":
+        if (t >= e.start) offset = sub(measured(e.route).pointAt(k), origin)
+        break
       case "move":
         if (t >= e.start) offset = sub(arcMix(add(origin, offset), e.to, k, e.pathArc), origin)
         break
     }
   }
   return { alpha, draw, pulse, offset }
+}
+const plans = new WeakMap<object, WeakMap<object, ReturnType<typeof morphComponents>>>()
+function morphAt(key: object, next: object, a: PathGeometry[], b: PathGeometry[], t: number) {
+  let map = plans.get(key)
+  if (!map) plans.set(key, (map = new WeakMap()))
+  let plan = map.get(next)
+  if (!plan) map.set(next, (plan = morphComponents(a, b)))
+  return plan(t)
+}
+export function pathsAt(item: Path, t: number): Path[] {
+  let source: PathGeometry[] = [item],
+    key: object = item
+  for (const e of item.effects ?? []) {
+    if (e.kind !== "morph" || t < e.start) continue
+    const k = clamp(progress(t, e))
+    if (k < 1)
+      return morphAt(key, e, source, e.to, k).map((g) => ({
+        ...item,
+        cubics: undefined,
+        closed: false,
+        ...g,
+      }))
+    source = e.to
+    key = e
+  }
+  return key === item
+    ? [item]
+    : source.map((g) => ({ ...item, cubics: undefined, closed: false, ...g }))
+}
+/** Geometry used by the player, hit tests, pen tip and vector export. */
+export function drawnPath(p: Path, k: number, offset: XY = [0, 0]): PathGeometry {
+  let points = p.points,
+    cubics = p.cubics
+  if (k < 1 && points.length) {
+    const metric = measured(p)
+    cubics = cubics ? metric.prefix(k) : undefined
+    points = cubics?.length ? flattenCubics(cubics) : metric.draw(k)
+  }
+  if (offset[0] || offset[1]) {
+    points = points.map((q) => add(q, offset))
+    cubics = cubics?.map((c) => c.map((q) => add(q, offset)) as Cubic)
+  }
+  return { points, cubics, closed: k >= 1 && p.closed }
 }
 export function redrawFrame(x: Redraw, t: number, params: Record<string, number>) {
   const [a, b] = x.range
@@ -227,10 +284,33 @@ export function redrawFrame(x: Redraw, t: number, params: Record<string, number>
     f = index - i
   const left = x.frames[i],
     right = x.frames[i + 1]
-  if (!right || left.length !== right.length || !f) return left
+  if (!right || !f) return left
+  if (left.length !== right.length) {
+    if (
+      left.length &&
+      right.length &&
+      left.every((p): p is Path => p.kind === "path" && p.points.length > 0) &&
+      right.every((p): p is Path => p.kind === "path" && p.points.length > 0)
+    )
+      return morphAt(left, right, left, right, f).map((p, i) => ({
+        ...(left[i] ?? right[i]),
+        cubics: undefined,
+        closed: false,
+        ...p,
+      }))
+    return left
+  }
   return left.map((p, j) => {
     const q = right[j]
     if ("at" in p && "at" in q) return { ...p, at: mix(p.at, q.at, f) }
+    if (
+      p.kind === "path" &&
+      q.kind === "path" &&
+      p.points.length &&
+      q.points.length &&
+      (p.points.length !== q.points.length || p.cubics || q.cubics)
+    )
+      return { ...p, cubics: undefined, closed: false, ...morphAt(p, q, [p], [q], f)[0] }
     if (p.kind === "path" && q.kind === "path" && p.points.length === q.points.length)
       return { ...p, points: p.points.map((v, n) => mix(v, q.points[n], f)) }
     return p
@@ -238,6 +318,29 @@ export function redrawFrame(x: Redraw, t: number, params: Record<string, number>
 }
 function validPoint(p: unknown): p is XY {
   return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+}
+function validGeometry(p: PathGeometry) {
+  return (
+    !!p &&
+    Array.isArray(p.points) &&
+    p.points.length <= 200000 &&
+    p.points.every(validPoint) &&
+    (p.closed === undefined || typeof p.closed === "boolean") &&
+    (p.cubics === undefined ||
+      (Array.isArray(p.cubics) &&
+        p.cubics.length > 0 &&
+        p.cubics.length <= 50000 &&
+        p.cubics.every(
+          (c, i) =>
+            Array.isArray(c) &&
+            c.length === 4 &&
+            c.every(validPoint) &&
+            (!i || dist(c[0], p.cubics![i - 1][3]) < 1e-7),
+        ) &&
+        p.points.length >= 2 &&
+        dist(p.points[0], p.cubics[0][0]) < 1e-7 &&
+        dist(p.points.at(-1)!, p.cubics.at(-1)![3]) < 1e-7))
+  )
 }
 function validBounds(b: unknown) {
   return (
@@ -289,9 +392,7 @@ function validate(item: Item, nested = false) {
   }
   if (item.kind === "path") {
     if (
-      !Array.isArray(item.points) ||
-      item.points.length > 200000 ||
-      !item.points.every(validPoint) ||
+      !validGeometry(item) ||
       (item.width !== undefined &&
         !(Number.isFinite(item.width) && item.width >= 0 && item.width <= 4096)) ||
       (item.fillOpacity !== undefined && !unitInterval(item.fillOpacity))
@@ -428,8 +529,32 @@ function validate(item: Item, nested = false) {
   }
   for (const e of item.effects ?? []) {
     timing(e)
-    if (!["create", "write", "move", "match", "fade", "indicate", "cancel"].includes(e.kind))
+    if (
+      ![
+        "create",
+        "write",
+        "move",
+        "along",
+        "morph",
+        "match",
+        "fade",
+        "indicate",
+        "cancel",
+      ].includes(e.kind)
+    )
       throw Error("Unknown effect")
+    if (e.kind === "along" && (!validGeometry(e.route) || !e.route.points.length))
+      throw Error("Invalid motion route")
+    if (
+      e.kind === "morph" &&
+      (item.kind !== "path" ||
+        !item.points.length ||
+        !Array.isArray(e.to) ||
+        !e.to.length ||
+        e.to.length > 256 ||
+        !e.to.every((p) => validGeometry(p) && p.points.length))
+    )
+      throw Error("Invalid morph")
     if (e.kind === "move" && !validPoint(e.to)) throw Error("Invalid motion")
     if (
       "pathArc" in e &&

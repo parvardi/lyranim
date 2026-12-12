@@ -238,3 +238,5 @@ export function sphericalExcess(tri: SphericalTriangle) {
   const [a, b, c] = tri.map(unit3)
   return 2 * Math.atan2(Math.abs(dot3(a, cross3(b, c))), 1 + dot3(a, b) + dot3(b, c) + dot3(c, a))
 }
+export * from "./arc-length.js"
+export * from "./hobby.js"

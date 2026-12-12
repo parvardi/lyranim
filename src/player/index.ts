@@ -1,3 +1,4 @@
+import { SpringTrack } from "../easing.js"
 import { type XY, clamp, mix, lerp, pathData, add, sub } from "../math.js"
 import {
   type Block,
@@ -20,6 +21,8 @@ export type PlayerOptions = {
   theme?: Theme
   controls?: boolean
   autoplay?: boolean
+  springFrequency?: number
+  playbackRate?: number
   time?: number
   captions?: boolean
   notes?: Stroke[]
@@ -135,19 +138,43 @@ export function player(
   sliders.hidden = !controls || !tape.sliders?.length
   caption.hidden = true
   const store = state()
+  const omega = options.springFrequency ?? 42
+  let rate = options.playbackRate ?? 1
+  if (!(omega > 0 && rate > 0 && Number.isFinite(rate + omega)))
+    throw RangeError("Invalid playback parameters")
+  const sliding = new Map<string, SpringTrack>()
+  const dragging = new Map<string, [SpringTrack, SpringTrack]>()
+  function advance(dt: number) {
+    for (const [key, motion] of sliding) {
+      const x = tape.sliders!.find((x) => x.name === key)!
+      store.params[key] = clamp(motion.advance(dt), x.min, x.max)
+      if (motion.settled) {
+        store.params[key] = motion.target
+        sliding.delete(key)
+      }
+    }
+    for (const [id, [x, y]] of dragging) {
+      store.points[id] = [x.advance(dt), y.advance(dt)]
+      if (x.settled && y.settled) {
+        store.points[id] = [x.target, y.target]
+        dragging.delete(id)
+      }
+    }
+  }
   const ranges = (tape.sliders ?? []).map((x) => {
     const el = html("label", "", sliders, x.label ?? x.name),
       range = html("input", "", el),
       output = html("output", "", el)
     Object.assign(range, { type: "range", min: x.min, max: x.max, step: x.step, value: x.value })
     range.setAttribute("aria-label", x.name)
-    range.oninput = () => setSlider(x.name, +range.value)
+    range.oninput = () => setSlider(x.name, +range.value, playing)
     return { range, output, x }
   })
   if (ranges.length)
     button(
       "Reset",
       () => {
+        sliding.clear()
         for (const k of Object.keys(store.params)) delete store.params[k]
         seek(time)
       },
@@ -178,6 +205,7 @@ export function player(
       holders.push(el)
     })
     arrows = svg("svg", page, { width: 960, height: heights.at(-1)!, class: "ly-arrows" })
+    resize()
     seek(time, true)
   }
   function resize() {
@@ -204,11 +232,36 @@ export function player(
   })
   const observer = new ResizeObserver(resize)
   observer.observe(viewport)
-  function setSlider(name: string, value: number) {
+  function setSlider(name: string, value: number, animate = playing) {
     const x = tape.sliders?.find((x) => x.name === name)
     if (!x || !Number.isFinite(value)) throw Error("Invalid slider")
-    store.params[name] = clamp(value, x.min, x.max)
-    seek(time)
+    const goal = clamp(value, x.min, x.max)
+    if (animate && playing) {
+      let motion = sliding.get(name)
+      if (!motion) {
+        const item = tape.blocks[active()].items.find((p) =>
+          p.kind === "model" ? p.model.slider === name : p.kind === "redraw" && p.slider === name,
+        )
+        const sample = (s: number) =>
+          store.params[name] ??
+          (item?.kind === "model"
+            ? modelValue(item.model, s, store.params)
+            : item?.kind === "redraw"
+              ? lerp(...item.range, progress(s, item.timing))
+              : x.value)
+        motion = new SpringTrack(
+          sample(time),
+          (rate * (sample(time + 1e-4) - sample(time - 1e-4))) / 2e-4,
+          omega,
+        )
+        sliding.set(name, motion)
+      }
+      motion.retarget(goal)
+    } else {
+      sliding.delete(name)
+      store.params[name] = goal
+      seek(time)
+    }
   }
   function seek(seconds: number, snap = false, audit = false) {
     if (destroyed) return
@@ -220,7 +273,6 @@ export function player(
       if (!cinema && follow) viewport.scrollTop = heights[index]
       lastIndex = index
     }
-    resize()
     for (let i = 0; i < holders.length; i++) {
       const b = tape.blocks[i]
       const visible =
@@ -242,7 +294,6 @@ export function player(
           b.items.some((x) => x.kind === "model" && x.model.type === "mesh"),
         )
       }
-      f.root.style.transform = ""
       f.render(
         !cinema && i > index ? (tape.blocks[i + 1]?.start ?? tape.duration) : time,
         store,
@@ -334,7 +385,7 @@ export function player(
           : p?.kind === "redraw"
             ? lerp(p.range[0], p.range[1], progress(time, p.timing))
             : x.value)
-      range.value = String(v)
+      range.value = String(sliding.get(x.name)?.target ?? v)
       output.value = range.value
     }
   }
@@ -351,7 +402,9 @@ export function player(
     stamp = performance.now()
     function step(now: number) {
       if (!playing) return
-      seek(time + Math.max(0, now - stamp) / 1000)
+      const dt = Math.max(0, now - stamp) / 1000
+      advance(dt)
+      seek(time + dt * rate)
       stamp = now
       if (time < tape.duration) raf = requestAnimationFrame(step)
       else pause()
@@ -401,8 +454,21 @@ export function player(
       const item = frame.block.items.find((x) => x.kind === "model" && x.model.type === "triangle")
       const b =
         item?.kind === "model" && item.model.type === "triangle" ? item.model.bounds : undefined
-      store.points[id] = b ? [clamp(p[0], b[0], b[1]), clamp(p[1], b[2], b[3])] : p
-      seek(time)
+      const target: XY = b ? [clamp(p[0], b[0], b[1]), clamp(p[1], b[2], b[3])] : p
+      if (playing) {
+        let pair = dragging.get(id)
+        if (!pair) {
+          const start = store.points[id] ?? last
+          pair = [new SpringTrack(start[0], 0, omega), new SpringTrack(start[1], 0, omega)]
+          dragging.set(id, pair)
+        }
+        pair[0].retarget(target[0])
+        pair[1].retarget(target[1])
+      } else {
+        dragging.delete(id)
+        store.points[id] = target
+        seek(time)
+      }
     } else if (orbit) {
       if (tape.blocks.length === 1) store.orbit = add(store.orbit, sub(p, last))
       else
@@ -462,6 +528,13 @@ export function player(
     exportPage,
     audit,
     destroy,
+    get playbackRate() {
+      return rate
+    },
+    set playbackRate(v: number) {
+      if (!(v > 0 && Number.isFinite(v))) throw RangeError("Invalid rate")
+      rate = v
+    },
     get time() {
       return time
     },

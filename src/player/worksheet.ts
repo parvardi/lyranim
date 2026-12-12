@@ -110,6 +110,10 @@ function texPage(t: LyranimTapeV1, frames: Frame[]) {
           /[ML]([-\d.]+) ([-\d.]+)/g,
           (m, x, y) => (m[0] === "L" ? " -- " : "") + "(" + x + "," + y + ")",
         )
+        .replace(
+          /C([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)/g,
+          " .. controls ($1,$2) and ($3,$4) .. ($5,$6)",
+        )
         .replace("Z", " -- cycle")
       lines.push(
         "\\path[" +
