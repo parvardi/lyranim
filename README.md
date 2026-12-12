@@ -1,0 +1,102 @@
+# Lyranim
+
+**Mathematical animation for the web.** Write a generator, publish a seekable JSON tape and let the reader move a vertex, follow an equation or annotate a proof. Equations stay selectable in the browser. KaTeX is the only runtime dependency.
+
+[Release and downloads](https://github.com/parvardi/lyranim/releases/tag/v1.0.0) · [Authoring guide](SKILL.md) · [API and format](docs/API.md) · [Visual audit](gallery/VISUAL_AUDIT.md) · [MIT](LICENSE)
+
+![An orbiting teal torus with gold field lines, winding twice around the ring and five times around the tube](docs/torus.png)
+
+## Run the 24 studies
+
+Use Node 22.13 or later and npm. Python 3 is only needed for the Manim importer and its tests.
+
+```sh
+git clone https://github.com/parvardi/lyranim.git
+cd lyranim
+npm ci
+npx playwright install chromium
+npm run dev
+```
+
+Open the local URL Vite prints. Start with study 13 and drag a cyan vertex. Orbit study 22, then scrub study 24 slowly through the split of the common factor. Switch to **Classroom** to read the whole sequence at a fixed 960 CSS pixels. Wheel or touch input detaches the page. **↓ Back to live explanation** resumes following.
+
+In **Playground**, edit the current tape or choose **New example**. Run with ⌘/Ctrl + Enter. The JSON view accepts v1 and portable Lyran.AI v6 input. The TypeScript editor provides `L` and a private copy of `tape`. A time-limited worker runs explicit previews. Only run code you trust.
+
+## Embed a scene
+
+The [GitHub release](https://github.com/parvardi/lyranim/releases/tag/v1.0.0) carries the installable package. In a bundler project, install it and import both stylesheets.
+
+```sh
+npm install https://github.com/parvardi/lyranim/releases/download/v1.0.0/lyranim-1.0.0.tgz
+```
+
+```ts
+import "katex/dist/katex.min.css"
+import "lyranim/style.css"
+import { scene, play, Write, tex, TransformMatchingTex, Indicate, wait, player } from "lyranim"
+
+const tape = scene("Distribution", function* () {
+  const eq = tex("{{x}}({{y}}+{{z}})", [480, 270], { size: 64, color: "cyan" })
+  yield play(Write(eq))
+  yield wait(0.5)
+  yield TransformMatchingTex(eq, "{{x}}{{y}}+{{x}}{{z}}", {
+    duration: 2.5, pathArc: 1.4
+  })
+  yield Indicate(eq)
+})
+
+const view = player(document.querySelector<HTMLElement>("#lesson")!, tape, {
+  mode: "cinema", autoplay: true
+})
+await view.ready
+// Call view.destroy() when the host unmounts.
+```
+
+Prefer data? Pass the object in [first.json](examples/first.json) directly to `player`. The [two-block example](examples/lesson.mjs) associates a Lean source excerpt and a synthetic dataset with their own blocks. Both authoring paths converge on [LyranimTapeV1](src/tape.ts). There is no code execution in JSON playback.
+
+## Explore by subject
+
+| Studies | What to look for | Source |
+| --- | --- | --- |
+| 01–07 | Secants, quadrature, poles, implicit cubics, polar petals, RK4 and contours | [Graphing](src/graphing) |
+| 08–12 | Complex homotopies, domain colour, a finite eta sum and Ford circles | [Complex plane](src/complex) |
+| 13–16 | Nine points, inversion, hyperbolic reflections and spherical excess | [Geometry](src/geometry) |
+| 17–20 | Determinant and eigenlines, BFS, maximum flow and Ramsey colouring | [Discrete structures](src/discrete) |
+| 21–23 | A saddle, toroidal winding and a crystal lattice | [3D stage](src/spatial3d) |
+| 24 | Token splitting, dependency arrows, cancellation and underbraces | [Math typography](src/tex) |
+
+Every [study](src/showcase/index.ts) uses the same [player](src/player) and [label solver](src/layout). Import numerical modules directly, for example `import { plot } from "lyranim/graphing"`. The showcase is a separate export at `lyranim/showcase`.
+
+## Command line
+
+From the checkout, run `npm run compile` and use `node scripts/lyranim.mjs`. Installed projects can use `npx lyranim`. Install `playwright@1.63.0` as a development dependency and its Chromium browser for audit and export.
+
+```sh
+node scripts/lyranim.mjs from-manim examples/distribute.py -o /tmp/distribute.json
+node scripts/lyranim.mjs audit /tmp/distribute.json --both-themes
+node scripts/lyranim.mjs worksheet /tmp/distribute.json -o /tmp/distribute.pdf
+node examples/lesson.mjs > /tmp/lesson.json
+node scripts/lyranim.mjs worksheet /tmp/lesson.json -o /tmp/lesson.svg
+```
+
+The importer reads a [literal ManimCE subset](docs/API.md#manimce-import) through Python's AST. Unsupported statements fail with a source line. Browser export offers TeX/TikZ, SVG with embedded math and the system print dialog. CLI PDF output goes straight to a file.
+
+## Verify a checkout
+
+```sh
+npm run build
+npm test
+npm run render:gallery
+npm run audit -- --both-themes
+npm run benchmark
+npm run bridge  # optional, requires ../lyran-ai with its dependencies installed
+```
+
+The release checks cover 265 tests, 96 high-DPI checkpoints and 1,432 sampled browser states across both themes. The largest default tape is 23,733 bytes gzipped. See the [inspection log](gallery/VISUAL_AUDIT.md) for measured scope, defects and limitations. The [read-only bridge](docs/BRIDGE.md) checks 44 chapters against the sibling's own v6 parser and TikZ compiler. No sibling files are distributed.
+
+## Design boundaries
+
+Lyranim uses floating-point analytic constructions and adaptive numerical plots. Use explicit breaks for known singularities and supply extrema for certified Darboux bounds. 3D surfaces use depth-sorted facets. Intersecting meshes may need subdivision. The audit samples specified times and controls, so check additional states for your lesson. A mathematical claim still requires its own evidence.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, [AGENTS.md](AGENTS.md) for repository conventions and [SKILL.md](SKILL.md) for a reusable authoring workflow.
+

@@ -1,0 +1,81 @@
+# Lyranim v1 reference
+
+## Data flow
+
+A generator yields animation descriptions. `scene` assigns absolute times and clones each distinct object once per block. JSON authors can write the same [tape types](../src/tape.ts) directly. The player expands reactive models at the requested time, paints SVG, typesets HTML math, resolves measured boxes and draws dependencies. Scrubbing never integrates from the previous clock value.
+
+The package contains ES modules and adjacent declarations. Import from `lyranim` or subject exports `/geometry`, `/graphing`, `/complex`, `/discrete`, `/spatial3d`, `/layout`, `/tex` and `/player`. Lower-level exports include `/math`, `/author`, `/tape` and `/easing`. Gallery data lives separately at `/showcase`.
+
+## LyranimTapeV1
+
+| Field | Contract |
+| --- | --- |
+| `version` | Literal number 1 |
+| `title`, `duration` | Nonempty string and positive seconds |
+| `blocks` | Ordered by `start`. Each has a unique `id`, logical `height`, `items` and optional `title`, `focus` and `lines` |
+| `theme` | `obsidian-cinema` or `warm-monograph` |
+| `sliders` | Objects with `name, min, max, step, value` and optional `label, blockId`. A model or baked track references the name |
+| `strokes` | `{id, blockId, color, width, points: [{localX, localY}]}` in logical pixels |
+| `source`, `metadata` | Optional provenance URL and JSON object. Keep personal data and credentials out of both |
+| `cues` | Optional preserved v6 cues. Their field names retain milliseconds |
+
+Use `parseTape` for v1 input, `adaptTape` for v1 or v6, `JSON.stringify` for writing and `await tapeBytes(tape)` for compressed size. Inputs should be plain JSON. TypeScript types express the full author contract. Runtime checks reject invalid geometry, timings and unknown item kinds. Restrict untrusted inputs at your application's admission boundary.
+
+### Items and motion
+
+- `path(points, {width, color, closed, fill, fillOpacity, dash, arrow, glow})` consumes screen-space points. `arrow` accepts `true` or `"both"`. `ring(center,radius)` produces a closed path. `dotAt(at,{radius,draggable:true,id})` is a point handle. Use `dot` for the vector dot product.
+- `tex(source, at?, options?)`, `text(value,at,options?)` and `label(anchor,source,options?)` create DOM labels. Controls include `size`, `color`, `align`, `tracking`, `family`, `gap` and `normal`. A label defaults to automatic placement. Text and equations default to fixed coordinates. Semantic paints are `ink, muted, paper, major, minor, cyan, amber, coral, emerald, violet`. Use six-digit hex for fixed colours.
+- `connect(from,to)` links two explicit math IDs in the same block. V6 term cues can cross blocks. `Cancel(eq,ids)` draws diagonal slashes and dims targets. `underbrace(body,caption)` returns LaTeX.
+- `model(spec)` expands compact reactive recipes. See [the typed recipes](../src/models.ts) and [the gallery](../src/showcase/index.ts) for triangle handles, 3D meshes, integration sums, complex maps, linear warps, phasors and moving trails. A `field` stores an array of hex-colour rows for an interpolated SVG field.
+- `effects` are arrays of `{kind,start,duration,ease?}` with absolute seconds. Kinds are `write, create, indicate, fade, move, match, cancel`. Movement adds `to`, matching adds `tex`, cancellation adds `ids`. Both movement and matching accept `pathArc` in radians with magnitude less than one turn.
+- Rates are `linear, smooth, thereAndBack, rushInto, rushFrom, runningStart, wiggle, spring`. Use an array of Bézier ordinates in JSON or `bezier(...ordinates)` as a numerical rate function.
+
+### Generator shorthand
+
+`scene(title, function*(){...}, options?)` returns a tape. Yield `play(...animations)` for parallel actions, `Succession(...animations)` for consecutive actions or `LaggedStart(animations, ratio)` for a stagger. `AnimationGroup` is equivalent to `play`. `yield wait(seconds)` holds the view. `yield block(id,title,height)` starts the next classroom row. `yield focus(center,zoom,duration)` reframes cinema.
+
+```ts
+const n = new L.ValueTracker(3, "N")
+const axes = new L.Axes({ range: [0, 1], step: 0.25 }, { range: [0, 1], step: 0.25 })
+const tape = L.scene("Midpoint rule", function* () {
+  yield L.play(...axes.grid().map(x => L.Create(x)))
+  yield L.alwaysRedraw(n, 20, value =>
+    L.riemann(x => x*x, [0,1], Math.round(value)).cells.map(cell =>
+      L.path(cell.points.map(axes.point), {
+        closed: true, color: "cyan", fill: "cyan", fillOpacity: 0.15
+      })
+    ), { steps: 17, duration: 5, ease: "linear" })
+}, { sliders: [{ name: "N", min: 3, max: 20, step: 1, value: 3 }] })
+```
+
+Here `L` is `import * as L from "lyranim"`. `alwaysRedraw` samples the callback during authoring. Adjacent equal-topology frames interpolate positions. Topology changes step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
+
+## Mathematical coordinates
+
+`XY` and `XYZ` are tuples. A plot window is `[xmin,xmax,ymin,ymax]`. `Axes.point` and `Axes.inverse` convert mathematical and screen coordinates. Screen y increases down. Positive mathematical y increases up. Use radians for curves and the camera.
+
+| Layer | Constructors and conventions |
+| --- | --- |
+| Analysis | `plot`, `parametric` and `polar` return separate polylines. Set `bounds, tolerance, breaks, depth, budget`. `Axes.plot` measures error in pixels. `ticks` supports linear, log base 10, rational and pi units. `polarAxes` returns rings and labelled spokes |
+| Implicit geometry | `implicit(f,bounds,n,level,"cubic")` uses Marching Squares and safeguarded Hermite interpolation. The default is linear. `region` clips triangle cells to the nonpositive region. `contours` returns grouped levels |
+| Calculus | `areaBetween` closes a polygon and rejects sampled gaps. `riemann` has left, right, midpoint, trapezoid, lower and upper modes. Supply a range oracle returning `[inf,sup]` per cell for certified Darboux sums. Otherwise bounds are numerical |
+| Scientific fields | `vectorField` returns arrows, speeds and colours. `rk4` and `streamplot` use autonomous fields on pairs. `heatmap` accepts a scalar function and a palette |
+| Complex plane | Pairs stand for real and imaginary parts. `ConformalGrid(f,domain,n).warp(alpha,{log:true})` uses the principal logarithm of the ratio. The default is additive homotopy. `expComplex, logComplex, mobius, square, reciprocal, domainColoring, phasors, dirichletSum, zeta, criticalStrip, rootsOfUnity, farey, fordCircles` are independent functions |
+| Plane geometry | `Point, Line, Ray, Segment, Circle, Arc, Polygon, perpendicularFoot, parallelThrough, lineIntersection, circleIntersections, circumcircle, incircle, excircle, ninePointCircle, orthocenter, centroid, circumcenter, incenter, radicalAxis, invertPoint, invertCircle, angleMarker, tickMarks, TracedPath`. Excircle is opposite the first vertex. Inversion through the pole produces a line for a circle passing through that pole |
+| Other metrics | `diskGeodesic, halfPlaneGeodesic, hyperbolicPolygon, diskIsometry, greatCircle, polarDual, sphericalExcess`. Use `ThreeDStage.spherePath` to split front/back paths and `sphericalTriangle` for arcs, projected shade and angle wedges |
+| 3D | `ThreeDStage({phi,theta,gamma,focal,projection},center,zoom)` uses elevation, yaw, roll and focal distance. Projection is `orthographic` or `perspective`. Use `surface`, `heightField`, `tangentPlane`, `levelSlice`, `polyhedron`, `crystalLattice`, `torus` and `fluxLine`. `mesh` produces depth-sorted SVG-ready faces. `paint(ctx,faces)` paints the same order on canvas. `orbitCamera` interpolates camera parameters |
+| Linear and discrete | `ApplyMatrix` takes row-major 2×2 or 3×3 arrays. `LinearTransformGrid` returns transformed basis, signed area and real eigenvectors. `linearGrid3D` and `NonlinearWarpGrid` provide lattices. Use `layouts` for circular, tree, bipartite, layered DAG, planar and deterministic spring placements. Tutte placement expects a cyclic outer face of a 3-connected planar graph. `graphAnimation` accepts positions and `bfs, flow, path, tree, color` steps. `matrix` and `tensor` return KaTeX strings. Pass `commutativeDiagram` into `diagramItems` |
+| Layout | `solve` ranks candidate normal directions and radii, then relaxes placements against siblings and fixed boxes. `collisions` and `intersects` test inflated segment geometry. Unsolved placements remain visible to the audit |
+
+Constructions use IEEE-754 doubles. Degenerate objects may return no intersections or throw. The sampler has a finite probe budget, so specify known breaks. A finite Dirichlet sum is distinct from analytic continuation. The Euler-transformed eta approximation is useful away from singularities of the quotient. Check convergence for the chosen height.
+
+## Embedding and replay
+
+`player(element, tape, {mode,theme,time,autoplay,controls,captions})` returns a controller. Await `ready` for the first font layout. Use `play()`, `pause()`, `seek(seconds, snap?)`, `setMode`, `setTheme`, `setSlider(name,value)`, `audit()`, `append(block,newDuration)`, `exportPage(format)` and `destroy()`. `time`, `playing`, `state` and `notes` expose the clock and user input. Append uses absolute times. Supply a mutable tape if appending.
+
+Cinema fits a 16:9 aperture. Classroom mounts nearby rows and keeps the 960 px page at native scale, including on narrow phones. The Pen tool records local coordinates. TeX and SVG exports return source strings. PDF opens browser print. The CLI worksheet command also renders a PDF headlessly. Standalone SVG math uses XHTML `foreignObject` and same-origin KaTeX font embedding. Use a browser for viewing. TeX regenerates TikZ and uses local LaTeX fonts, so exact line metrics can differ. Compile only trusted TeX.
+
+## ManimCE import
+
+Use `lyranim from-manim input.py --scene MyScene -o tape.json`. A single `Scene` subclass needs no selector. The Python AST reader recognizes assignments, numeric constants, literal vectors, basic vector arithmetic, named directions and colours, `MathTex, Tex, Text, Dot, Line, Arrow, Polygon, Circle, Square`, `.move_to`, `.shift`, `.set_color`, `self.add`, `self.play` and `self.wait`. Animation calls include `Write, Create, FadeIn, FadeOut, Indicate, TransformMatchingTex` and `.animate.move_to`. One Manim unit maps to 67.5 logical pixels. This is a constrained importer. Complex groups, arbitrary functions, updater code, loops and renderer-specific effects require porting. The importer never imports or runs the submitted Python module.
+

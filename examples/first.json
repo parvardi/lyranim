@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "title": "A shared factor",
+  "duration": 6,
+  "blocks": [
+    {
+      "id": "distribute",
+      "start": 0,
+      "height": 540,
+      "items": [
+        {
+          "kind": "tex",
+          "value": "{{x}}({{y}}+{{z}})",
+          "at": [480, 270],
+          "size": 60,
+          "color": "cyan",
+          "effects": [
+            {"kind":"write","start":0,"duration":1},
+            {"kind":"match","tex":"{{x}}{{y}}+{{x}}{{z}}","start":1.4,"duration":3,"pathArc":1.35},
+            {"kind":"indicate","start":4.6,"duration":1}
+          ]
+        }
+      ]
+    }
+  ]
+}
