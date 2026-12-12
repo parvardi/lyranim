@@ -4,12 +4,15 @@
   "description": "Seekable, selectable mathematical animation for the web.",
   "type": "module",
   "license": "MIT",
-  "repository": "github:parvardi/lyranim",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parvardi/lyranim.git"
+  },
   "engines": {
     "node": ">=22.13"
   },
   "bin": {
-    "lyranim": "./scripts/lyranim.mjs"
+    "lyranim": "scripts/lyranim.mjs"
   },
   "files": [
     "dist",
