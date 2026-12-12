@@ -13,6 +13,41 @@ const tape = (...items) => ({
   blocks: [{ start: 0, id: "one", height: 540, items }],
 })
 const timing = { start: 0, duration: 2 }
+function manim(source) {
+  const result = spawnSync("python3", ["-I", "scripts/manim.py"], {
+    input:
+      "class Lesson(Scene):\n    def construct(self):\n" +
+      source
+        .trim()
+        .split("\n")
+        .map((line) => "        " + line)
+        .join("\n"),
+    encoding: "utf8",
+  })
+  assert.equal(result.status, 0, result.stderr)
+  return L.parseTape(result.stdout).blocks[0].items[0]
+}
+test("Manim • move_to centres an off-centre path", () => {
+  const x = manim("edge = Line(LEFT, RIGHT*3).move_to(UP)\nself.add(edge)")
+  assert.deepEqual(x.points, [
+    [345, 202.5],
+    [615, 202.5],
+  ])
+})
+test("Manim • preserve a shape's centre over chained animations", () => {
+  const x = manim(
+    "s = Square().shift(UP)\nself.play(s.animate.move_to(LEFT))\nself.play(s.animate.shift(RIGHT*2))",
+  )
+  const end = L.atTime(x, 2)
+  assert.deepEqual(L.add(L.mix(x.points[0], x.points[2], 0.5), end.offset), [547.5, 270])
+})
+test("Manim • match goes to the new equation's location", () => {
+  const x = manim(
+    'a = MathTex("x").shift(UP)\nb = MathTex("x+x").shift(DOWN)\nself.play(TransformMatchingTex(a,b),run_time=2)',
+  )
+  assert.deepEqual(L.add(x.at, L.atTime(x, 2).offset), [480, 337.5])
+  assert.equal(x.effects.find((e) => e.kind === "match").tex, "x+x")
+})
 test("v6 • opacity, line width and dash are independent of option order", () => {
   const [x] = L.portableTikz(
     "\\draw[line width=5, dashed, red, opacity=0.4, fill=blue, fill opacity=0.2] (5,60) rectangle (90,130);",
