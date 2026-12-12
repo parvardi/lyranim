@@ -686,11 +686,17 @@ function validate(item: Item, nested = false) {
         break
       case "walk":
         if (m.color !== undefined) resolve("obsidian-cinema", m.color)
-        if (!m.points.length || m.points.length > 200000 || !m.points.every(validPoint))
+        if (
+          (m.rim !== undefined && typeof m.rim !== "boolean") ||
+          !m.points.length ||
+          m.points.length > 200000 ||
+          !m.points.every(validPoint)
+        )
           throw Error("Invalid walk")
         break
       case "triangle":
         if (
+          (m.staged !== undefined && typeof m.staged !== "boolean") ||
           m.vertices.length !== 3 ||
           !m.vertices.every(validPoint) ||
           (m.bounds !== undefined && !validBounds(m.bounds)) ||

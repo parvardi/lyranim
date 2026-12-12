@@ -173,14 +173,14 @@ function triangle(stage: ThreeDStage, m: Extract<WorldModel, { type: "sphere" }>
       ...visibilityPaths(
         stage.greatCircle(a, b),
         { color, width },
-        { opacity: 0.52, width: width * 0.78 },
+        { opacity: 0.7, width: width * 0.88 },
       ),
     )
   }
   function point(p: XYZ, color: Color, radius: number) {
     const { p: q, depth } = stage.project(p)
     const back = depth < (stage.camera.projection === "perspective" ? 1 / stage.camera.focal : 0)
-    out.push(dotAt(q, { radius, color, glow: radius > 5 && !back, opacity: back ? 0.57 : 1 }))
+    out.push(dotAt(q, { radius, color, glow: radius > 5 && !back, opacity: back ? 0.67 : 1 }))
   }
   const colors: Color[] = ["emerald", "violet", "coral"]
   if (m.construction === "lunes") {

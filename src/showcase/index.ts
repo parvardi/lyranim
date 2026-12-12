@@ -236,13 +236,15 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
         "f'(x)=\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}",
         [
           "Slide one point toward the other.",
-          "The chord turns into the tangent",
+          "The secant approaches the tangent",
           "at the fixed coral point.",
         ],
         "Parabola",
-        "f(x)=0.65x^2",
+        "",
         24,
-      ),
+      ).slice(0, -1),
+      tex("f(x)=0.65x^2", [590, 454], { align: "left", size: 22, ...write(3.32, 0.5) }),
+      tex("f'(-0.64)=-0.832", [590, 492], { align: "left", size: 22, ...write(6.2, 0.62) }),
     ],
     [control("h", 0.012, 2.3, 0.001, "Point separation")],
   )
@@ -306,7 +308,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
     ...axes(c, 86, bounds),
     ...[-1, 1].flatMap((x) => [
       pen([f([x, -2.25]), f([x, 2.25])], "coral", 2, { dash: "7 7" }),
-      tex(String(x), [f([x, 0])[0], 505], { color: "coral", size: 20 }),
+      tex("x=" + x, [f([x, 0])[0], 507], { color: "coral", size: 22 }),
     ]),
     ...branches.flatMap((p, i) => [
       pen(p.map(f), "cyan", 3.6, { ...draw(0.05 + i * 0.22, 3.1) }),
@@ -345,9 +347,11 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
         "y^2=x^3-x+1",
         ["Set the height to one.", "The cubic factors, revealing", "all three intersections."],
         "Horizontal slice",
-        "x(x-1)(x+1)=0",
+        "",
         30,
-      ),
+      ).slice(0, -1),
+      tex("1=x^3-x+1", [590, 454], { align: "left", size: 22, ...write(3.45, 0.53) }),
+      tex("x(x-1)(x+1)=0", [590, 493], { align: "left", size: 23, ...write(6.21, 0.69) }),
     ],
     [],
     true,
@@ -448,7 +452,11 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
           // These lines always sit on the same dark field, including in print.
           level > 0 ? "#FFCA73" : level < 0 ? "#54DEFA" : "#F3F6FC",
           level ? 1.7 : 2.7,
-          draw(0.35 + i * 0.61, 3.5),
+          {
+            effects: [
+              { kind: "create", start: 0.025 + i * 0.56, duration: 3.72, ease: [0, 0.34, 0.9, 1] },
+            ],
+          },
         ),
       ),
     ),
@@ -527,7 +535,8 @@ for (const inverse of [false, true]) {
         return model({
           type: "walk",
           center: c,
-          scale: i ? 5 : 8,
+          scale: i ? 6.5 : 10.5,
+          rim: true,
           timing,
           slider: "alpha",
           color: i ? "violet" : "emerald",
@@ -538,14 +547,14 @@ for (const inverse of [false, true]) {
         inverse ? "f(z)=\\frac{1}{z},\\ z\\ne0" : "f(z)=z^2",
         inverse
           ? [
-              "The inner point moves out and",
-              "the outer one moves in. The unit",
+              "The big dot ends outside, the",
+              "small one inside. The unit",
               "circle maps back to itself.",
             ]
           : [
               "The radius is squared and the",
-              "angle doubles. Opposite points",
-              "land in the same place.",
+              "angle doubles. The opposite",
+              "dots land in the same place.",
             ],
         "Continuous deformation",
         "(1-\\alpha)z+\\alpha f(z)",
@@ -738,19 +747,39 @@ for (const inverse of [false, true]) {
     [452, 403],
   ]
   plate("Euclidean geometry", "The nine-point circle", [
-    ...note(
-      "N=\\frac{O+H}{2}",
+    tex("N=\\frac{O+H}{2}", [742, 128], { color: "cyan", size: 31, ...write(0.05, 0.85) }),
+    text("Watch the three groups form.", [590, 199], {
+      align: "left",
+      family: "serif",
+      size: 22,
+    }),
+    text("Drag a vertex to redraw them.", [590, 227], { align: "left", family: "serif", size: 22 }),
+    ...["Side midpoints", "Feet of the altitudes", "Midpoints from vertices to H"].flatMap(
+      (v, i) => {
+        const y = 268 + i * 39,
+          start = [0.25, 2.42, 4.45][i]
+        return [
+          dotAt([597, y], {
+            radius: 5.5,
+            color: (["emerald", "violet", "ink"] as const)[i],
+            ...draw(start, 0.29),
+          }),
+          text(v, [618, y], { size: 21, align: "left", family: "serif", ...write(start, 0.45) }),
+        ]
+      },
+    ),
+    pen(
       [
-        "Drag a vertex. Three midpoints,",
-        "three altitude feet and three",
-        "Euler points stay on one circle.",
+        [590, 390],
+        [905, 390],
       ],
-      "Radius in drawing units",
-      "",
-      31,
-    ).slice(0, -1),
+      "major",
+      1.2,
+    ),
+    { ...mono("RADIUS IN DRAWING UNITS", 590, 419, "amber"), ...write(6.27, 0.47) },
     model({
       type: "triangle",
+      staged: true,
       timing,
       center: [672, 469],
       scale: 100,
@@ -1247,17 +1276,27 @@ plate(
       type: "sphere",
       construction: "medians",
       vertices: [
-        [1, 0.6, -0.25],
-        [-0.4, 1, -0.25],
-        [0.14, -0.2, 1],
+        [1, 0.6, -0.3],
+        [-0.4, 1, -0.4],
+        [0.14, -0.32, 1],
       ],
       center: [284, 294],
       scale: 209,
-      camera: { phi: -0.47, theta: 0.05 },
+      camera: { phi: -0.125, theta: -0.25 },
       end: { theta: 0.42, phi: 0.54 },
-      timing,
+      timing: { ...timing, ease: [0, 0.03, 0.1, 1, 1] },
       slider: "orbit",
     }),
+    pen(
+      [
+        [612, 104],
+        [661, 104],
+      ],
+      "amber",
+      2.4,
+      { dash: "5 5" },
+    ),
+    mono("BACK HEMISPHERE", 684, 104, "muted", 15),
     ...note(
       "G=\\frac{a+b+c}{\\|a+b+c\\|}",
       ["Join each vertex to the midpoint", "of the opposite arc. All three", "medians meet at G."],
@@ -1748,6 +1787,26 @@ plate(
         },
       ],
     },
+    pen(
+      [
+        [598, 104],
+        [655, 104],
+      ],
+      "muted",
+      2.2,
+      { dash: "3 6" },
+    ),
+    mono("START", 672, 104, "muted", 15),
+    pen(
+      [
+        [771, 104],
+        [828, 104],
+      ],
+      "amber",
+      2.2,
+      { dash: "9 6" },
+    ),
+    mono("END", 845, 104, "amber", 15),
     ...note(
       "B_\\tau(s)=B(s+\\tau)",
       [

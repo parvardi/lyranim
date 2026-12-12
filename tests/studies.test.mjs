@@ -52,7 +52,10 @@ for (const id of [8, 9])
       for (const a of [0, 0.1, 0.73, 1, 0.45]) {
         const state = L.state()
         state.params.alpha = a
-        const [q] = L.expandModel(m, 4, state)
+        const [border, q] = L.expandModel(m, 4, state)
+        assert.equal(border.color, "paper")
+        assert.deepEqual(border.at, q.at)
+        assert.ok(border.radius > q.radius + 2)
         assert.ok(L.dist(toComplex(q.at), L.mix(z, w, a)) * grid.scale < 0.001)
       }
     }
@@ -146,4 +149,93 @@ test("Study 29 • the return pulse stays inside the connecting morphism and fad
     .effects.find((p) => p.kind === "fade")
   assert.ok(effect.start + effect.duration < showcase[28].duration)
   assert.ok(L.dist(trace.points.at(-1), curve.points.at(-1)) > 48)
+})
+
+test("Study 13 • each of the three families arrives on its own cue, including after a drag", () => {
+  const [m] = models(13)
+  for (const vertices of [m.vertices, [[245, 162], ...m.vertices.slice(1)]]) {
+    const state = L.state()
+    state.points.A = vertices[0]
+    const geometry = L.expandModel(m, 10, state)
+    const pts = geometry.filter((p) => p.kind === "dot" && p.effects)
+    assert.equal(pts.length, 9)
+    const { center, radius } = L.ninePointCircle(...vertices)
+    const H = L.orthocenter(...vertices)
+    for (let i = 0; i < 3; i++) {
+      const [a, b, c] = [0, 1, 2].map((j) => vertices[(i + j) % 3])
+      const expected = [L.midpoint(b, c), L.perpendicularFoot(a, L.Line(b, c)), L.midpoint(a, H)]
+      for (const [j, q] of expected.entries()) {
+        const p = pts[3 * i + j]
+        const instant = [2.35, 4.45, 6.53][j]
+        assert.equal(L.atTime(p, instant - 2.35).draw, 0)
+        const { draw, offset } = L.atTime(p, instant)
+        assert.equal(draw, 1)
+        assert.ok(L.dist(L.add(p.at, offset), q) < 1e-8)
+        assert.ok(Math.abs(L.dist(q, center) - radius) < 1e-8)
+      }
+    }
+    const ring = geometry.find((p) => p.kind === "path" && p.color === "amber")
+    assert.equal(L.atTime(ring, 6.5).draw, 0)
+    assert.equal(L.atTime(ring, 9.6).draw, 1)
+    const read = geometry.find((p) => p.kind === "tex" && p.value.startsWith("r_"))
+    assert.equal(read.value, "r_{9}\\approx " + (radius / m.scale).toFixed(3))
+    assert.equal(L.atTime(read, 6.8).draw, 0)
+    assert.equal(L.atTime(read, 7).draw, 1)
+  }
+})
+test("Study 13 • unstaged v1 triangle retains all original reveal times", () => {
+  const [m] = models(13)
+  const legacy = { ...m }
+  delete legacy.staged
+  const items = L.expandModel(legacy, 0, L.state(), { id: "row", start: 12 })
+  const ring = items.find((p) => p.kind === "path" && p.color === "amber")
+  assert.ok(!("effects" in ring))
+  const reveal = items.filter((p) => p.kind === "dot" && p.color === "amber" && p.effects)
+  assert.equal(reveal.length, 9)
+  reveal.forEach((p, i) => assert.equal(p.effects[0].start, 12 + 0.6 + Math.floor(i / 3) * 1.2))
+})
+for (const [id, name, field] of [
+  [13, "triangle", "staged"],
+  [8, "walk", "rim"],
+])
+  test("Tapes • reject non-boolean " + field, () => {
+    const t = structuredClone(showcase[id - 1])
+    const part = t.blocks[0].items.find((p) => p.model?.type === name)
+    part.model[field] = "false"
+    assert.throws(() => L.parseTape(t))
+  })
+
+test("Study 25 • each projected mark stays clear of unrelated sides and medians at 60 Hz", () => {
+  const [m] = models(25)
+  const tri = L.sphericalTriangle(m.vertices, 80)
+  const vertices = [...tri.vertices, ...tri.medians.midpoints, tri.medians.intersection]
+  // Each side contains two endpoints and one midpoint. Each median
+  // contains a vertex, its opposite midpoint and the concurrence.
+  const curves = [...tri.arcs, ...tri.medians.arcs].map((arc, i) => ({
+    arc,
+    incident: i < 3 ? [i, (i + 1) % 3, 3 + ((i + 2) % 3)] : [i - 3, i, 6],
+  }))
+  let closest = Infinity,
+    pair = Infinity
+  for (let frame = 0; frame <= 600; frame++) {
+    const k = L.modelValue(m, frame / 60, {})
+    const stage = new L.ThreeDStage(L.orbitCamera(m.camera, m.end, k), m.center, m.scale)
+    const pts = vertices.map((p) => stage.project(p).p)
+    for (const [j, p] of pts.entries())
+      for (const q of pts.slice(0, j)) pair = Math.min(pair, L.dist(p, q))
+    for (const { arc, incident } of curves) {
+      const outline = arc.map((v) => stage.project(v).p)
+      for (const [j, p] of pts.entries()) {
+        if (incident.includes(j)) continue
+        for (let i = 1; i < outline.length; i++) {
+          const [a, b] = [outline[i - 1], outline[i]]
+          const u = L.sub(b, a)
+          const t = L.clamp(L.dot(L.sub(p, a), u) / (L.dot(u, u) || 1))
+          closest = Math.min(closest, L.dist(p, L.mix(a, b, t)))
+        }
+      }
+    }
+  }
+  assert.ok(pair > 36, String(pair))
+  assert.ok(closest > 29, String(closest))
 })

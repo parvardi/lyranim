@@ -70,6 +70,7 @@ export type Model = Reactive &
     | WorldModel
     | {
         type: "triangle"
+        staged?: boolean
         vertices: [XY, XY, XY]
         draggable?: boolean
         handles?: string[]
@@ -114,7 +115,14 @@ export type Model = Reactive &
         animate?: boolean
         defaults?: Record<string, number>
       }
-    | { type: "walk"; points: XY[]; closed?: boolean; color?: Color; trail?: boolean }
+    | {
+        type: "walk"
+        points: XY[]
+        rim?: boolean
+        closed?: boolean
+        color?: Color
+        trail?: boolean
+      }
   )
 export type State = {
   params: Record<string, number>
@@ -199,16 +207,59 @@ export function expandModel(
           O = circumcircle(...pts),
           N = ninePointCircle(...pts)
         if (O.radius < 2000) {
+          const cue = (start: number, duration: number) => ({
+            start: m.timing.start + start * m.timing.duration,
+            duration: duration * m.timing.duration,
+          })
           out.unshift(
             ring(O.center, O.radius, { color: "muted", opacity: 0.55, width: 1.4 }),
-            ring(N.center, N.radius, { color: "amber", width: 2.5, glow: true }),
+            ring(N.center, N.radius, {
+              color: "amber",
+              width: 2.5,
+              glow: true,
+              ...(m.staged && { effects: [{ kind: "create", ...cue(0.66, 0.3), ease: "linear" }] }),
+            }),
           )
           for (let i = 0; i < 3; i++) {
             const P = pts[i],
               Q = pts[(i + 1) % 3],
               R = pts[(i + 2) % 3],
               foot = perpendicularFoot(P, Line(Q, R))
-            out.push(path([P, foot], { color: "muted", width: 1.4, dash: "5 6", opacity: 0.85 }))
+            const shift = 0.022 * i
+            out.push(
+              path([P, foot], {
+                color: "muted",
+                width: 1.4,
+                dash: "5 6",
+                opacity: 0.85,
+                ...(m.staged && { effects: [{ kind: "create", ...cue(0.234 + shift, 0.132) }] }),
+              }),
+            )
+            if (m.staged) {
+              const travel = (a: XY, b: XY, color: Color, at: number) =>
+                dotAt(a, {
+                  color,
+                  radius: 5.4,
+                  effects: [
+                    { kind: "create", ...cue(at + shift, 0.035) },
+                    {
+                      kind: "along",
+                      route: { points: [a, midpoint(a, b)] },
+                      ...cue(at + shift, 0.158),
+                    },
+                  ],
+                })
+              out.push(
+                travel(Q, R, "emerald", 0.014),
+                dotAt(foot, {
+                  color: "violet",
+                  radius: 5.4,
+                  effects: [{ kind: "create", ...cue(0.358 + shift, 0.036) }],
+                }),
+                travel(P, H, "ink", 0.45),
+              )
+              continue
+            }
             for (const p of [foot, midpoint(P, H), midpoint(Q, R)])
               out.push(
                 dotAt(p, {
@@ -243,7 +294,13 @@ export function expandModel(
             dotAt(N.center, { color: "amber", radius: 4 }),
             label(N.center, "N", { color: "amber" }),
           )
-          out.push(tex("r_{9} = " + (N.radius / s).toFixed(3), c, { color: "amber", size: 24 }))
+          out.push(
+            tex((m.staged ? "r_{9}\\approx " : "r_{9} = ") + (N.radius / s).toFixed(3), c, {
+              color: "amber",
+              size: 24,
+              ...(m.staged && { effects: [{ kind: "write", ...cue(0.7, 0) }] }),
+            }),
+          )
         }
       } catch {
         out.push(text("Collinear vertices", c, { color: "coral" }))
@@ -481,6 +538,7 @@ export function expandModel(
       const u = m.range ? (k - m.range[0]) / (m.range[1] - m.range[0] || 1) : k
       const p = metric.pointAt(u)
       if (m.trail) out.push(path(metric.draw(u), { color: m.color ?? "amber", width: 2.7 }))
+      if (m.rim) out.push(dotAt(p, { color: "paper", radius: s + 2.1 }))
       out.push(dotAt(p, { color: m.color ?? "amber", radius: s, glow: true }))
     }
   }
