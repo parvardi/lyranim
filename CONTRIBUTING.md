@@ -31,7 +31,7 @@ git diff --check
 
 For visual changes inspect the actual four frames and contact sheet for each affected scene. Review intermediate times around poles, crossings and handoffs. Look for moving labels, clipping, unreadable fractions, abrupt cuts, low contrast and misleading interpolation. Include a small before/after image or a reproducible tape with the pull request. Keep generated masters under ignored `gallery/renders/`. Update `gallery/VISUAL_AUDIT.md` when changing release evidence.
 
-Use `npm run benchmark` after changing projection, DOM measurement or placement. For end-to-end checks start `npm run dev -- --port 5194 --strictPort` and run `npm run check:dev` in a second terminal. Override the test URL with `LYRANIM_URL`. Bridge contributors with a sibling checkout should also run `npm run bridge`. A clean open-source checkout can run all standard tests independently.
+Use `npm run benchmark` after changing projection, DOM measurement or placement. For end-to-end checks start `npm run dev -- --port 5194 --strictPort` and run `npm run check:dev` in a second terminal. Override the test URL with `LYRANIM_URL`. After a production build, `npm run check:dev -- --built` serves the static files briefly under a nested URL and checks the same interactions. Bridge contributors with a sibling checkout should also run `npm run bridge`. A clean open-source checkout can run all standard tests independently.
 
 Submit a focused pull request explaining behavior, tests and known numerical limits. Keep credentials, private proofs and unpublished datasets out of examples, logs, screenshots and generated tapes.
 

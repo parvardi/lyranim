@@ -28,8 +28,11 @@
             <button id="cinema" aria-pressed="true">Cinema</button
             ><button id="classroom" aria-pressed="false">Classroom</button>
           </div>
-          <button id="theme" title="Switch paper theme">☼ Paper</button>
+          <button id="theme" type="button">
+            <span aria-hidden="true">☼</span><span class="theme-name"> Paper</span>
+          </button>
         </div>
+        <span id="pan" hidden>Scroll across the page to see the full diagram.</span>
         <div id="stage"></div>
         <div class="info">
           <span id="hint"></span><button id="download" title="Download tape JSON"></button>
@@ -38,9 +41,11 @@
           <div class="tools">
             <select id="language" aria-label="Editor language">
               <option>TypeScript</option>
+              <option>TikZ</option>
               <option>JSON</option>
             </select>
-            <button id="example">New example</button><button id="revert">Reset</button>
+            <button id="example">New example</button
+            ><button id="revert" title="Discard edits to this study">Reset</button>
             <button id="run">▶ Run</button>
           </div>
           <textarea spellcheck="false" aria-label="Scene source" id="source"></textarea>
@@ -48,10 +53,13 @@
         </section>
       </section>
       <aside>
-        <div class="railhead"><strong>Scenes</strong><span id="studies"></span></div>
+        <div class="railhead">
+          <strong>Scenes</strong><span id="studies" aria-live="polite"></span>
+        </div>
         <input
           type="search"
           placeholder="Find a topic or scene"
+          aria-controls="list"
           aria-label="Search scenes"
           id="search"
         />

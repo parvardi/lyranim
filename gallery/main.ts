@@ -4,6 +4,7 @@ import "./app.css"
 import {
   player,
   canOrbit,
+  fromTikz,
   tapeBytes,
   adaptTape,
   type LyranimTapeV1,
@@ -14,6 +15,8 @@ import {
 } from "../src/index.js"
 import { showcase, classroomShowcase } from "../src/showcase/index.js"
 import { evaluate } from "./sandbox.js"
+import projection from "../examples/projection.tex?raw"
+import { matches, studyKeywords } from "./search.js"
 import { download } from "../src/player/worksheet.js"
 const get = <T extends HTMLElement = HTMLButtonElement>(id: string) =>
   document.getElementById(id) as T
@@ -28,13 +31,16 @@ let index = 0,
   classroomNotes: Stroke[] = [],
   showingClass = false,
   custom: LyranimTapeV1 | undefined,
-  editing = false
+  editorIndex = 0,
+  preferred: Theme | undefined,
+  revision = 0
+const drafts = new Map<string, string>()
 const number = (n: number) => String(n + 1).padStart(2, "0")
 get("studies").textContent = showcase.length + " studies"
 const buttons = showcase.map((t, i) => {
   const tile = document.createElement("button")
   tile.className = "tile"
-  tile.dataset.search = (t.title + " " + t.metadata!.group + " " + number(i)).toLowerCase()
+  tile.dataset.search = studyKeywords(t)
   const preview = document.createElement("span")
   preview.className = "preview"
   preview.style.backgroundPosition = "center " + (i / (showcase.length - 1)) * 100 + "%"
@@ -45,16 +51,51 @@ const buttons = showcase.map((t, i) => {
   title.append(category, t.title)
   tile.append(preview, title)
   list.append(tile)
-  tile.onclick = () => select(i, true)
+  tile.onclick = () => {
+    select(i, true)
+    if (matchMedia("(max-width: 1050px)").matches) {
+      get("stage").scrollIntoView({ block: "center" })
+      current.root.querySelector<HTMLElement>(".ly-viewport")!.focus({ preventScroll: true })
+    }
+  }
   return tile
 })
 get<HTMLInputElement>("search").oninput = (e) => {
-  const q = (e.target as HTMLInputElement).value.toLowerCase().trim()
-  buttons.forEach((b) => (b.hidden = !b.dataset.search!.includes(q)))
-  list.classList.toggle(
-    "empty",
-    buttons.every((b) => b.hidden),
-  )
+  const match = matches((e.target as HTMLInputElement).value)
+  buttons.forEach((b) => (b.hidden = !match(b.dataset.search!)))
+  const count = buttons.filter((b) => !b.hidden).length
+  list.classList.toggle("empty", !count)
+  get("studies").textContent = count + (count === 1 ? " study" : " studies")
+  list.scrollTop = 0
+  if (count === showcase.length) reveal()
+}
+function reveal() {
+  if (matchMedia("(max-width: 1050px)").matches) return
+  const active = buttons[index]
+  if (active.hidden) return
+  if (
+    active.offsetTop < list.scrollTop ||
+    active.offsetTop + active.offsetHeight > list.scrollTop + list.clientHeight
+  ) {
+    const previous = buttons
+      .slice(0, index)
+      .reverse()
+      .find((b) => !b.hidden)
+    list.scrollTop = (previous ?? active).offsetTop
+  }
+}
+new ResizeObserver(reveal).observe(list)
+function updatePan() {
+  get("pan").hidden = mode !== "classroom" || get("stage").clientWidth >= 960
+}
+new ResizeObserver(updatePan).observe(get("stage"))
+function themeAction() {
+  const paper = theme === "warm-monograph"
+  const button = get("theme")
+  button.firstElementChild!.textContent = paper ? "☾" : "☼"
+  button.lastElementChild!.textContent = paper ? " Dark" : " Paper"
+  button.title = paper ? "Switch to obsidian cinema" : "Switch to warm monograph"
+  button.setAttribute("aria-label", button.title)
 }
 function pressed(id: string, value: boolean) {
   get(id).setAttribute("aria-pressed", String(value))
@@ -62,28 +103,30 @@ function pressed(id: string, value: boolean) {
 function info(t: LyranimTapeV1) {
   get("counter").textContent = number(index) + " / " + showcase.length
   buttons.forEach((b, i) => b.setAttribute("aria-current", String(i === index)))
-  const active = buttons[index]
-  if (
-    active.offsetTop - list.offsetTop < list.scrollTop ||
-    active.offsetTop - list.offsetTop + active.offsetHeight > list.scrollTop + list.clientHeight
-  )
-    list.scrollTop = active.offsetTop - list.offsetTop - 60
+  reveal()
   const content = t.blocks.flatMap((b) => b.items)
   const hint = content.some((x) => x.kind === "model" && canOrbit(x.model))
     ? "Drag the surface to orbit."
     : content.some((x) => x.kind === "model" && x.model.type === "triangle")
       ? "Drag a cyan vertex to reconstruct the triangle."
-      : content.some((x) => x.kind === "model" && x.model.type === "ode" && x.model.handle)
-        ? "Drag the coral point to change the initial state."
-        : content.some((x) => "reason" in x && x.reason)
-          ? "Click a justification to inspect the proof step."
-          : t.sliders?.length
-            ? "Move the slider to explore. Reset resumes the timeline."
-            : "Select any formula to copy its LaTeX."
+      : content.some(
+            (x) => x.kind === "model" && x.model.type === "tikz" && x.model.draggable !== false,
+          )
+        ? "Drag a base point to update the construction."
+        : content.some((x) => x.kind === "model" && x.model.type === "ode" && x.model.handle)
+          ? "Drag the coral point to change the initial state."
+          : content.some((x) => "reason" in x && x.reason)
+            ? "Click a justification to inspect the proof step."
+            : t.sliders?.length
+              ? "Move the slider to explore. Reset resumes the timeline."
+              : "Select any formula to copy its LaTeX."
   get("hint").textContent = hint
-  tapeBytes(t).then(
-    (n) => (get("download").textContent = (n / 1000).toFixed(2) + " KB gzip · JSON ↓"),
-  )
+  const view = current
+  const activeTheme = theme
+  tapeBytes({ ...t, theme }).then((n) => {
+    if (view === current && theme === activeTheme && t === (custom ?? showcase[index]))
+      get("download").textContent = (n / 1000).toFixed(2) + " KB gzip · JSON ↓"
+  })
 }
 function show(t: LyranimTapeV1, autoplay = false, at = 0.45) {
   const full = mode === "classroom" && !custom
@@ -99,13 +142,15 @@ function show(t: LyranimTapeV1, autoplay = false, at = 0.45) {
   })
   pressed("classroom", mode === "classroom")
   pressed("cinema", mode === "cinema")
-  get("theme").textContent = theme === "warm-monograph" ? "☾ Dark" : "☼ Paper"
+  themeAction()
+  updatePan()
   info(t)
 }
 function select(i: number, play = false) {
+  revision++
   index = (i + showcase.length) % showcase.length
   custom = undefined
-  history.replaceState(null, "", "#" + number(index))
+  if (location.hash !== "#" + number(index)) history.replaceState(null, "", "#" + number(index))
   const t = showcase[index]
   if (mode === "classroom" && showingClass) {
     current.pause()
@@ -113,10 +158,11 @@ function select(i: number, play = false) {
     if (play) current.play()
     info(t)
   } else {
-    theme = t.theme ?? "obsidian-cinema"
+    theme = preferred ?? t.theme ?? "obsidian-cinema"
     show(t, play, play ? 0 : 0.45)
   }
-  reset()
+  editorIndex = index
+  refreshEditor()
 }
 function changeMode(v: Mode) {
   if (mode === v) return
@@ -130,22 +176,24 @@ get("next").onclick = () => select(index + 1, true)
 get("cinema").onclick = () => changeMode("cinema")
 get("classroom").onclick = () => changeMode("classroom")
 get("theme").onclick = () => {
-  theme = theme === "warm-monograph" ? "obsidian-cinema" : "warm-monograph"
+  preferred = theme = theme === "warm-monograph" ? "obsidian-cinema" : "warm-monograph"
   current.setTheme(theme)
-  get("theme").textContent = theme === "warm-monograph" ? "☾ Dark" : "☼ Paper"
+  themeAction()
+  info(custom ?? showcase[index])
 }
 get("download").onclick = () =>
   download(
-    JSON.stringify(custom ?? showcase[index], null, 2),
+    JSON.stringify({ ...(custom ?? showcase[index]), theme }, null, 2),
     "lyranim-" + number(index) + ".json",
     "application/json",
   )
 function toggle(value: boolean) {
-  editing = value
-  pressed("edit", editing)
-  pressed("gallery", !editing)
-  get("editor").hidden = !editing
+  pressed("edit", value)
+  pressed("gallery", !value)
+  get("editor").hidden = !value
   if (value) {
+    editorIndex = index
+    refreshEditor()
     source.focus({ preventScroll: true })
     get("editor").scrollIntoView({ block: "nearest" })
   }
@@ -163,13 +211,21 @@ return scene("Distribution", function* () {
   })
   yield Indicate(x)
 })`
-function reset() {
-  status.textContent = "⌘ / Ctrl + Enter to run. Only run code you trust."
-  const t = showcase[index]
+const key = () => number(editorIndex) + ":" + language.value
+function refreshEditor() {
+  const t = showcase[editorIndex]
+  status.textContent =
+    "Study " +
+    number(editorIndex) +
+    " · ⌘ / Ctrl + Enter to run." +
+    (language.value === "TypeScript" ? " Only run code you trust." : "")
   source.value =
-    language.value === "JSON"
-      ? JSON.stringify(t, null, 2)
-      : `// Edit the current tape or start from New example.
+    drafts.get(key()) ??
+    (language.value === "JSON"
+      ? JSON.stringify(custom ?? t, null, 2)
+      : language.value === "TikZ"
+        ? projection
+        : `// Edit the current tape or start from New example.
 const heading = tape.blocks[0].items[2]
 const title: string = ${JSON.stringify(t.title)}
 heading.value = title
@@ -178,31 +234,54 @@ heading.color = "amber"
 // L contains the full TypeScript API.
 const { Indicate } = L
 heading.effects = Indicate(heading, { duration: 1.5 }).actions.map(a => a.effect)
-return tape`
+return tape`)
+  source.scrollTop = 0
 }
-get("revert").onclick = () => select(index)
-language.onchange = () => {
-  reset()
-  if (language.value === "JSON" && custom) source.value = JSON.stringify(custom, null, 2)
+source.oninput = () => {
+  drafts.set(key(), source.value)
 }
+get("revert").onclick = () => {
+  for (const name of drafts.keys())
+    if (name.startsWith(number(editorIndex) + ":")) drafts.delete(name)
+  select(editorIndex)
+}
+language.onchange = refreshEditor
 get("example").onclick = () => {
-  language.value = "TypeScript"
-  source.value = starter
+  if (language.value === "JSON") language.value = "TypeScript"
+  source.value = language.value === "TikZ" ? projection : starter
+  drafts.set(key(), source.value)
   status.textContent = "Run to preview the new scene."
 }
 async function run() {
+  if (get("run").disabled) return
+  const requested = ++revision
   get("run").disabled = true
   status.textContent = "Compiling…"
   try {
-    const raw =
-      language.value === "JSON" ? source.value : await evaluate(source.value, showcase[index])
-    const t = adaptTape(JSON.parse(raw))
+    const t =
+      language.value === "TikZ"
+        ? fromTikz(source.value)
+        : adaptTape(
+            JSON.parse(
+              language.value === "JSON"
+                ? source.value
+                : await evaluate(source.value, showcase[editorIndex]),
+            ),
+          )
+    if (requested !== revision) return
+    index = editorIndex
     custom = t
+    theme = preferred ?? t.theme ?? theme
+    history.replaceState(null, "", "#" + number(index))
     show(t, true, 0)
     await current.ready
+    if (requested !== revision) return
     status.textContent =
       t.title + " · " + t.duration + " seconds · " + t.blocks.length + " block(s)"
+    if (get("stage").getBoundingClientRect().bottom < 80)
+      get("stage").scrollIntoView({ block: "nearest" })
   } catch (e) {
+    if (requested !== revision) return
     status.textContent = String(e)
     if (!current.root.isConnected) {
       custom = undefined
@@ -219,14 +298,18 @@ source.onkeydown = (e) => {
     run()
   }
 }
-const initial = Number(location.hash.slice(1))
-select(Number.isInteger(initial) && initial >= 1 && initial <= showcase.length ? initial - 1 : 25)
+function followLink() {
+  const n = Number(location.hash.slice(1))
+  select(Number.isInteger(n) && n >= 1 && n <= showcase.length ? n - 1 : 25)
+}
+window.addEventListener("hashchange", followLink)
+followLink()
 setInterval(() => {
   if (mode !== "classroom" || custom) return
   const next = Math.min(showcase.length - 1, Math.floor(current.time / 10))
   if (next !== index) {
     index = next
     info(showcase[index])
-    if (!editing) reset()
+    history.replaceState(null, "", "#" + number(index))
   }
 }, 180)

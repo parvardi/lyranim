@@ -2,7 +2,13 @@
 // owns a throwaway Blob worker and can terminate even a non-yielding loop.
 let bundle: Promise<string> | undefined
 export async function evaluate(code: string, tape: unknown) {
-  const kernel = await (bundle ??= fetch("/kernel.js").then((r) => r.text()))
+  const kernel = await (bundle ??= fetch(new URL("./kernel.js", document.baseURI)).then((r) => {
+    if (!r.ok) {
+      bundle = undefined
+      throw Error("Could not load the playground. Serve the gallery over HTTP.")
+    }
+    return r.text()
+  }))
   return new Promise<string>((resolve, reject) => {
     const frame = document.createElement("iframe")
     frame.sandbox.add("allow-scripts")

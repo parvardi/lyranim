@@ -20,7 +20,13 @@ npm run dev
 
 Open the local URL Vite prints. Start with study 13 and drag a cyan vertex. Orbit study 22, then scrub study 24 slowly through the split of the common factor. Switch to **Classroom** to read the whole sequence at a fixed 960 CSS pixels. Wheel or touch input detaches the page. **↓ Back to live explanation** resumes following.
 
-In **Playground**, edit the current tape or choose **New example**. Run with ⌘/Ctrl + Enter. The JSON view accepts v1 and portable Lyran.AI v6 input. The TypeScript editor provides `L` and a private copy of `tape`. A time-limited worker runs explicit previews. Only run code you trust.
+Search by title, number or topic. For example, type `mobius`, `tikz-cd` or `Lean inequality`. To link to a specific study append its number to the URL, as in `/#34`. Choose a theme to keep it across studies. **JSON ↓** downloads the current study with that theme.
+
+Open **Playground** and run with ⌘/Ctrl + Enter. The editor keeps a draft per study and language until you reset the study or leave the page. Run a draft before downloading it.
+
+- **TypeScript** provides `L` and a private copy of `tape`. Choose **New example** to start a fresh derivation. A time-limited worker runs explicit previews. Only run code you trust.
+- **TikZ** starts with [a projection](../examples/projection.tex). Run it, then drag the upper vertex and watch the foot of the perpendicular move. See [supported syntax](TIKZ.md).
+- **JSON** accepts v1 and portable Lyran.AI v6 input. After running a new scene, open a fresh JSON view to inspect its tape.
 
 For a static copy, [download the gallery ZIP](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.zip), extract it and run `python3 -m http.server 8000 --bind 127.0.0.1` from the directory containing `index.html`. Open [the local gallery](http://127.0.0.1:8000). The [36-page worksheet PDF](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.pdf) and [editable TeX and SVG sources](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.zip) can be used offline.
 
@@ -93,6 +99,7 @@ The importer reads a [literal ManimCE subset](API.md#manimce-import) through Pyt
 
 ```sh
 npm run build
+npm run check:dev -- --built
 npm test
 npm run render:gallery
 npm run audit -- --both-themes

@@ -90,3 +90,7 @@ I reviewed the complete six-column series for all 36 studies on dark and light b
 - In 31–36 the source mark, atomic colours, routing weights, proof conclusion, pulse signs and reference curves all remain identifiable. The dash key in 36 makes it clear why two outlines are already on the page when the pen starts.
 
 I also checked the running gallery in Chromium. At 1440 px the list started partway through the row above the selection. At 1280 × 750 the timeline was just below the fold. At 320 px the scene number, theme control and two editor buttons wrapped. Searching for “inequality” missed 34 because its title says “A sharp lower bound”.
+
+After adjusting the list, tools and editor I inspected the gallery at 1440, 1280, 1052, 390 and 320 CSS pixels, the editor at 321 and the classroom at 375. At 1280 × 750 the timeline and JSON control now both fit. The sidebar opens with the complete preceding tile. The theme control keeps its accessible name at phone widths, and all four editor controls fit in two rows. Classroom mode retains its 960 px page. A separate pan hint appears when the page is wider than the viewport.
+
+`npm run check:dev` and `npm run check:dev -- --built` passed on the live server and on the static production build under `/course/animations/`. Both checks include topic search, the three editor languages, retained drafts, theme selection, tape download, classroom detachment and navigation at 320 px. I checked the bundled gallery's network responses for assets outside its own directory.
