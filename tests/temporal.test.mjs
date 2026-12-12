@@ -143,3 +143,70 @@ test("kinetic • temporal planning feeds live playback and reverse seeks", asyn
     await s.close()
   }
 })
+
+import { showcase } from "lyranim/showcase"
+
+for (const [number, names] of [
+  [13, ["H", "N", "O", "A", "B", "C"]],
+  [14, ["C", "C'", "O"]],
+  [29, ["\\delta"]],
+]) {
+  test("kinetic • no placement jumps during reveal of " + showcase[number - 1].title, async () => {
+    const session = await browserSession()
+    try {
+      const result = await session.page.evaluate(
+        async ({ tape, names }) => {
+          await load(tape)
+          let jump = 0,
+            start,
+            finish
+          const previous = {}
+          const failures = []
+          const get = () =>
+            [...document.querySelectorAll(".ly-type")].flatMap((el) => {
+              if (!names.includes(el.dataset.latex)) return []
+              const { x, y } = el.getBoundingClientRect()
+              return [[el.dataset.latex, x, y]]
+            })
+          for (let frame = 0; frame <= 600; frame++) {
+            p.seek(frame / 60)
+            const r = p.audit()
+            if (r.overlaps.length || r.clipped.length) failures.push([frame, r.overlaps, r.clipped])
+            const points = get()
+            if (frame === 330) start = points
+            if (frame === 600) finish = points
+            for (const [name, x, y] of points) {
+              const old = previous[name]
+              if (old) jump = Math.max(jump, Math.hypot(x - old[0], y - old[1]))
+              previous[name] = [x, y]
+            }
+          }
+          p.seek(5.5)
+          const reverse = get()
+          let slider
+          const redraw = tape.blocks[0].items.find((p) => p.kind === "redraw")
+          if (redraw) {
+            p.seek(0)
+            p.setSlider(
+              redraw.slider,
+              L.lerp(...redraw.range, L.progress(5.5, redraw.timing)),
+              false,
+            )
+            slider = get()
+          }
+          return { jump, start, reverse, slider, finish, failures: failures.slice(0, 3) }
+        },
+        { tape: showcase[number - 1], names },
+      )
+      assert.deepEqual(result.failures, [])
+      assert.equal(result.finish.length, names.length)
+      assert.deepEqual(result.reverse, result.start)
+      if (number === 14) {
+        assert.ok(result.jump > 0 && result.jump < 2, String(result.jump))
+        assert.deepEqual(result.slider, result.start)
+      } else assert.equal(result.jump, 0)
+    } finally {
+      await session.close()
+    }
+  })
+}

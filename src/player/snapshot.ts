@@ -1,3 +1,5 @@
+import { type Barrier } from "../layout/index.js"
+import { reserveDot, reservePath } from "../layout/kinetic.js"
 import { type XY, clamp, add, lerp, mix } from "../math.js"
 import {
   type Primitive,
@@ -5,6 +7,8 @@ import {
   type Block,
   type Path,
   type Stroke,
+  atTime,
+  pathsAt,
   progress,
   redrawFrame,
   drawnPath,
@@ -67,6 +71,21 @@ export function positionedPath(q: Path, offset: XY, docks: Map<string, Dock>) {
       ...dockPath(p, docks.get(p.dock.from ?? ""), docks.get(p.dock.to ?? ""), p.dock.pad),
     }
   return p
+}
+/** Separate placement envelopes from the actual, possibly incomplete ink
+ * passed to the auditor. Seek order must never affect a label's position. */
+export function layoutInk(raw: Primitive[], t: number, state: State, docks: Map<string, Dock>) {
+  const ink: Barrier[] = []
+  for (const p of raw) {
+    if (p.kind !== "path" && p.kind !== "dot") continue
+    const { alpha, offset } = atTime(p, t)
+    if (!alpha) continue
+    if (p.kind === "dot") {
+      const point = p.id && state.points[p.id]
+      reserveDot(ink, p, point || add(p.at, offset), !point)
+    } else for (const q of pathsAt(p, t)) reservePath(ink, positionedPath(q, offset, docks))
+  }
+  return ink
 }
 export function strokeAt(tape: LyranimTapeV1, s: Stroke, t: number) {
   const c = tape.cues?.find((c) => c.strokeId === s.id)

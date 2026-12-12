@@ -1,6 +1,6 @@
 import { fieldProgress } from "../science/visuals.js"
 import { fieldColors } from "../science/fields.js"
-import { rawItems, positionedPath, strokeAt } from "./snapshot.js"
+import { rawItems, layoutInk, positionedPath, strokeAt } from "./snapshot.js"
 import { type Dock, arrowShapes } from "../geometry/ink.js"
 import { kineticLayout } from "../layout/kinetic.js"
 import { prepareTex } from "../tex/morph-v2.js"
@@ -169,7 +169,10 @@ export class Frame {
         if (item.kind === "tex") prepareTex(this.layer, item, this.macros)
       if (
         block.items.some((p) => "prefer" in p && p.prefer) &&
-        block.items.some((p) => p.effects?.some((e) => e.kind === "move" || e.kind === "along"))
+        block.items.some(
+          (p) =>
+            p.kind === "redraw" || p.effects?.some((e) => e.kind === "move" || e.kind === "along"),
+        )
       ) {
         const spans = block.items
           .filter((p): p is TextItem => p.kind === "text" || p.kind === "tex")
@@ -500,7 +503,7 @@ export class Frame {
       }
     }
 
-    this.barriersEnabled = audit || raw.some((p) => "prefer" in p && !!p.prefer)
+    this.barriersEnabled = audit
     const docks = raw.some((p) => p.kind === "path" && p.dock)
       ? this.dockBoxes(raw, t)
       : new Map<string, Dock>()
@@ -648,7 +651,7 @@ export class Frame {
         v.el.remove()
         this.texts.delete(i)
       }
-    if (this.barriersEnabled || links.length)
+    if (this.barriersEnabled || links.length || this.entries.some((x) => x.item.prefer))
       for (const entry of this.entries) {
         // Size is independent of the frame's camera and absolute position.
         // Batch the first reads after construction. No per-frame layout reads
@@ -669,9 +672,7 @@ export class Frame {
     if (auto.length) {
       const plan = this.kinetic
       const offsets =
-        plan?.plan.clear && !Object.keys(state.points).length
-          ? plan.plan.offsets(t - block.start)
-          : null
+        plan?.plan.clear && !Object.keys(state.points).length ? plan.offsets(t, state.params) : null
       const result =
         offsets && plan
           ? auto.map(({ item, box }) => {
@@ -687,7 +688,7 @@ export class Frame {
                 gap: item.gap,
                 preserve: item.prefer === "avoid",
               })),
-              this.ink,
+              layoutInk(raw, t, state, docks),
               this.entries.filter((x) => !x.item.prefer).map((x) => x.box),
               960,
               block.height,

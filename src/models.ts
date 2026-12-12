@@ -7,7 +7,7 @@ import { type ODEModel, phasePortrait } from "./science/phase.js"
 import { type WorldModel, expandWorld } from "./spatial3d/constructions.js"
 import { compileTikz } from "./tikz/index.js"
 import { measured } from "./geometry/arc-length.js"
-import { type XY, type Bounds, add, sub, scale, mix, clamp, lerp, dist } from "./math.js"
+import { type XY, type Bounds, add, sub, scale, clamp, lerp, dist } from "./math.js"
 import {
   type Primitive,
   type Timing,
@@ -214,7 +214,16 @@ export function expandModel(
                 }),
               )
             out.push(
-              dotAt(mix(Q, midpoint(Q, R), clamp((t - origin - i * 1.7) / 3.5)), {
+              dotAt(Q, {
+                effects: [
+                  {
+                    kind: "along",
+                    route: { points: [Q, midpoint(Q, R)] },
+                    ease: "linear",
+                    start: origin + i * 1.7,
+                    duration: 3.5,
+                  },
+                ],
                 color: "emerald",
                 radius: 4,
                 glow: true,

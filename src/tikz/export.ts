@@ -21,10 +21,10 @@ import {
   renderStill,
   measuredStill,
 } from "../player/still.js"
-import { rawItems, atAnchor, positionedPath, strokeAt } from "../player/snapshot.js"
+import { rawItems, layoutInk, atAnchor, positionedPath, strokeAt } from "../player/snapshot.js"
 import { type Dock, arrowShapes } from "../geometry/ink.js"
 import { cubicData } from "../geometry/arc-length.js"
-import { type Barrier, barriers, solve, boxAt } from "../layout/index.js"
+import { solve, boxAt } from "../layout/index.js"
 import { checkedOptions, instrument, copyTex, logicalBox, markup } from "../tex/typeset.js"
 import { Cursor } from "./syntax.js"
 import { texTree } from "../tex/morph-v2.js"
@@ -412,8 +412,7 @@ class Picture {
   unmeasured() {
     const { tape, block, t, state, theme, notes } = this.frame
     const raw = rawItems(tape, block, t, state)
-    const ink: Barrier[] = [],
-      labels: Label[] = [],
+    const labels: Label[] = [],
       docks = new Map<string, Dock>()
     for (const item of raw) {
       const { alpha, draw, offset, pulse } = atTime(item, t)
@@ -471,7 +470,6 @@ class Picture {
         p.dash,
         p.ball,
       )
-      for (const b of barriers(g.points, w, g.closed)) ink.push(b)
       if (p.arrow)
         for (const head of arrowShapes(g.points, w, p.tip, p.arrow === "both"))
           emit(
@@ -493,7 +491,6 @@ class Picture {
         const a = (item.id && state.points[item.id]) || add(item.at, offset),
           radius = (item.radius ?? 5) * (1 + 0.45 * pulse) * draw
         this.circle(a, radius, item.color, alpha)
-        ink.push({ a, b: a, radius })
       } else if (item.kind === "path")
         for (const q of pathsAt(item, t)) {
           const p = positionedPath(q, offset, docks)
@@ -511,7 +508,7 @@ class Picture {
     const auto = labels.filter((x) => x.item.prefer)
     const boxes = solve(
       auto.map(placement),
-      ink,
+      auto.length ? layoutInk(raw, t, state, docks) : [],
       labels
         .filter((x) => !x.item.prefer)
         .map(placement)

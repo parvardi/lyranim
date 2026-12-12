@@ -47,7 +47,9 @@ The solver plans an entire track in seconds. Dynamic programming weighs displace
 
 The guarantee is conditional. Keep the same number and order of labels, fixed boxes and line segments. With no speed bound, anchors, obstacle endpoints and box corners must move linearly between grid times, with radius bounded by its endpoint maximum. For nonlinear paths supply a valid `speedBound` in pixels per second, including changes in the obstacle envelope. The test is conservative and the candidate search is finite. Check `clear` and `unresolved` before claiming the result covers the interval. Increase the sampling rate or split the cue at topology changes when needed.
 
-The player plans direct `MoveTo` and `MoveAlongPath` cues with preferred labels in primitive-only blocks. Use continuous routes and sequential motion. Interactive edits, changing models, legacy diagrams and other unsupported blocks use live measured placement. Their sampled audit results carry no continuous guarantee.
+The player plans direct `MoveTo` and `MoveAlongPath` cues with preferred labels in primitive-only blocks. Use continuous routes and sequential motion. A single `alwaysRedraw` with matching point arrays also supports planning. The solver places knots at every redraw keyframe, including the ends, and looks up offsets by the same interpolated parameter during manual slider changes. This mode requires plain dot or polyline frames and no independent translations. Changes in topology, interactive vertex edits, generated models and legacy diagrams use live placement. Their sampled audit results carry no continuous guarantee.
+
+For live placement the solver reserves the completed geometry, including the pen radius, even before a stroke is drawn. Dots can also reserve their full `MoveAlongPath` route. The audit always tests actual displayed ink. This keeps static labels steady during reveal and preserves error reporting for impossible layouts.
 
 ## Timing protocol
 

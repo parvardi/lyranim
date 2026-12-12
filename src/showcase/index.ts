@@ -143,13 +143,13 @@ function note(
   color: Color = "cyan",
 ): Item[] {
   return [
-    tex(formula, [742, 180], { color, size, ...write(0.25, 1.15) }),
+    tex(formula, [742, 180], { color, size, ...write(0.05, 0.91) }),
     ...lines.map((v, i) =>
       text(v, [590, 277 + i * 30], {
         family: "serif",
         size: 22,
         align: "left",
-        ...write(0.52 + i * 0.18, 0.5),
+        ...write(0.21 + i * 0.16, 0.44),
       }),
     ),
     pen(
@@ -276,7 +276,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
         slider: "N",
         range: [3, 48],
       }),
-      pen(plot(bell, domain, { tolerance: 0.0006 })[0].map(f), "amber", 3.6, { glow: true }),
+      pen(plot(bell, domain, { tolerance: 0.0006 })[0].map(f), "amber", 3.4),
       ...[-2, -1, 0, 1, 2].map((x) =>
         tex(String(x), [282 + x * 108, 480], { size: 17, color: "muted" }),
       ),
@@ -646,8 +646,8 @@ for (const inverse of [false, true]) {
 {
   const vertices: [XY, XY, XY] = [
     [235, 134],
-    [119, 402],
-    [461, 348],
+    [139, 347],
+    [452, 403],
   ]
   plate("Euclidean geometry", "The nine-point circle", [
     ...note(
@@ -709,8 +709,17 @@ for (const inverse of [false, true]) {
       }),
       ...data.blocks[0].items,
       pin(c, "emerald"),
-      label(c, "O"),
-      label(add(q.center, [0, -q.radius]), "C", { color: "cyan", normal: [-1, -1] }),
+      label(c, "O", { normal: [-1, 0], gap: 12 }),
+      label(add(q.center, cis(-2.6, q.radius)), "C", {
+        color: "cyan",
+        normal: [-1, -0.7],
+        gap: 13,
+      }),
+      label(add(image.center, [0, -image.radius]), "C'", {
+        color: "amber",
+        normal: [0, -1],
+        gap: 12,
+      }),
       ...note(
         "OP\\cdot OP'=R^2",
         ["Both points lie on one ray.", "A circle missing the centre", "maps to another circle."],
