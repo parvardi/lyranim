@@ -84,6 +84,7 @@ export async function studio({ file, port = 4477, open = false } = {}) {
         return send("text/plain", url === "/strip" ? strip(source) : standaloneHTML(tape, options))
       }
       if (req.method !== "GET") return send(json, "null", 405)
+      if (url === "/api") return send("text/plain", read("../dist/index.d.ts"))
       if (url === "/project") return send(json, JSON.stringify(project))
       if (url === "/engine.js")
         return send(js, engine.replaceAll(/from\s*["']katex["']/g, 'from"/katex/katex.mjs"'))

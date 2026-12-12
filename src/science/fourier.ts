@@ -121,6 +121,7 @@ function contour(input: EpicycleInput, n?: number) {
   const curve = new ArcLengthLUT(Array.isArray(input) ? input : { ...input, closed: true }, true)
   return seq(countSamples, (i) => curve.pointAt(i / countSamples))
 }
+/** Decompose a closed contour into phasors. One turn takes one unit of time. */
 export function fourierEpicycles(input: EpicycleInput, options: EpicycleOptions = {}) {
   if (options.samples !== undefined) count(options.samples, 65536)
   const signal = contour(input, options.samples),

@@ -45,6 +45,7 @@
             <button data-lang="tikz">TikZ</button><button data-lang="ts">TypeScript</button
             ><button data-lang="json">JSON</button>
           </nav>
+          <button id="reference" title="Find an API (⌘ K)" aria-haspopup="dialog">API</button>
           <button
             id="run"
             class="accent"
@@ -127,5 +128,18 @@
         </section>
       </section>
     </main>
+    <dialog id="api" aria-label="Lyranim API">
+      <form method="dialog">
+        <input
+          id="query"
+          type="search"
+          aria-label="Find an API"
+          placeholder="Find a function or type…"
+          autofocus
+        />
+        <button>Close</button>
+      </form>
+      <section id="matches" aria-label="Results"></section>
+    </dialog>
   </body>
 </html>

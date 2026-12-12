@@ -214,8 +214,39 @@ for (const type of ["html", "tex", "svg", "json", "source"])
   )
 test("Studio • compact split view has no horizontal page overflow", () =>
   visit(async (p) => {
-    for (const width of [1360, 900, 780, 390, 360]) {
+    for (const width of [1360, 1024, 900, 780, 390, 360, 320]) {
       await p.setViewportSize({ width, height: 820 })
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
+      assert.ok(await p.locator("#save").isVisible())
     }
   }))
+
+test("Studio • search reads actual installed declarations without opting into code execution", () =>
+  visit(async (p) => {
+    const code = await p.inputValue("#code")
+    await p.locator("#code").evaluate((el) => {
+      el.focus()
+      const s = el.value.indexOf("L.TransformMatchingTex")
+      el.setSelectionRange(s, s + "L.TransformMatchingTex".length)
+    })
+    await p.keyboard.press("Control+k")
+    const first = p.locator("#matches article").first()
+    assert.match(await first.textContent(), /L\.TransformMatchingTex.*pathArc in radians/)
+    await p.fill("#query", "Options")
+    assert.match(await first.textContent(), /internal.*duration/)
+    await p.fill("#query", "L.rk45")
+    assert.match(await first.textContent(), /rk45Trajectory/)
+    await p.fill("#query", "L.noSuchMethod")
+    assert.equal(await p.textContent("#matches"), "No matching names")
+    await p.keyboard.press("Control+Enter")
+    assert.equal(await p.locator("iframe").count(), 0)
+    await p.locator("#api button").click()
+    assert.equal(await p.inputValue("#code"), code)
+    await p.locator("#reference").click()
+    await p.fill("#query", "")
+    const found = await p.locator("#matches strong").allTextContents()
+    for (const name of Object.keys(await import("lyranim")))
+      assert.ok(found.includes("L." + name), name)
+    await p.keyboard.press("Escape")
+    assert.ok(await p.locator("#api").isHidden())
+  }, "ts"))

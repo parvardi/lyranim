@@ -41,6 +41,8 @@ export async function declarations(files) {
   const bundle = await rollup({ input: root, plugins: [dts()], external: ["katex"] })
   const { output } = await bundle.generate({ format: "es" })
   await bundle.close()
+  // Retain full internal notes for readers of the downloadable reference.
+  await writeFile("dist/reference.txt", output[0].code)
   const file = ts.createSourceFile(root, output[0].code, ts.ScriptTarget.Latest, true)
   const emitted = new Set()
   const lines = []
@@ -49,11 +51,16 @@ export async function declarations(files) {
     const name = statement.name?.text ?? statement.declarationList?.declarations[0]?.name?.text
     let line = ""
     if (symbols.has(name)) {
-      line = "export "
+      // Terse, public one-line notes stay attached to the symbol. Emitting
+      // trivia between "export" and "declare" breaks TypeScript quick info.
+      const doc = ts.displayPartsToString(symbols.get(name).getDocumentationComment(check))
+      const summary = doc && !doc.includes("\n") && doc.length <= 88 ? "/** " + doc + " */" : ""
+      line = summary + "export "
       emitted.add(name)
     }
     // The TS parser, not a text regex, owns literals and template types.
     function token(n) {
+      if (ts.isJSDoc(n)) return
       if (!n.getChildCount(file)) {
         const s = n.getText(file)
         if (/[\w$]$/.test(line) && /^[\w$]/.test(s)) line += " "
@@ -65,6 +72,9 @@ export async function declarations(files) {
   }
   for (const name of symbols.keys())
     if (!emitted.has(name)) throw Error("Missing declaration " + name)
+  // An explicit export list disables ambient export of internal helpers.
+  // Without it TypeScript offers imports that do not exist at runtime.
+  lines.push("export{};")
   await writeFile(root, lines.join("\n") + "\n")
   for (const [path, body] of wrappers) await writeFile(path, body)
 }

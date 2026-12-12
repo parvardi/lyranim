@@ -207,6 +207,7 @@ export class ArcLengthLUT {
     return [...this.points.slice(0, i + 1), mix(this.points[i], this.points[i + 1], u)]
   }
 }
+/** Prefix at a fraction of total length. Reuse an ArcLengthLUT across frames. */
 export function constantSpeedDraw(
   input: Curve | PathGeometry | ArcLengthLUT,
   fraction: number,

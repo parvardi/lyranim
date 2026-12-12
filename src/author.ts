@@ -29,6 +29,7 @@ function action(
   return { duration, actions: [{ target, effect: { ...data, start: 0, duration, ease } }] }
 }
 export const Write = (m: Item, o?: Options) => action(m, { kind: "write" }, o)
+/** Draw a path by distance. Use ease 'linear' for uniform speed. */
 export const Create = (m: Item, o?: Options) => action(m, { kind: "create" }, o)
 export const FadeOut = (m: Item, o?: Options) => action(m, { kind: "fade" }, o)
 export const Indicate = (m: Item, o?: Options) => action(m, { kind: "indicate" }, o)
@@ -38,10 +39,12 @@ function geometry(input: MorphInput, closed?: boolean) {
   const g = geometryOf(input, closed)
   return { points: g.points, cubics: g.cubics, closed: g.closed }
 }
+/** Follow a route by distance over the duration in seconds. */
 export const MoveAlongPath = (m: Item, route: MorphInput, o?: Options) =>
   action(m, { kind: "along", route: geometry(route) }, o)
 export const MorphPath = (m: Path, to: MorphInput, o?: Options) =>
   action(m, { kind: "morph", to: [geometry(to, Array.isArray(to) ? m.closed : undefined)] }, o)
+/** Match winding and starting points. Pass multiple paths to split the shape. */
 export const MorphShape = (m: Path, to: MorphInput | Path[], o?: Options) =>
   action(
     m,
@@ -54,6 +57,7 @@ export const MorphShape = (m: Path, to: MorphInput | Path[], o?: Options) =>
     },
     o,
   )
+/** Match LaTeX subtrees, or use {{term}}. Set pathArc in radians. */
 export function TransformMatchingTex(
   m: TextItem,
   to: string | TextItem,
@@ -93,6 +97,7 @@ export function LaggedStart(animations: Animation[], lagRatio = 0.16): Animation
 }
 export const Succession = (...animations: Animation[]) => LaggedStart(animations, 1)
 export const AnimationGroup = (...animations: Animation[]) => LaggedStart(animations, 0)
+/** Play actions simultaneously, advancing by the longest duration. */
 export const play = AnimationGroup
 export class ValueTracker {
   constructor(
@@ -107,6 +112,7 @@ export class ValueTracker {
     return this
   }
 }
+/** Sample a drawing function at authoring time. Name the tracker for a slider. */
 export function alwaysRedraw(
   tracker: ValueTracker,
   to: number,
@@ -152,6 +158,7 @@ export const block = (id: string, title?: string, height = 540): Beat => ({
   title,
   height,
 })
+/** Yield actions in order from a generator. Durations are in seconds. */
 export function scene(
   title: string,
   script: () => Iterable<Beat>,

@@ -671,6 +671,7 @@ export function toTikzTex(
     still.dispose()
   }
 }
+/** Await fonts and export the frame at timestampMs as standalone TikZ. */
 export function toTikzTexMeasured(
   tape: LyranimTapeV1,
   timestampMs = tape.duration * 1000,

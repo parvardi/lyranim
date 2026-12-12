@@ -32,6 +32,7 @@ export type PlayerOptions = {
   captions?: boolean
   notes?: Stroke[]
 }
+/** Mount a tape. Await ready for font metrics and call destroy on unmount. */
 export function player(
   parent: HTMLElement,
   input: LyranimTapeV1 | LyranVectorTapeV6 | unknown,

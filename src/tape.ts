@@ -188,6 +188,7 @@ export const path = (points: Curve, opts: Props<Path> = {}): Path =>
     : { kind: "path", points, ...opts }
 export const ring = (center: XY, r: number, opts: Props<Path> = {}) =>
   path(arc(center, r), { closed: true, ...opts })
+/** Make selectable math at [x, y] in logical pixels. Omit dollar signs. */
 export const tex = (value: string, at: XY = [480, 270], opts: Props<TextItem> = {}): TextItem => ({
   kind: "tex",
   value,

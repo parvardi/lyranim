@@ -248,6 +248,7 @@ export function ProofGoalCard(
 }
 
 const relationSymbols: Record<string, string> = { "≤": "\\le", "≡": "\\equiv", "≥": "\\ge" }
+/** Make aligned proof steps with clickable reasons and side conditions. */
 export function CalcChainBoard(
   initial: string,
   steps: CalculationStep[],

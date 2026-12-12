@@ -358,6 +358,12 @@ $("play").onclick = play
 $("prev").onclick = () => seek((player?.time ?? 0) - 1 / 60)
 $("next").onclick = () => seek((player?.time ?? 0) + 1 / 60)
 document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault()
+    $("reference").click()
+    return
+  }
+  if ($("api").open) return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault()
     $("save").click()
@@ -590,5 +596,59 @@ split.onpointermove = (e) => {
 split.onkeydown = (e) => {
   if (["ArrowLeft", "ArrowRight"].includes(e.key))
     resize(+split.getAttribute("aria-valuenow") + (e.key === "ArrowLeft" ? -2 : 2))
+}
+// Single-line declarations are produced by the package build. Keep them
+// out of the preview loop, including the initial page load.
+const query = $("query"),
+  matches = $("matches")
+let entries = []
+$("reference").onclick = async () => {
+  $("api").showModal()
+  query.value =
+    code.value.slice(code.selectionStart, code.selectionEnd).match(/^(?:L\.)?(\w+)$/)?.[1] ?? ""
+  query.select()
+  try {
+    if (!entries.length)
+      entries = (await (await fetch("/api")).text())
+        .split("\n")
+        .flatMap((line) => {
+          const m = line.match(
+            /^(?:\/\*\* (.*) \*\/)?(export )?(?:declare )?((?:const|type|class|function|interface) ([\w$]+).*)$/,
+          )
+          return m ? [{ name: m[4], doc: m[1], public: !!m[2], signature: m[3] }] : []
+        })
+        .sort((a, b) => a.name.localeCompare(b.name))
+    query.oninput()
+  } catch (e) {
+    matches.textContent = e.message
+  }
+}
+query.oninput = () => {
+  const q = query.value.trim().replace(/^L\./, "").toLowerCase()
+  const results = entries.filter((e) =>
+    e.public ? e.name.toLowerCase().includes(q) : e.name.toLowerCase() === q,
+  )
+  const rank = (x) => (x.name.toLowerCase() === q ? 0 : x.name.toLowerCase().startsWith(q) ? 1 : 2)
+  results.sort(
+    (a, b) =>
+      rank(a) - rank(b) || Number(Object.hasOwn(L, b.name)) - Number(Object.hasOwn(L, a.name)),
+  )
+  matches.replaceChildren(
+    ...results.map((e) => {
+      const row = document.createElement("article")
+      const head = document.createElement("strong")
+      head.textContent =
+        (Object.hasOwn(L, e.name) ? "L." : "") + e.name + (e.public ? "" : " (internal)")
+      const decl = document.createElement("pre")
+      decl.textContent = e.signature.replace(/"[^"]*"|[,:;|&]/g, (s) =>
+        s.length > 1 ? s : "|&".includes(s) ? " " + s + " " : s + " ",
+      )
+      row.append(head, decl)
+      if (e.doc) row.append(e.doc)
+      return row
+    }),
+  )
+  if (!results.length) matches.textContent = "No matching names"
+  matches.scrollTop = 0
 }
 load(await (await fetch("/project")).json())
