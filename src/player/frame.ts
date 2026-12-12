@@ -327,6 +327,26 @@ export class Frame {
     }
     return el
   }
+  private ballFills = new Map<string, string>()
+  private ball(color: string) {
+    const existing = this.ballFills.get(color)
+    if (existing) return existing
+    const id = this.uid + "ball" + this.ballFills.size
+    const g = svg("radialGradient", this.stage.firstElementChild!, { id, fx: 0.3, fy: 0.3 })
+    for (const [offset, t] of [
+      [0, 0.85],
+      [0.36, 0.25],
+      [0.72, -0.3],
+      [1, -0.5],
+    ])
+      svg("stop", g, {
+        offset,
+        "stop-color": hexMix(color, t > 0 ? "#FFFFFF" : "#000000", Math.abs(t)),
+      })
+    const paint = "url(#" + id + ")"
+    this.ballFills.set(color, paint)
+    return paint
+  }
   private paint(pts: XY[], item: Path, k: number, alpha: number, color: string, id?: string) {
     if (pts.length < 2 || alpha <= 0 || k <= 0) return
     const geometry = k < 1 ? drawnPath({ ...item, points: pts }, k) : item
@@ -338,11 +358,13 @@ export class Frame {
     const el = this.pool[this.used] ?? (this.pool[this.used] = svg("path", this.stage))
     this.used++
     this.source(el)
+    if (item.ball) el.dataset.ball = fill
+    else if (el.dataset.ball) delete el.dataset.ball
     attr(el, {
       d: geometry.cubics?.length
         ? cubicData(geometry.cubics, geometry.closed)
         : pathData(visible, geometry.closed),
-      fill,
+      fill: item.ball ? this.ball(fill) : fill,
       "fill-opacity": (item.fillOpacity ?? 1) * k,
       stroke: width ? color : "none",
       "stroke-width": width,

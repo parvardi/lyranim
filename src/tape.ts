@@ -1,3 +1,4 @@
+import { validateStructure } from "./science/molecules.js"
 import { validateProbability } from "./science/probability.js"
 import { validateRouting } from "./science/attention.js"
 import { odeSystems } from "./science/ode.js"
@@ -95,6 +96,7 @@ export type Path = Base & {
   width?: number
   closed?: boolean
   fill?: Color
+  ball?: boolean
   fillOpacity?: number
   dash?: string
   arrow?: boolean | "both"
@@ -432,6 +434,8 @@ function validate(item: Item, nested = false) {
         (item.dock.pad != null && !(Number.isFinite(item.dock.pad) && item.dock.pad >= 0)))
     )
       throw Error("Invalid docking")
+    if (item.ball !== undefined && (typeof item.ball !== "boolean" || !item.fill))
+      throw Error("Ball shading requires fill")
     if (item.fill !== undefined) resolve("obsidian-cinema", item.fill)
     if (item.dash && !/^[0-9., ]{1,100}$/.test(item.dash)) throw Error("Invalid dash pattern")
   }
@@ -496,6 +500,12 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid 3D camera")
     }
     switch (m.type) {
+      case "crystal":
+      case "molecule":
+        validateStructure(m.structure, { ...m, cell: m.cell ?? m.type === "crystal" })
+        if (m.structure.atoms.length > 4096 || m.structure.bonds.length > 8192)
+          throw Error("Molecular model too large")
+        break
       case "markov":
       case "density":
         validateProbability(m)

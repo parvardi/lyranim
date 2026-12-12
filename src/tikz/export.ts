@@ -137,6 +137,7 @@ class Picture {
     alpha = 1,
     fillAlpha = 1,
     dash?: string | null,
+    ball = false,
   ) {
     if (!d || alpha <= 0) return
     const opts: string[] = []
@@ -154,7 +155,7 @@ class Picture {
       }
     }
     if (fill !== "none" && fillAlpha > 0) {
-      opts.push("fill=" + this.color(fill))
+      opts.push((ball ? "ball color=" : "fill=") + this.color(fill))
       if (alpha * fillAlpha < 1) opts.push("fill opacity=" + round(alpha * fillAlpha))
     }
     if (opts.length) this.lines.push("  \\path[" + opts.join(", ") + "] " + pathSyntax(d) + ";")
@@ -348,10 +349,11 @@ class Picture {
           get("d")!,
           +(get("stroke-width") ?? 1),
           get("stroke") ?? "none",
-          get("fill") ?? "none",
+          p.dataset.ball ?? get("fill") ?? "none",
           +(get("opacity") ?? 1),
           +(get("fill-opacity") ?? 1),
           get("stroke-dasharray"),
+          !!p.dataset.ball,
         )
       }
     }
@@ -444,6 +446,7 @@ class Picture {
         a,
         (p.fillOpacity ?? 1) * k,
         p.dash,
+        p.ball,
       )
       for (const b of barriers(g.points, w, g.closed)) ink.push(b)
       if (p.arrow)

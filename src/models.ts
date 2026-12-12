@@ -1,3 +1,4 @@
+import { type MoleculeModel, molecularFrame } from "./science/molecules.js"
 import { type ProbabilityModel, probabilityFrame } from "./science/probability.js"
 import { type AttentionModel, type TensorModel, routingFrame } from "./science/attention.js"
 import { type SignalModel, signalFrame } from "./science/visuals.js"
@@ -56,6 +57,7 @@ import { riemann, type SumMode } from "./graphing/index.js"
 export type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
 export type Model = Reactive &
   (
+    | MoleculeModel
     | ProbabilityModel
     | AttentionModel
     | TensorModel
@@ -141,6 +143,9 @@ export function expandModel(
   const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
   const out: Primitive[] = []
   switch (m.type) {
+    case "crystal":
+    case "molecule":
+      return molecularFrame(m, k, (block && state.orbits?.[block.id]) || state.orbit)
     case "attention":
     case "tensor":
       return routingFrame(m, k)
@@ -446,6 +451,8 @@ export function expandModel(
 export function canOrbit(m: Model) {
   return (
     m.type === "mesh" ||
+    m.type === "molecule" ||
+    m.type === "crystal" ||
     m.type === "sphere" ||
     m.type === "stereographic" ||
     (m.type === "tusi" && !!m.spatial)

@@ -89,7 +89,7 @@ export function pathStyle(o: Options, kind = "draw"): Omit<Path, "kind" | "point
   }
   const value = o.get("text") || o.get("color") || o.get("draw")
   if (value && value !== "none") color = paint(value)
-  const fill = o.get("fill")
+  const fill = o.get("ball color") ?? o.get("fill")
   if (o.has("line width")) {
     const n = o.get("line width")!
     width = pgfMath(n) * (/[a-z]/i.test(n) ? 68 : 1)
@@ -111,7 +111,10 @@ export function pathStyle(o: Options, kind = "draw"): Omit<Path, "kind" | "point
   return {
     color,
     width:
-      kind === "fill" || o.get("draw") === "none" || (kind === "path" && !o.has("draw"))
+      kind === "shade" ||
+      kind === "fill" ||
+      o.get("draw") === "none" ||
+      (kind === "path" && !o.has("draw"))
         ? 0
         : width,
     fill:
@@ -122,6 +125,7 @@ export function pathStyle(o: Options, kind = "draw"): Omit<Path, "kind" | "point
           : fill === "" || kind.includes("fill")
             ? color
             : undefined,
+    ball: o.has("ball color") || undefined,
     fillOpacity: Math.min(
       1,
       pgfMath(o.get("fill opacity") ?? "1") /

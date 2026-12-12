@@ -109,3 +109,28 @@ const still = tensorFlow(stages, { routes: [weights], progress: 0.5 })
 `attentionMatrix(Q,K,options)` returns the row-wise weights of [scaled dot-product attention](https://arxiv.org/pdf/1706.03762#page=4). Each logit is a dot product divided by √d. A stable softmax subtracts the row maximum. A positive temperature divides the shifted scores. An optional boolean mask allows true entries, and `causal` blocks later columns. A fully masked row is invalid. `scaledDotProductAttention` also returns raw scores and AV. The display rounds small weights and uses dashes for masked entries.
 
 A tensor stage accepts a matrix or equal-size stacked slices. Specify routes in destination-by-source order between successive stages. Cyan and red cells represent positive and negative values on one common magnitude scale. A single arrowhead marks each connected destination. `model({type:"tensor", stages, routes, center, scale, timing})` sends pulses through successive transitions. The stages contain author-supplied values. The attention model computes its output from Q, K and V.
+
+## Molecular projections and Miller planes
+
+```ts
+import { parseCIF, parsePDB, crystalUnitCell, millerPlane, model } from "lyranim"
+
+const cell = crystalUnitCell(parseCIF(cifText), { cutoff: 2.04 })
+const section = millerPlane(cell.basis!, [1,1,0])
+const orbit = model({
+  type: "crystal", structure: cell, plane: [1,1,0], center: [480,270], scale: 54,
+  camera: { projection: "perspective", focal: 13, theta: -0.25 },
+  end: { theta: 1.8 }, timing,
+})
+const molecule = model({
+  type: "molecule", structure: parsePDB(pdbText), center: [480,270], scale: 170, timing,
+})
+```
+
+The example files [perovskite.cif](../examples/perovskite.cif) and [water.pdb](../examples/water.pdb) contain illustrative coordinates. `cubicPerovskite()` places an [ideal cubic ABO₃ motif](https://aflow.org/p/QUKL/) in a 4 Å box. Its six B–O connections use a length cutoff of 0.51 times the cell edge. The ball sizes and colors are visual conventions. Override `radii` in model units and `colors` by element.
+
+* The [CIF 1.1](https://www.iucr.org/what-we-do/digital-standards/cif/cif1/file-syntax) reader supports conventional looped fractional and Cartesian site columns, quoted values, comments, multiline fields and numerical uncertainty suffixes. It reads the first data block or a named `block`. Listed [symmetry operations](https://www.iucr.org/__data/iucr/cifdic_html/1/cif_core.dic/Ispace_group_symop_operation_xyz.html) expand fractional positions by default. Set `symmetry: false` to keep the listed sites. Space group names alone do not expand a cell. Explicit geometry bonds support identity site codes. Cross-cell symmetry codes, refinement statistics, disorder ensembles and arbitrary dictionary categories are outside the importer.
+* The [PDB reader](https://www.wwpdb.org/documentation/file-format-content/format33/sect9.html) reads fixed columns for ATOM, HETATM, TITLE and CRYST1. It selects the first model unless you specify `model`. The highest occupancy wins among alternate sites unless you supply an `alternate` letter. [CONECT](https://www.wwpdb.org/documentation/file-format-content/format33/sect10.html) pairs are de-duplicated. Repeated pairs carry no bond order here.
+* `bondSource` records explicit pairs, estimates or none. By default the presence of explicit pairs disables inference. Use `bonds: "explicit"`, `"estimate"` or `"none"` to override. The distance estimate uses a supplied `cutoff` or 1.16 times the sum of [approximate covalent radii](https://uspex-team.org/online_utilities/uspex_manual/appendix_radii.html) in Å, with a 0.8 Å fallback. It searches only the Cartesian positions displayed. This is a drawing heuristic. Preserve your original files for chemical interpretation.
+* `latticeBasis(lengths, angles)` takes the crystallographic α, β, γ angles in degrees. `crystalUnitCell` wraps fractional coordinates and shows adjacent boundary copies unless `boundary: false`. The [Miller polygon](https://dictionary.iucr.org/Miller_indices) intersects h·f = level with the fractional unit cube. The default integer level is nearest its center. Spacing uses the reciprocal basis without a factor of 2π. The translucent section is a reference layer behind the atoms.
+* `molecularProjection` returns back-to-front balls, visible line segments, the section and renderable items. Perspective silhouettes sample the off-axis conic at 48 angles. Up to 96 visible atoms, all spheres participate in analytic bond occlusion. Larger structures clip bonds at their endpoints and interleave by depth, which can approximate crossings with unrelated atoms. A tape allows up to 4,096 atoms and 8,192 bonds per model. Choose a focal distance that keeps the camera outside the structure.

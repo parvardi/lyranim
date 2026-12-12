@@ -481,7 +481,9 @@ export function picture(
         }
         continue
       }
-      const kind = c.take(/^\\(?:coordinate|node|draw|path|filldraw|fill)\b/).slice(1)
+      const kind = c
+        .take(/^\\(?:coordinate|node|draw|path|filldraw|fill|shadedraw|shade)\b/)
+        .slice(1)
       if (!kind)
         throw Error("Unsupported TikZ command at " + start + " near " + c.rest.slice(0, 28))
       const body = c.until(";")
