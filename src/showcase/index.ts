@@ -38,12 +38,12 @@ import {
   phaseColor,
   square,
   fordCircles,
-  circumcircle,
   invertCircle,
   invertPoint,
   Circle,
   diskGeodesic,
-  hyperbolicPolygon,
+  hyperbolicTessellation,
+  reciprocal,
   ThreeDStage,
   type SphericalTriangle,
   ramsey,
@@ -270,6 +270,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
         scale: 108,
         stretch: 305 / 108,
         curve: "bell",
+        readout: [282, 107],
         domain,
         method: "midpoint",
         timing,
@@ -499,14 +500,46 @@ for (const inverse of [false, true]) {
         timing,
         slider: "alpha",
       }),
-      ring(c, s, { color: "muted", width: 1.6, dash: "4 7" }),
-      pin(c, "coral", 4),
+      ring(c, s, { color: "paper", width: 4.5, dash: "7 7" }),
+      ring(c, s, { color: "ink", width: 2.1, dash: "7 7" }),
+      pen(
+        [
+          [661, 105],
+          [708, 105],
+        ],
+        "ink",
+        2.1,
+        { dash: "7 7" },
+      ),
+      inverse ? ring(c, 6, { width: 2.4, color: "coral", fill: "paper" }) : pin(c, "coral", 4.7),
+      ...(inverse
+        ? [
+            [0.4375, 0.4375],
+            [-1.3125, 0.875],
+          ]
+        : [
+            [0.875, 0.4375],
+            [-0.875, -0.4375],
+          ]
+      ).map((value, i) => {
+        const z = value as XY,
+          image = inverse ? reciprocal(z) : square(z)
+        return model({
+          type: "walk",
+          center: c,
+          scale: i ? 5 : 8,
+          timing,
+          slider: "alpha",
+          color: i ? "violet" : "emerald",
+          points: [z, image].map(map(c, s)),
+        })
+      }),
       ...note(
-        inverse ? "f(z)=\\frac{1}{z}" : "f(z)=z^2",
+        inverse ? "f(z)=\\frac{1}{z},\\ z\\ne0" : "f(z)=z^2",
         inverse
           ? [
-              "Large radii shrink. Small radii",
-              "grow. At the final step the unit",
+              "The inner point moves out and",
+              "the outer one moves in. The unit",
               "circle maps back to itself.",
             ]
           : [
@@ -518,6 +551,7 @@ for (const inverse of [false, true]) {
         "(1-\\alpha)z+\\alpha f(z)",
         37,
       ),
+      tex("|z|=1", [766, 105], { size: 21 }),
     ],
     [control("alpha", 0, 1, 0.005, "Deformation")],
   )
@@ -789,39 +823,34 @@ for (const inverse of [false, true]) {
 {
   const c: XY = [277, 300],
     s = 200,
-    f = map(c, s),
-    v = seq(5, (i) =>
-      cis(
-        (i * TAU) / 5 - Math.PI / 2,
-        Math.sqrt(Math.cos((9 * Math.PI) / 20) / Math.cos(Math.PI / 20)),
-      ),
-    )
+    f = map(c, s)
   const tiles: Item[] = []
-  const reflect = (p: XY, a: XY, b: XY) => {
-    const pts = diskGeodesic(a, b)
-    return invertPoint(p, circumcircle(a, pts[Math.floor(pts.length / 2)], b))
-  }
-  const visit = (p: XY[], depth: number, skip = -1) => {
-    const color: Color = (["amber", "cyan", "violet"] as const)[depth]
+  // Each copy shares one or two contiguous edges with its predecessors.
+  // Paint the face once and start the pen at the end of that shared run.
+  const disk = hyperbolicTessellation(5, 4, 2, -Math.PI / 2)
+  disk.tiles.forEach(({ neighbors, vertices, layer }, i) => {
+    const color: Color = (["amber", "cyan", "violet"] as const)[layer]
+    const seen = neighbors.map((n) => n >= 0 && n < i)
+    const first = Math.max(
+      0,
+      seen.findIndex((hidden, j) => !hidden && seen[(j + 4) % 5]),
+    )
+    const segments = seq(5, (k) => {
+      const j = (k + first) % 5
+      return diskGeodesic(vertices[j], vertices[(j + 1) % 5], 0.07 / s).map(f)
+    })
+    const fresh = segments.slice(0, 5 - seen.filter(Boolean).length)
+    const motion = draw(layer * 2.73, 2.69)
     tiles.push(
-      pen(hyperbolicPolygon(p).map(f), color, 2.7 - depth * 0.55, {
+      pen(segments.flat(), color, 0, {
         closed: true,
         fill: color,
-        fillOpacity: 0.13 - depth * 0.027,
-        ...draw(depth * 2.5, 3.4),
+        fillOpacity: 0.14 - layer * 0.025,
+        ...motion,
       }),
+      pen(fresh.flat(), color, 2.9 - layer * 0.51, { ...motion }),
     )
-    if (depth < 2)
-      p.forEach((a, i) => {
-        if (i !== skip)
-          visit(
-            p.map((x) => reflect(x, a, p[(i + 1) % p.length])),
-            depth + 1,
-            i,
-          )
-      })
-  }
-  visit(v, 0)
+  })
   plate("Hyperbolic geometry", "Reflections in the disk", [
     ring(c, s, { color: "muted", width: 2 }),
     ...tiles,
@@ -955,6 +984,7 @@ for (const inverse of [false, true]) {
   const pts = tree(g).map(map([282, 298], 202, -163)),
     result = bfs(g),
     colors: Color[] = ["coral", "amber", "cyan", "emerald"]
+  const arrival = (v: number) => (v === 0 ? 0.55 : 0.4 + 0.63 * (result.order.indexOf(v) - 1) + 1.4)
   plate("Graph algorithms", "Breadth-first search", [
     ...g.edges.map(([a, b]) => pen([pts[a], pts[b]], "muted", 2.6, { opacity: 0.7 })),
     ...result.tree.map(([a, b], i) =>
@@ -967,7 +997,7 @@ for (const inverse of [false, true]) {
         color: colors[result.distance[i]],
         radius: 9,
         glow: true,
-        ...draw(i === 0 ? 0 : i * 0.63 + 0.37, 0.75),
+        ...draw(arrival(i) - 0.36, 0.53),
       }),
     ]),
     ...note(
@@ -980,7 +1010,13 @@ for (const inverse of [false, true]) {
     ...colors.flatMap((color, i) => {
       const count = result.distance.filter((v) => v === i).length
       const x = 603 + 83 * i,
-        opts = write(3.35 + i * 0.28, 0.34)
+        opts = write(
+          Math.max(
+            3.4 + i * 0.4,
+            ...result.order.filter((v) => result.distance[v] === i).map((v) => arrival(v) + 0.18),
+          ),
+          0.34,
+        )
       return [
         ...(i ? [tex("\\to", [x - 42, 472], { size: 23, color: "muted", ...opts })] : []),
         tex(String(count), [x, 472], { color, size: 29, ...opts }),
@@ -1217,7 +1253,7 @@ plate(
       ],
       center: [284, 294],
       scale: 209,
-      camera: { phi: 0.4, theta: -0.66 },
+      camera: { phi: -0.47, theta: 0.05 },
       end: { theta: 0.42, phi: 0.54 },
       timing,
       slider: "orbit",
@@ -1386,12 +1422,16 @@ plate(
     \operatorname{coker}\gamma \arrow[r] & 0
     \end{tikzcd}`
   const items = compileTikz(source, { origin: [480, 244], scale: 193, duration: 8.9 }).items
+  const snake = items.find((v): v is Path => v.kind === "path" && v.color === "amber")!
+  const chase = walk(snake.points.slice(6, -7), "amber", false, 7.45, 2.1)
+  chase.effects!.push({ kind: "fade", start: 9.3, duration: 0.37 })
   for (const p of items) if (p.kind === "tex" && p.id) p.size = 28
   plate(
     "Homological algebra",
     "The snake lemma",
     [
       ...items,
+      chase,
       tex("\\delta\\colon\\ker\\gamma\\longrightarrow\\operatorname{coker}\\alpha", [480, 427], {
         size: 28,
         color: "amber",
@@ -1537,7 +1577,9 @@ plate(
         [272, 465],
         { size: 26, color: "cyan" },
       ),
-      text("Each row mixes four value vectors.", [531, 465], {
+      mono("+  POSITIVE", 531, 494, "cyan", 15),
+      mono("−  NEGATIVE", 716, 494, "coral", 15),
+      text("Each row mixes four value vectors.", [531, 443], {
         size: 21,
         align: "left",
         family: "serif",
@@ -1650,8 +1692,8 @@ plate(
         394,
       ),
       mono("TWO DIMENSIONS", 65, 509),
-      mono("−  BLUE", 246, 509, "cyan", 13),
-      mono("+  GOLD", 366, 509, "amber", 13),
+      mono("−  BLUE", 237, 509, "cyan", 16),
+      mono("+  GOLD", 358, 509, "amber", 16),
       mono("ONE DIMENSION", 532, 509),
       tex("u_{tt}=\\Delta u", [724, 146], { size: 38, color: "cyan" }),
       text("The two pulses start at rest.", [724, 206], { family: "serif", size: 22 }),
@@ -1687,8 +1729,8 @@ plate(
   const a = curve(4, -Math.PI / 2, 1),
     b = curve(5, (7 * Math.PI) / 10, -1)
   plate("Motion geometry", "Matching closed curves", [
-    { ...a, color: "muted", width: 1.35, opacity: 0.62, dash: "4 6" },
-    { ...b, color: "amber", width: 1.5, opacity: 0.73, dash: "4 6" },
+    { ...a, color: "muted", width: 1.75, opacity: 0.85, dash: "3 6" },
+    { ...b, color: "amber", width: 1.9, opacity: 0.95, dash: "9 6" },
     {
       ...a,
       color: "cyan",
@@ -1696,12 +1738,12 @@ plate(
       fill: "cyan",
       fillOpacity: 0.1,
       effects: [
-        { kind: "create", start: 0, duration: 2.75, ease: "linear" },
+        { kind: "create", start: 0, duration: 2.1, ease: "linear" },
         {
           kind: "morph",
-          start: 3,
-          duration: 6.25,
-          ease: "smooth",
+          start: 2.13,
+          duration: 7.35,
+          ease: [0, 0.26, 0.89, 1],
           to: [{ points: b.points, cubics: b.cubics, closed: true }],
         },
       ],

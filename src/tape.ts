@@ -706,6 +706,7 @@ function validate(item: Item, nested = false) {
           !["bell", "sine", "square"].includes(m.curve) ||
           !["left", "right", "midpoint", "trapezoid", "lower", "upper"].includes(m.method) ||
           (m.stretch !== undefined && !Number.isFinite(m.stretch)) ||
+          (m.readout !== undefined && !validPoint(m.readout)) ||
           !validPoint(m.domain) ||
           m.domain[0] >= m.domain[1]
         )

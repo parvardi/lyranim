@@ -89,6 +89,7 @@ export type Model = Reactive &
         domain: XY
         method: SumMode
         stretch?: number
+        readout?: XY
       }
     | {
         type: "conformal"
@@ -385,7 +386,7 @@ export function expandModel(
           )
         : g.lines
       for (const p of lines)
-        out.push(path(p.map(xy), { color: "cyan", width: 1.55, opacity: 0.68 }))
+        out.push(path(p.map(xy), { color: "cyan", width: 1.45, opacity: 0.62 }))
       if (!m.warp) {
         out.push(
           path(g.polygon.map(xy), { color: "amber", width: 2, fill: "amber", fillOpacity: 0.23 }),
@@ -401,7 +402,8 @@ export function expandModel(
         )
         g.basis.forEach((v, i) =>
           out.push(
-            path([c, xy(v)], { color: i ? "coral" : "emerald", width: 4, glow: true, arrow: true }),
+            path([c, xy(v)], { color: "paper", width: 7, arrow: true }),
+            path([c, xy(v)], { color: i ? "coral" : "emerald", width: 4.5, arrow: true }),
           ),
         )
       }
@@ -424,6 +426,18 @@ export function expandModel(
             fillOpacity: 0.18,
             closed: true,
           }),
+        )
+      if (m.readout)
+        out.push(
+          tex(
+            "N=" +
+              (cells.cells.length < 10 ? "\\hspace{0.5em}" : "") +
+              cells.cells.length +
+              ",\\quad S_N\\approx " +
+              cells.sum.toFixed(5),
+            m.readout,
+            { size: 23, color: "cyan" },
+          ),
         )
       break
     }
