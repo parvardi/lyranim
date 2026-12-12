@@ -136,14 +136,15 @@ export function expandModel(m: Model, t: number, state: State): Primitive[] {
               foot = perpendicularFoot(P, Line(Q, R))
             out.push(path([P, foot], { color: "muted", width: 1.4, dash: "5 6", opacity: 0.85 }))
             for (const p of [foot, midpoint(P, H), midpoint(Q, R)])
-              out.push(dotAt(p, { color: "amber", radius: 3.6 }))
+              out.push(dotAt(p, { color: "amber", radius: 4.2, effects:[{kind:"create",start:.6+1.2*i,duration:.8}] }))
+            out.push(dotAt(mix(Q,midpoint(Q,R),clamp((t-i*1.7)/3.5)),{color:"emerald",radius:4,glow:true}))
           }
           out.push(
             path([O.center, H], { color: "coral", width: 2 }),
             dotAt(H, { color: "coral", glow: true }),
             label(H, "H", { color: "coral" }),
             dotAt(O.center, { color: "emerald" }),
-            label(O.center, "O", { color: "emerald" }),
+            label(O.center, "O", { color: "emerald" }),dotAt(N.center,{color:"amber",radius:4}),label(N.center,"N",{color:"amber"}),
           )
           out.push(tex("r_{9} = " + (N.radius / s).toFixed(3), c, { color: "amber", size: 24 }))
         }

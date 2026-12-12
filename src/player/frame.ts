@@ -1,4 +1,4 @@
-import {
+import {hexMix,
   type XY,
   add,
   scale,
@@ -19,7 +19,7 @@ import {
   type Theme,
   type LyranimTapeV1,
   type Color,
-  type TextItem,
+  type TextItem,type ColorField,
   type Stroke,
   atTime,
   resolve,
@@ -147,8 +147,21 @@ export class Frame {
     for (const input of ["wide", "tight", "SourceGraphic"]) svg("feMergeNode", merge, { in: input })
     this.layer = html("div", "ly-layer", this.root)
     this.notes = svg("svg", this.root, { width: 960, height: block.height, class: "ly-notes" })
+    block.items.forEach((item,i)=>{if(item.kind==="field")this.field(item,i)})
     const legacy = block.items.find((i) => i.kind === "legacy")
     if (legacy?.kind === "legacy") this.legacy = this.prose(legacy.block)
+  }
+  private field(field:ColorField,index:number){
+    const {at:[x,y],width,height,rows}=field
+    if(rows.length<2||rows.length>256||rows.some(row=>row.length!==rows[0].length||row.length<2||row.length>256||row.some(color=>!/^#[a-f0-9]{6}$/i.test(color))))throw Error("Invalid colour field")
+    const n=Math.min(256,Math.ceil(height/2)),g=svg("g",this.stage,{opacity:field.opacity??1})
+    const defs=svg("defs",g)
+    for(let i=0;i<n;i++){
+      const v=(i+.5)/n*(rows.length-1),j=Math.floor(v)
+      const id=this.uid+"r"+index+"_"+i,gradient=svg("linearGradient",defs,{id})
+      rows[j].forEach((a,k)=>svg("stop",gradient,{offset:k/(rows[j].length-1),"stop-color":hexMix(a,rows[j+1][k],v-j)}))
+      svg("rect",g,{x,y:y+i*height/n,width,height:height/n+(i===n-1?0:.65),fill:"url(#"+id+")"})
+    }
   }
   private prose(b: LegacyBlock) {
     const el = html("div", "ly-prose", this.layer)
@@ -262,6 +275,7 @@ export class Frame {
     this.entries = []
     const raw: Primitive[] = []
     for (const item of block.items) {
+      if(item.kind==="field"){if(clipped({x:item.at[0],y:item.at[1],w:item.width,h:item.height},960,block.height))this.pathsClipped.push("field");continue}
       if (item.kind === "legacy") {
         const b = item.block
         if (b.tikz) {
@@ -350,7 +364,7 @@ export class Frame {
           opacity: String(alpha),
           fontFamily: "var(--" + (item.family ?? "sans") + ")",
           clipPath: draw < 1 ? "inset(-20% " + (100 - 100 * draw) + "% -20% -10%)" : "",
-          transform: "translate(-50%,-50%) scale(" + (1 + 0.09 * pulse) + ")",
+          transform: "translate(" + (item.align==="left"?"0":item.align==="right"?"-100%":"-50%") + ",-50%) scale(" + (1 + 0.09 * pulse) + ")",
         })
         this.entries.push({ el, item, box: boxAt(at, 0, 0), flip })
       }
@@ -396,10 +410,10 @@ export class Frame {
             u = b.at[0],
             v = b.at[1] - dir * (b.box.h / 2 + 12)
           const r = dir * Math.min(22, Math.abs(v - y) / 3),
-            p: XY[] = [[x, y]]
+            margin = Math.max(30,Math.min(...this.entries.filter(e=>e.box.y>Math.min(y,v)-100&&e.box.y<Math.max(y,v)+100).map(e=>e.box.x),x,u)-64),p: XY[] = [[x, y]]
           p.push(
-            ...arc([55, y + r], Math.abs(r), (-dir * Math.PI) / 2, (-dir * Math.PI) / 2, 12),
-            ...arc([55, v - r], Math.abs(r), Math.PI, (-dir * Math.PI) / 2, 12),
+            ...arc([margin, y + r], Math.abs(r), (-dir * Math.PI) / 2, (-dir * Math.PI) / 2, 12),
+            ...arc([margin, v - r], Math.abs(r), Math.PI, (-dir * Math.PI) / 2, 12),
             [u, v],
           )
           this.paint(
@@ -423,6 +437,11 @@ export class Frame {
       const k = c ? clamp((t * 1000 - c.tStartMs) / (c.tEndMs - c.tStartMs)) : 1
       if (!k) continue
       if (!/^#[\da-f]{6}$/i.test(s.color)) throw Error("Invalid ink")
+      const points=partial(s.points.map(p=>[p.localX,p.localY]),k)
+      if(this.barriersEnabled){
+        this.ink.push(...barriers(points,s.width))
+        if(points.some(p=>clipped(boxAt(p,s.width,s.width),960,this.block.height)))this.pathsClipped.push("ink "+s.id)
+      }
       svg("path", this.notes, {
         d: pathData(
           partial(
@@ -438,7 +457,14 @@ export class Frame {
     }
   }
   audit(): Report {
-    const boxes = this.entries.map((e) => logicalBox(e.el, this.root))
+    const boxes = this.entries.map((e) => {
+      const b=logicalBox(e.el,this.root)
+      for(const node of e.el.querySelectorAll("[data-flip],.ly-old")){
+       const q=logicalBox(node,this.root),x=Math.min(b.x,q.x),y=Math.min(b.y,q.y)
+       b.w=Math.max(b.x+b.w,q.x+q.w)-x;b.h=Math.max(b.y+b.h,q.y+q.h)-y;b.x=x;b.y=y
+      }
+      return b
+    })
     const result = collisions(boxes, this.ink, 960, this.block.height)
     const low: string[] = [],
       broken = [...this.root.querySelectorAll<HTMLElement>("[data-broken]")].map(

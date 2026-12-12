@@ -275,3 +275,6 @@
     break-inside: avoid;
   }
 }
+.ly-frame .katex-display{margin:0}
+.ly-type[data-latex]{line-height:1.2}
+.ly-type .katex-display>.katex{text-align:inherit}

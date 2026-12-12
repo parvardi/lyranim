@@ -317,13 +317,15 @@ export function player(
     }
     scrub.value = String(time)
     clock.textContent = time.toFixed(1) + " / " + tape.duration.toFixed(1) + " s"
+    sliders.hidden=!controls||!ranges.some(({x})=>!x.blockId||x.blockId===tape.blocks[index].id)
     for (const { x, range, output } of ranges) {
+      range.parentElement!.hidden=!!x.blockId&&x.blockId!==tape.blocks[index].id
       const p = tape.blocks[index].items.find(
-        (p) => p.kind === "model" && p.model.slider === x.name,
+        (p) => p.kind === "model" && p.model.slider === x.name || p.kind==="redraw"&&p.slider===x.name,
       )
       const v =
         store.params[x.name] ??
-        (p?.kind === "model" ? modelValue(p.model, time, store.params) : x.value)
+        (p?.kind === "model" ? modelValue(p.model, time, store.params) : p?.kind==="redraw"?lerp(p.range[0],p.range[1],progress(time,p.timing)):x.value)
       range.value = String(v)
       output.value = range.value
     }

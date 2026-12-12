@@ -5,3 +5,4 @@ gallery/renders/
 .DS_Store
 *.tsbuildinfo
 .env*
+gallery/public/kernel.js

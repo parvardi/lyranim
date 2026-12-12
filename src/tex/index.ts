@@ -161,7 +161,7 @@ export function formula(
         b.map((x) => x.key),
       )
       old.style.opacity = String(clamp(1 - 2 * f))
-      const rest = el.querySelector<HTMLElement>(":scope > .katex")
+      const rest = el.querySelector<HTMLElement>(":scope > .katex-display, :scope > .katex")
       const color = getComputedStyle(el).color
       if (rest)
         rest.style.color =

@@ -72,6 +72,7 @@ export type TextItem = Base & {
   normal?: XY
   gap?: number
   family?: "serif" | "mono" | "sans"
+  align?: "left" | "right" | "center"
 }
 export type Link = Base & { kind: "arrow"; from: string; to: string }
 export type Primitive = Dot | Path | TextItem | Link
@@ -82,12 +83,15 @@ export type Redraw = Base & {
   range: XY
   timing: Timing
 }
+export type ColorField=Base & {kind:"field";at:XY;width:number;height:number;rows:string[][]}
 export type Item =
+  | ColorField
   | Primitive
   | Redraw
   | (Base & { kind: "model"; model: Model })
   | (Base & { kind: "legacy"; block: LegacyBlock })
 export type Slider = {
+ blockId?:string
   name: string
   min: number
   max: number
@@ -239,7 +243,7 @@ export function parseTape(input: unknown): LyranimTapeV1 {
     ids.add(b.id)
     last = b.start
     for (const item of b.items) {
-      if (!["path", "tex", "text", "arrow", "dot", "redraw", "model", "legacy"].includes(item.kind))
+      if (!["path", "tex", "text", "arrow", "dot", "redraw", "model", "legacy", "field"].includes(item.kind))
         throw Error("Unknown item")
       if (item.color) resolve(t.theme ?? "obsidian-cinema", item.color)
       if (
