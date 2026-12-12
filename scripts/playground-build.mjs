@@ -1,5 +1,5 @@
 import { build } from "esbuild"
-import { readFile, writeFile } from "node:fs/promises"
+import { readFile, writeFile, copyFile } from "node:fs/promises"
 const { metafile } = await build({
   entryPoints: ["gallery/kernel.ts"],
   outfile: "gallery/public/kernel.js",
@@ -16,6 +16,7 @@ for (const file of Object.keys(Object.values(metafile.outputs)[0].inputs)) {
   const parts = file.split("/")
   dependencies.add(parts.slice(1, parts[1].startsWith("@") ? 3 : 2).join("/"))
 }
+await copyFile("licenses/KaTeX-FONTS.txt", "gallery/public/KaTeX-FONTS.txt")
 const licenses = [await readFile("LICENSE", "utf8")]
 for (const dep of [...dependencies].sort()) {
   const base = "node_modules/" + dep

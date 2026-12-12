@@ -84,6 +84,7 @@ async function cli() {
 await Promise.all([
   engine(),
   cli(),
+  build({ ...config, entryPoints: ["src/react.ts"], bundle: false, outfile: "dist/react.js" }),
   declarations([...wrappers.keys()]),
   build({
     ...config,

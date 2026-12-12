@@ -1,7 +1,7 @@
 {
   "name": "lyranim",
   "version": "1.0.0",
-  "description": "Seekable, selectable mathematical animation for the web.",
+  "description": "Code-driven mathematical animation with selectable KaTeX, interactive geometry, TikZ, scientific models and video export.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -26,8 +26,7 @@
     "dist/adapters/lyran-ai-v6.js",
     "src/player/style.css",
     "scripts/manim.py",
-    "gallery/public/KaTeX-FONTS.txt",
-    "SKILL.md"
+    "licenses/KaTeX-FONTS.txt"
   ],
   "exports": {
     ".": "./dist/index.js",

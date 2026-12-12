@@ -1,10 +1,23 @@
-# Lyranim v1 reference
+# Lyranim 2 API
+
+The animation format remains `LyranimTapeV1`. Version 2 retains the v1 entry points and reads their data. New models and effects need a v2 player. Use the following guides for conventions, examples, tolerances and unsupported cases.
+
+| Subject | Guide |
+| --- | --- |
+| Arc length, splines, path alignment, math transitions and temporal layout | [Motion](MOTION.md) |
+| TikZ, commutative diagrams, PGFPlots and still-frame export | [Import and export](TIKZ.md) |
+| Hidden lines, spheres, hyperbolic geometry and the Tusi couple | [Spatial geometry](SPATIAL.md) |
+| ODEs, Fourier terms, PDEs, probability, molecules, crystals and tensors | [Science](SCIENCE.md) |
+| Goal states, calculation chains, induction and scope | [Proofs](PROOF.md) |
+| Source inspection, playback, timeline and live preview | [Studio](STUDIO.md) |
+| Web Component, React, standalone files and video | [Embedding](EMBED.md) |
+| Preserving Lyran.AI clips, source references and authored ink | [v6 adapter](BRIDGE.md) |
 
 ## Data flow
 
 A generator yields animation descriptions. `scene` assigns absolute times and clones each distinct object once per block. JSON authors can write the same [tape types](../src/tape.ts) directly. The player expands reactive models at the requested time, paints SVG, typesets HTML math, resolves measured boxes and draws dependencies. Scrubbing never integrates from the previous clock value.
 
-The package contains ES modules and adjacent declarations. Import from `lyranim` or subject exports `/geometry`, `/graphing`, `/complex`, `/discrete`, `/spatial3d`, `/layout`, `/tex` and `/player`. Lower-level exports include `/math`, `/author`, `/tape` and `/easing`. Import `showcase` for separate scene tapes or `classroomShowcase()` for one continuous class from `lyranim/showcase`.
+The package contains ES modules and adjacent declarations. Import from `lyranim` or subject exports `/geometry`, `/graphing`, `/complex`, `/discrete`, `/spatial3d`, `/layout`, `/tex`, `/player`, `/morph`, `/science`, `/proof` and `/tikz`. Lower-level exports include `/math`, `/author`, `/tape`, `/models` and `/easing`. Import `showcase` for separate scene tapes or `classroomShowcase()` for one continuous class from `lyranim/showcase`.
 
 ## LyranimTapeV1
 
@@ -23,11 +36,11 @@ Use `parseTape` for v1 input, `adaptTape` for v1 or v6, `JSON.stringify` for wri
 
 ### Items and motion
 
-- `path(points, {width, color, closed, fill, fillOpacity, dash, arrow, glow})` consumes screen-space points. `arrow` accepts `true` or `"both"`. `ring(center,radius)` produces a closed path. `dotAt(at,{radius,draggable:true,id})` is a point handle. Use `dot` for the vector dot product.
+- `path(points, {width, color, closed, fill, fillOpacity, dash, arrow, glow})` consumes screen-space points. Pass an array of four-point cubic Bézier segments for a smooth curve. `arrow` accepts `true` or `"both"`. Use `tip` for the arrowhead and `dock: {from,to,pad}` with endpoint IDs for measured padding. `ring(center,radius)` produces a closed path. `dotAt(at,{radius,draggable:true,id})` is a point handle. Use `dot` for the vector dot product.
 - `tex(source, at?, options?)`, `text(value,at,options?)` and `label(anchor,source,options?)` create DOM labels. Controls include `size`, `color`, `align`, `tracking`, `family`, `gap` and `normal`. A label defaults to automatic placement. Text and equations default to fixed coordinates. Semantic paints are `ink, muted, paper, major, minor, cyan, amber, coral, emerald, violet`. Use six-digit hex for fixed colours. A pair such as `{dark: "#FFCA73", light: "#754107"}` selects a paint for each theme. Keep colours fixed on fields whose background never changes.
 - `connect(from,to)` links two explicit math IDs in the same block. V6 term cues can cross blocks. `Cancel(eq,ids)` draws diagonal slashes and dims targets. `underbrace(body,caption)` returns LaTeX.
 - `model(spec)` expands compact reactive recipes. See [the typed recipes](../src/models.ts) and [the gallery](../src/showcase/index.ts) for triangle handles, 3D meshes, integration sums, complex maps, linear warps, phasors and moving trails. A `field` stores an array of hex-colour rows for an interpolated SVG field.
-- `effects` are arrays of `{kind,start,duration,ease?}` with absolute seconds. Kinds are `write, create, indicate, fade, move, match, cancel`. Movement adds `to`, matching adds `tex`, cancellation adds `ids`. Both movement and matching accept `pathArc` in radians with magnitude less than one turn.
+- `effects` are arrays of `{kind,start,duration,ease?}` with absolute seconds. Kinds are `write, create, indicate, fade, move, along, morph, match, cancel`. Movement adds `to`, path traversal uses `route`, contour morphs use `to` with a list of path geometries, matching adds `tex` and cancellation adds `ids`. Both movement and matching accept `pathArc` in radians with magnitude less than one turn.
 - Rates are `linear, smooth, thereAndBack, rushInto, rushFrom, runningStart, wiggle, spring`. Use an array of Bézier ordinates in JSON or `bezier(...ordinates)` as a numerical rate function.
 
 ### Generator shorthand
@@ -48,7 +61,7 @@ const tape = L.scene("Midpoint rule", function* () {
 }, { sliders: [{ name: "N", min: 3, max: 20, step: 1, value: 3 }] })
 ```
 
-Here `L` is `import * as L from "lyranim"`. `alwaysRedraw` samples the callback during authoring. Adjacent equal-topology frames interpolate positions. Topology changes step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
+Here `L` is `import * as L from "lyranim"`. `alwaysRedraw` samples the callback during authoring. Adjacent equal-topology frames interpolate positions. Adjacent nonempty path lists with changing point or component counts use optical morphing. Mixed primitive lists of different lengths step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
 
 ## Mathematical coordinates
 
@@ -77,9 +90,9 @@ Cinema fits a 16:9 aperture. Classroom mounts nearby rows and keeps the 960 px p
 
 ## Rendering and auditing
 
-Run `lyranim audit [tape.json] [--both-themes] [--fps 24] [--all-sliders]`. Without a file it checks the 24 studies. The default visits each block at nine fractions, additional timing boundaries and midpoints, and three samples per slider. It also checks authored math in nested redraw frames. Use `--fps` to add uniformly spaced times, and `--all-sliders` to visit every stepped value at the end of the relevant block. Values are swept one slider at a time. Exit status is nonzero for a failure. The CLI uses an upper bound of 45,000 bytes per gzipped tape.
+Run `lyranim audit [tape.json] [--both-themes] [--fps 24] [--all-sliders]`. Without a file it checks the 36 studies. The default visits each block at nine fractions, additional timing boundaries and midpoints, and three samples per slider. It also checks authored math in nested redraw frames. Use `--fps` to add uniformly spaced times, and `--all-sliders` to visit every stepped value at the end of the relevant block. Values are swept one slider at a time. Exit status is nonzero for a failure. The CLI uses an upper bound of 45,000 bytes per gzipped tape.
 
-From source, `npm run worksheets` builds a 24-page A4 landscape PDF plus 24 TeX and 24 SVG files in `output/pdf/`. The CLI `worksheet` command takes one tape and an output filename. The extension chooses the format.
+From source, `npm run worksheets` builds a 36-page A4 landscape PDF plus 36 TeX and 36 SVG files in `output/pdf/`. The CLI `worksheet` command takes one tape and an output filename. The extension chooses the format.
 
 ## ManimCE import
 

@@ -1,6 +1,6 @@
 ---
 name: lyranim
-description: Author, inspect and extend seekable Lyranim v1 mathematical animations from equations, Lean 4 proofs, scientific data or Lyran.AI v6 chapters.
+description: Author, inspect and extend seekable Lyranim v2 mathematical animations in the v1 tape format from equations, Lean 4 proofs, scientific data or Lyran.AI v6 chapters.
 ---
 
 # Author a mathematical lesson
@@ -34,16 +34,14 @@ Use the [TypeScript API](docs/API.md) for computation. Prefer [JSON](examples/fi
 ```ts
 import { scene, tex, Write, TransformMatchingTex, wait } from "lyranim"
 const tape = scene("Multiply both terms", function* () {
-  const x = tex("{{x}}({{y}}+{{z}})", [480, 260], { size: 58, color: "cyan" })
+  const x = tex("x(y+z)", [480, 260], { size: 58, color: "cyan" })
   yield Write(x)
-  yield TransformMatchingTex(x, "{{x}}{{y}}+{{x}}{{z}}", {
-    duration: 2.4, pathArc: 1.2
-  })
+  yield TransformMatchingTex(x, "xy+xz", { duration: 2.4, trail: true })
   yield wait(1.5)
 })
 ```
 
-- Keep one object reference per moving object. Use `{{term}}` for automatic matching, or explicit `\htmlId{uniqueKey}{term}` for a stable anchor. Use `String.raw` in TypeScript or double backslashes in JSON. Keep formula text selectable. Render a whole expression in one KaTeX node.
+- Keep one object reference per moving object. Start with unmarked LaTeX for automatic subtree matching. Use `{{term}}` for manual groups or explicit `\htmlId{uniqueKey}{term}` for a stable anchor. Use `String.raw` in TypeScript or double backslashes in JSON. Keep formula text selectable. Render a whole expression in one KaTeX node.
 - Use semantic colours. Start with 32–60 px for hero math, 18–24 px for captions and 2–4 px strokes. Use glow on moving tips and active foci. Mark a secondary path with dashes or weight so colour is never the only cue.
 - Use `label(P,"A",{prefer:"auto",normal:sub(P,centroid)})` at a vertex. For an existing label use `prefer:"avoid"` to keep the anchor unless crowded. Add room near the edge. Avoid placing labels on top of paths or arrows. Keep missing endpoints and breaks visible.
 - Use `ValueTracker` and `alwaysRedraw` to bake a portable derived track. Use `model` when the mathematics must recompute continuously. Include a slider with matching name and valid range. Keep complex geometry in the math layer and quantize only screen output.
@@ -58,7 +56,7 @@ node scripts/lyranim.mjs audit /tmp/lesson.json --both-themes --fps 24 --all-sli
 node scripts/lyranim.mjs worksheet /tmp/lesson.json -o /tmp/lesson.pdf
 ```
 
-Use the gallery JSON editor for manual replay. Inspect the actual player at 15%, 45%, 75% and 100%, every action handoff and known collision risk. Drag each handle, reset each slider, select a term and seek backwards. For gallery additions run `npm run render:gallery`, open each `gallery/renders/NN/contact.png` and inspect the individual 1920 × 1080 frames where needed.
+Use [Studio](docs/STUDIO.md) for live editing and source inspection, or the gallery JSON editor for manual replay. Inspect the actual player at 15%, 45%, 75% and 100%, every action handoff and known collision risk. Drag each handle, reset each slider, select a term and seek backwards. For gallery additions run `npm run render:gallery`, open each `gallery/renders/NN/contact.png` and review `motion.png` at 10%, 30%, 50%, 70%, 90% and 100% in both themes. Inspect the individual 1920 × 1080 frames where needed.
 
 Fix reported overlaps by moving the anchor, adjusting the exterior normal, reserving whitespace, shortening a caption or splitting the block. Verify math syntax with the same macros used for replay. Recheck the 45,000-byte gzip limit. A clean sampled audit cannot guarantee all continuous states. Report exact test counts, sampled states and any untested cases.
 

@@ -10,7 +10,7 @@ export function notices() {
     [
       read("../LICENSE"),
       readFileSync(join(katex, "../LICENSE"), "utf8"),
-      read("../gallery/public/KaTeX-FONTS.txt"),
+      read("../licenses/KaTeX-FONTS.txt"),
     ]
       .join("\n")
       .replaceAll("*/", "* /") +
