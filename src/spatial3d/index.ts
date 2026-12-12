@@ -1,4 +1,13 @@
 import {
+  sphericalVisibility,
+  greatCircleVisibility,
+  hiddenLine,
+  orderedFaces,
+  type Occluder,
+} from "./occlusion.js"
+export * from "./occlusion.js"
+export { DepthBuffer } from "./depth.js"
+import {
   type XY,
   type XYZ,
   type Bounds,
@@ -249,34 +258,21 @@ export class ThreeDStage {
   }
   /** Split a spherical polyline at the true apparent horizon. */
   spherePath(points: XYZ[]) {
-    const rim = this.camera.projection === "perspective" ? 1 / this.camera.focal : 0
-    if (rim >= 1) throw RangeError("Camera must be outside the sphere")
-    const groups: { back: boolean; points: XY[] }[] = []
-    for (let i = 0; i < points.length; i++) {
-      const q = unit3(points[i]),
-        { p, depth } = this.project(q),
-        back = depth < rim
-      const prev = groups.at(-1)
-      if (!prev) groups.push({ back, points: [] })
-      else if (prev.back !== back) {
-        let a = unit3(points[i - 1]),
-          b = q
-        for (let j = 0; j < 30; j++) {
-          const mid = unit3(add3(a, b))
-          if (this.project(mid).depth < rim === back) b = mid
-          else a = mid
-        }
-        const horizon = this.project(b).p
-        prev.points.push(horizon)
-        groups.push({ back, points: [horizon] })
-      }
-      groups.at(-1)!.points.push(p)
-    }
-    return groups
+    return sphericalVisibility(this, points).map(({ back, points }) => ({ back, points }))
+  }
+  greatCircle(a: XYZ, b: XYZ, full = false) {
+    return greatCircleVisibility(this, a, b, { full })
+  }
+  hiddenLine(points: XYZ[], shapes: Occluder[]) {
+    return hiddenLine(this, points, shapes)
+  }
+  /** Split planar polygons before shading. This keeps intersecting surfaces in geometric order. */
+  occludedMesh(faces: Face[]) {
+    return orderedFaces(this, faces).map((f) => this.mesh([f])[0])
   }
   sphericalTriangle(tri: SphericalTriangle) {
     const rim = this.camera.projection === "perspective" ? 1 / this.camera.focal : 0
-    const arcs = tri.flatMap((p, i) => this.spherePath(greatCircle(p, tri[(i + 1) % 3])))
+    const arcs = tri.flatMap((p, i) => this.greatCircle(p, tri[(i + 1) % 3]))
     const radius = this.zoom / Math.sqrt(1 - rim * rim)
     // Sector boundaries live in the tangent plane, then map back to the unit sphere.
     const wedges = tri.map((v, i) => {

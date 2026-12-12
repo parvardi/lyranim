@@ -30,7 +30,8 @@ import {
   type Camera,
   type Face,
   crystalLattice,
-  fluxLine,
+  torusFlux,
+  visibilityPaths,
   splitAtLevel,
   tangentPlane,
 } from "./spatial3d/index.js"
@@ -285,18 +286,21 @@ export function expandModel(
         out.push(dotAt(c, { radius: 4.5, color: "amber", glow: true }))
         break
       }
-      const layers = layersOf(faces)
-      if (m.flux)
-        for (const phase of [0, Math.PI]) {
-          const line = fluxLine(1, 0.47, 2, 5, phase).map((v) => stage.project(v))
-          line.slice(1).forEach(({ p, depth }, i) =>
-            layers.push({
-              depth: (line[i].depth + depth) / 2 + 0.015,
-              item: path([line[i].p, p], { width: 2.2, color: "amber" }),
-            }),
-          )
-        }
-      out.push(...layers.sort((a, b) => a.depth - b.depth).map((l) => l.item))
+      out.push(...layersOf(faces).map((l) => l.item))
+      if (m.flux) {
+        // For coprime (2,5), adding π to the minor angle retraces the
+        // same line. An extra traversal would obscure the dash pattern.
+        const groups = torusFlux(stage, 1, 0.43, 2, 5)
+        for (const g of groups)
+          if (!g.back) out.push(path(g.points, { color: "#0C2032", width: 4.9, opacity: 0.86 }))
+        out.push(
+          ...visibilityPaths(
+            groups,
+            { color: { dark: "amber", light: "#FFE29C" }, width: 2.65 },
+            { dash: "4 5", width: 1.7, opacity: 0.66 },
+          ),
+        )
+      }
       break
     }
     case "conformal": {
