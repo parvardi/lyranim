@@ -1,5 +1,5 @@
 import { evolvedField } from "../science/visuals.js"
-import { type XY, add, hexMix, round, pathData } from "../math.js"
+import { type XY, add, sub, cis, hexMix, round, pathData } from "../math.js"
 import {
   type LyranimTapeV1,
   type TextItem,
@@ -9,6 +9,7 @@ import {
   themes,
   resolve,
   atTime,
+  progress,
   pathsAt,
   drawnPath,
   path,
@@ -117,6 +118,7 @@ type Label = {
 class Picture {
   lines: string[] = []
   colors = new Map<string, string>()
+  cancel = ""
   readonly macros: Record<string, string>
   constructor(readonly frame: Snapshot) {
     this.macros =
@@ -222,6 +224,8 @@ class Picture {
   label({ item, at, value, size, alpha, width, height, draw = 1 }: Label) {
     if (alpha < 0.0005 || size <= 0.001 || !value.trim()) return
     const math = item.kind === "tex"
+    if (math && value.includes("\\cancel{") && item.effects?.some((e) => e.kind === "cancel"))
+      this.cancel = this.paint("coral")
     const cue = item.effects?.findLast(
       (e) => e.kind === "match" && e.start + e.duration <= this.frame.t,
     )
@@ -391,9 +395,16 @@ class Picture {
     draw(f.stage)
     for (const { item, el } of f.labels) {
       if (el.dataset.transition && this.flight(el, item, f.root)) continue
-      const box = logicalBox(el, f.root),
-        ids = [...el.querySelectorAll<HTMLElement>(".ly-cancel")].map((v) => v.dataset.term!)
+      const box = logicalBox(el, f.root)
       const { pulse, draw } = atTime(item, this.frame.t)
+      const ids: string[] = []
+      // Completed strikes remain editable TeX. While a slash is growing
+      // use the same 114% span and -32 degree angle as the player's CSS.
+      const partial = [...el.querySelectorAll<HTMLElement>(".ly-cancel")].filter((token) => {
+        const fraction = Number(token.style.getPropertyValue("--strike"))
+        if (fraction >= 1) ids.push(token.dataset.term!)
+        return fraction > 0 && fraction < 1
+      })
       const value =
         item.kind === "tex"
           ? marked(
@@ -411,6 +422,21 @@ class Picture {
         height: box.h,
         draw,
       })
+      for (const token of partial) {
+        const { x, y, w, h } = logicalBox(token, f.root)
+        const p: XY = [x + w / 2, y + h / 2]
+        const d = cis(
+          (-32 * Math.PI) / 180,
+          0.57 * w * Number(token.style.getPropertyValue("--strike")),
+        )
+        this.stroke(
+          pathData([sub(p, d), add(p, d)]),
+          0.055 * parseFloat(getComputedStyle(token).fontSize) * (1 + 0.09 * pulse),
+          resolve(this.frame.theme, "coral"),
+          "none",
+          +el.style.opacity,
+        )
+      }
     }
     draw(f.notes)
   }
@@ -437,7 +463,7 @@ class Picture {
       for (const e of item.effects ?? [])
         if (t >= e.start) {
           if (e.kind === "match" && t >= e.start + e.duration * 0.5) value = e.tex
-          if (e.kind === "cancel") ids.push(...e.ids)
+          if (e.kind === "cancel" && progress(t, e) >= 0.25) ids.push(...e.ids)
         }
       const size = font(item) * (1 + pulse * 0.09)
       const w =
@@ -627,6 +653,7 @@ class Picture {
         round(t) +
         " s. Coordinates are CSS pixels, measured from the top left.",
       ...[...this.colors].map(([name, h]) => "\\definecolor{" + name + "}{HTML}{" + h + "}"),
+      ...(this.cancel ? ["\\renewcommand{\\CancelColor}{\\color{" + this.cancel + "}}"] : []),
       "\\begin{tikzpicture}[x=.75bp, y=-.75bp, line cap=round, line join=round, every node/.style={inner sep=0pt,outer sep=0pt}]",
       "  \\useasboundingbox " + bounds + ";",
       ...this.lines,

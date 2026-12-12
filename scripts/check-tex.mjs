@@ -9,6 +9,7 @@ const dir = "output/tex"
 mkdirSync(dir, { recursive: true })
 const cases = [
   ...showcase.map((t, i) => [String(i + 1).padStart(2, "0"), t, t.duration * 1000]),
+  ["strike", showcase[23], 7650],
   ...["projection", "chase", "bell"].map((n) => [
     n,
     fromTikz(readFileSync("examples/" + n + ".tex", "utf8")),
@@ -40,7 +41,7 @@ try {
       { cwd: dir, encoding: "utf8", timeout: 120000 },
     )
     if (result.error) throw result.error
-    if (result.status !== 0 || /Missing character:/.test(result.stdout))
+    if (result.status !== 0 || /Missing character:|Overfull \\[hv]box/.test(result.stdout))
       throw Error(name + " failed\n" + result.stdout.slice(-1600))
     console.log(name, tape.title)
   }

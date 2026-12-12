@@ -86,6 +86,7 @@ const walk = (points: XY[], color: Color = "amber", trail = false, start = 0.4, 
       timing: { start, duration, ease: "linear" },
       points,
       trail,
+      rim: (color === "ink" && trail) || undefined,
       color,
     },
     draw(start, 0.25),
@@ -1259,6 +1260,15 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
         { kind: "fade", start: 4.25, duration: 0.7 },
       ],
     }),
+    text("What remains after subtracting xy?", [480, 360], {
+      family: "serif",
+      size: 25,
+      color: "amber",
+      effects: [
+        { kind: "write", start: 4.45, duration: 0.45, ease: "rushFrom" },
+        { kind: "fade", start: 5.85, duration: 0.35 },
+      ],
+    }),
     tex("\\underbrace{xy-xy}_{0}+xz=xz", [480, 485], {
       size: 23,
       color: "emerald",
@@ -1666,6 +1676,7 @@ plate(
         ],
         { at: [56, 115], width: 425, size: 22, lineHeight: 74 },
       ),
+      tex("a>0,\\quad b>0", [471, 115], { size: 21, align: "right", color: "cyan" }),
       ...ProofGoalCard(
         [
           { at: 0, tactic: "intro a b ha hb", hypotheses, goal },

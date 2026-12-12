@@ -355,3 +355,39 @@ test("Progressive ink • complete wash and open stroke export without a chord",
   assert.ok(states[0][0][2].endsWith("Z"))
   assert.ok(!states[0][1][2].endsWith("Z"))
 })
+
+for (const theme of ["warm-monograph", "obsidian-cinema"]) {
+  test("Measured export • progressive and complete cancellation on " + theme, async () => {
+    const t = tape(
+      L.tex("\\htmlId{a}{xy} + z", [480, 270], {
+        size: 40,
+        effects: [{ kind: "cancel", start: 0.25, duration: 1, ease: "linear", ids: ["a"] }],
+      }),
+    )
+    const [start, f1, f2, full] = await page.evaluate(
+      async ([t, theme]) => {
+        const out = []
+        for (const ms of [250, 375, 500, 1300])
+          out.push(await L.toTikzTexMeasured(t, ms, { theme }))
+        return out
+      },
+      [t, theme],
+    )
+    assert.doesNotMatch(start, /\\cancel\{|draw=lycoral/)
+    const line = (s) => {
+      assert.doesNotMatch(s, /\\cancel\{/)
+      const [, x, y, u, v] = s.match(
+        /draw=lycoral, line width=1\.65bp\] \(([\d.]+),([\d.]+)\) -- \(([\d.]+),([\d.]+)\)/,
+      )
+      near(Math.atan2(v - y, u - x), (-32 * Math.PI) / 180)
+      return Math.hypot(u - x, v - y)
+    }
+    near(line(f1) * 2, line(f2), 0.003)
+    for (const s of [full, L.toTikzTex(t, 1300, { theme })]) {
+      assert.ok(s.includes("\\renewcommand{\\CancelColor}{\\color{lycoral}}"))
+      assert.ok(s.includes("\\cancel{xy}"))
+      assert.ok(s.includes(L.themes[theme].coral.slice(1)))
+      assert.equal(importFrame(s).blocks[0].items[0].value, "\\cancel{xy} + z")
+    }
+  })
+}
