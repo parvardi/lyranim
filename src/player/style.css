@@ -98,8 +98,18 @@
   left: -7%;
   width: 114%;
   top: 50%;
-  transform: translateY(-50%) rotate(-32deg);
-  clip-path: inset(0 calc(100% - var(--strike) * 100%) 0 0);
+  transform-origin: 50% 50%;
+  transform: translateY(-50%) rotate(-32deg) scaleX(var(--strike, 1));
+}
+.ly-trail {
+  pointer-events: none;
+  position: absolute;
+  width: 0.085em;
+  height: 0.085em;
+  background: currentColor;
+  border-radius: 50%;
+  margin: -0.0425em 0 0 -0.0425em;
+  will-change: transform, opacity;
 }
 .ly-old {
   position: absolute;

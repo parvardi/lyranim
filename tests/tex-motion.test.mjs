@@ -1,0 +1,171 @@
+import { test, before, after } from "node:test"
+import assert from "node:assert/strict"
+import * as L from "lyranim"
+import { browserSession } from "../scripts/browser.mjs"
+const source = String.raw`\frac{a+b}{c} = d`,
+  dest = String.raw`a+b=c\cdot d`
+const scene = (a = source, b = dest, opts = { trail: true }) =>
+  L.scene("AST", function* () {
+    const eq = L.tex(a, [480, 270], { size: 60 })
+    yield L.wait(1)
+    yield L.TransformMatchingTex(eq, b, { ...opts, duration: 3, ease: "linear" })
+    yield L.wait(1)
+  })
+const fixtures = {
+  "fraction denominator crosses equals": () =>
+    assert.deepEqual(L.diffTex(source, dest).indices, [0, 1, 2, 4, 3, -1, 5]),
+  "unbraced fraction": () => assert.deepEqual(L.diffTex("\\frac12", "2=1").indices, [1, -1, 0]),
+  "prefer same superscript": () =>
+    assert.deepEqual(L.diffTex("x^2+x^3", "x^3+x^2").indices, [3, 4, 2, 0, 1]),
+  "prefer same fraction": () =>
+    assert.deepEqual(
+      L.diffTex("\\frac{a}{b}=\\frac{b}{a}", "\\frac{b}{a}=\\frac{a}{b}").indices,
+      [3, 4, 2, 0, 1],
+    ),
+  "same subscript pairing": () =>
+    assert.deepEqual(L.diffTex("x_i+x_j", "x_j+x_i").indices, [3, 4, 2, 0, 1]),
+  "new operator": () => assert.equal(L.diffTex("ab", "a\\cdot b").indices[1], -1),
+  "repeated expansion": () => assert.deepEqual(L.diffTex("x+y", "x+x+y").indices, [0, 1, 0, 1, 2]),
+  "manual substitution": () =>
+    assert.deepEqual(L.diffTex("a=b", "z=b", { a: "z" }).indices, [0, 1, 2]),
+  "Greek symbols": () =>
+    assert.deepEqual(L.diffTex("\\alpha+\\beta", "\\beta+\\alpha").indices, [2, 1, 0]),
+  "macro offset cannot overwrite input": () =>
+    assert.equal(L.texTree("\\R=2", { "\\R": "\\mathbb{R}" }).tokens[0].key, "="),
+  "AST honors trust": () => assert.throws(() => L.texTree("\\href{https://example.org}{x}")),
+  "AST respects expansion budget": () => assert.throws(() => L.texTree("\\R", { "\\R": "\\R" })),
+  "invalid substitutions": () => assert.throws(() => scene("1", "2", { substitutions: { a: 3 } })),
+  "explicit ids remain stable": () =>
+    assert.equal(L.texTree("\\htmlId{a}{x}").marked, "\\htmlId{a}{x}"),
+  "braced marks remain stable": () => assert.equal(L.texTree("{{x}}+{{y}}").marked, "{{x}}+{{y}}"),
+}
+for (const [key, fn] of Object.entries(fixtures)) test("TeX syntax • " + key, fn)
+let session, page
+before(async () => {
+  session = await browserSession()
+  page = session.page
+})
+after(async () => {
+  await session?.close()
+  assert.deepEqual(session?.errors, [])
+})
+const show = (t) => page.evaluate((t) => load(t), t)
+test("GPU • fraction transfer has a clear lane and independent trail", async () => {
+  await show(scene())
+  const r = await page.evaluate(() => {
+    p.seek(2.5)
+    const flights = [...document.querySelectorAll("[data-flip]")]
+    const y = (v) => flights.find((e) => e.textContent === v).getBoundingClientRect().y
+    return {
+      n: flights.length,
+      lane: y("c") > y("=") + 54,
+      matrices: flights.every((e) => e.style.transform.startsWith("matrix3d(")),
+      trail: document.querySelectorAll(".ly-trail").length,
+      rule: getComputedStyle(document.querySelector(".ly-old")).opacity,
+    }
+  })
+  assert.equal(r.n, 6)
+  assert.ok(r.lane && r.matrices && r.trail >= 5 && +r.rule < 0.3)
+})
+test("GPU • spacing glue never scales a letter", async () => {
+  await show(scene())
+  const scales = await page.evaluate(() => {
+    p.seek(1)
+    return [...document.querySelectorAll("[data-flip]")].map(
+      (e) => new DOMMatrix(e.style.transform).a,
+    )
+  })
+  for (const n of scales) assert.ok(Math.abs(n - 1) < 1e-4)
+})
+test("GPU • no synchronous layout reads over 180 seeks from a cold cue", async () => {
+  await show(scene())
+  const reads = await page.evaluate(() => {
+    let reads = 0
+    const restore = []
+    for (const [proto, key] of [
+      [Element.prototype, "getBoundingClientRect"],
+      [Range.prototype, "getBoundingClientRect"],
+      [window, "getComputedStyle"],
+    ]) {
+      const fn = proto[key]
+      proto[key] = function (...args) {
+        reads++
+        return fn.apply(this, args)
+      }
+      restore.push(() => (proto[key] = fn))
+    }
+    for (let i = 0; i < 180; i++) p.seek(1 + i / 60)
+    restore.forEach((f) => f())
+    return reads
+  })
+  assert.equal(reads, 0)
+})
+test("GPU • actual text selection follows a moving c on pause", async () => {
+  await show(scene())
+  await page.evaluate(() => p.seek(2.5))
+  const q = await page.locator('[data-flip="ly3"]').boundingBox()
+  await page.mouse.move(q.x + 1, q.y + q.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width - 1, q.y + q.height / 2, { steps: 12 })
+  await page.mouse.up()
+  assert.ok((await page.evaluate(() => getSelection().toString())).includes("c"))
+  assert.ok(
+    await page.evaluate(() => {
+      p.seek(2.6)
+      p.pause()
+      return getSelection().toString().includes("c")
+    }),
+  )
+})
+test("GPU • reverse seeks reuse the same geometry and restore clean KaTeX", async () => {
+  await show(scene())
+  const r = await page.evaluate(() => {
+    const transforms = () =>
+      [...document.querySelectorAll("[data-flip]")].map((el) => el.style.transform)
+    p.seek(1.76)
+    const a = transforms()
+    p.seek(5)
+    const end = [
+      document.querySelector(".ly-type").dataset.latex,
+      document.querySelectorAll(".ly-old,[data-flip],.ly-trail").length,
+    ]
+    p.seek(1.76)
+    const b = transforms()
+    p.seek(0.3)
+    return { a, b, end, start: document.querySelector(".ly-type").dataset.latex }
+  })
+  assert.deepEqual(r.a, r.b)
+  assert.deepEqual(r.end, [dest, 0])
+  assert.equal(r.start, source)
+})
+test("GPU • stable clones after repeated reverse traversal", async () => {
+  await show(scene("x(y+z)", "xy+xz"))
+  assert.deepEqual(
+    await page.evaluate(() =>
+      [2.5, 4.5, 0.1, 2.5, 1, 3].map((t) => {
+        p.seek(t)
+        return document.querySelectorAll('[data-flip="ly0"]').length
+      }),
+    ),
+    [2, 0, 0, 2, 2, 2],
+  )
+})
+test("GPU • no untrusted markup in invalid transition", async () => {
+  await show(scene("x", "\\htmlStyle{color:red}{x}"))
+  assert.ok(
+    await page.evaluate(() => {
+      p.seek(2)
+      return p.audit().broken.length
+    }),
+  )
+})
+test("GPU • live substitutions crossfade unlike terms", async () => {
+  await show(scene("a=b", "z=b", { substitutions: { a: "z" } }))
+  assert.ok(
+    await page.evaluate(() => {
+      p.seek(1.9)
+      const el = document.querySelector('[data-flip="ly0"]')
+      return el.textContent === "z" && +el.style.opacity > 0 && +el.style.opacity < 1
+    }),
+  )
+})

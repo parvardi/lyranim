@@ -54,10 +54,20 @@ export const MorphShape = (m: Path, to: MorphInput | Path[], o?: Options) =>
     },
     o,
   )
-export function TransformMatchingTex(m: TextItem, to: string | TextItem, o?: Options) {
+export function TransformMatchingTex(
+  m: TextItem,
+  to: string | TextItem,
+  o?: Options & { trail?: boolean; substitutions?: Record<string, string> },
+) {
   const match = action(
     m,
-    { kind: "match", tex: typeof to === "string" ? to : to.value, pathArc: o?.pathArc },
+    {
+      kind: "match",
+      tex: typeof to === "string" ? to : to.value,
+      pathArc: o?.pathArc,
+      trail: o?.trail,
+      substitutions: o?.substitutions,
+    },
     o,
   )
   return typeof to === "string" ? match : AnimationGroup(match, MoveTo(m, to.at, o))

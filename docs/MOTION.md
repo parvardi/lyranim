@@ -20,3 +20,14 @@ For `hobbySpline`, choose `cyclic`, endpoint `curl`, a scalar `tension` or per-s
 `opticalMorph` normalizes winding, solves a continuous start shift, splits each curve at both sets of arc knots and adaptively subdivides cubic spans. For polygons with at most 4096 knot pairs, it minimizes the piecewise cubic integral over every phase interval. Denser outlines use a 256-sample cyclic search and continuous local refinement of the four best minima. The search uses flattened outlines for curved input. The crossing guard checks the linearly moving polygon at orientation events. It assumes simple contours and is limited by tessellation tolerance and floating-point precision. If the correspondence folds, it contracts and grows through a common point. Open-to-closed paths join their ends at completion. `morphComponents` supports multiple contours, partitions open strokes by destination lengths and grows extra closed components from a boundary vertex.
 
 Use `criticallyDampedSpring(position, velocity, target, elapsedSeconds, angularFrequency)` or a `SpringTrack` to keep the velocity when changing goals. During playback the player applies this solution to pointer drags and live slider changes. Paused edits and `player.setSlider(name, value, false)` are immediate. Use `player.playbackRate` for a positive time multiplier.
+
+## Selectable math in motion
+
+```ts
+const eq = tex(String.raw`\frac{a+b}{c}=d`, [480, 250], { size: 64 })
+yield TransformMatchingTex(eq, String.raw`a+b=c\cdot d`, { duration: 3, trail: true })
+```
+
+The parser reads the pinned KaTeX syntax tree and matches the largest identical groups before individual atoms. Repeated targets can depart from one source. Supply `substitutions: { a: "z" }` for renamed atoms or `pathArc` in radians for a specific path. A displayed fraction's denominator gets a separate lower lane by default. Explicit `{{...}}` and `\htmlId{...}{...}` retain v1 precedence. Macro-generated ranges are left alone. Unmapped material (including a fraction rule) fades. The original trust and expansion limits apply to both formulas.
+
+The player preflights DOM ranges including spacing and script sizes on mounting a static cue, refreshing after web fonts load. Preflight for a newly generated dynamic formula occurs on first encounter. Then each frame sets transform matrices and opacity on the same selectable text. Pausing keeps the current text live. At the endpoint the unobstructed KaTeX formula replaces the transition. Collision audits separately measure rendered boxes, including the in-flight terms.

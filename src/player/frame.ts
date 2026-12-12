@@ -1,3 +1,4 @@
+import { prepareTex } from "../tex/morph-v2.js"
 import { cubicData, measured } from "../geometry/arc-length.js"
 import { hexMix, type XY, add, scale, mix, sub, clamp, dist, arc, pathData } from "../math.js"
 import {
@@ -83,7 +84,7 @@ export function arrowHead(a: XY, b: XY, len = 10) {
     w: XY = [v[1] * 0.45, -v[0] * 0.45]
   return [add(o, w), b, sub(o, w)]
 }
-type Entry = { el: HTMLElement; item: TextItem; box: Box; flip?: ReturnType<typeof formula> }
+type Entry = { el: HTMLElement; item: TextItem; box: Box; scale: number; key: string }
 export class Frame {
   readonly root: HTMLElement
   readonly stage: SVGSVGElement
@@ -91,6 +92,7 @@ export class Frame {
   readonly notes: SVGSVGElement
   readonly uid = "ly" + serial++
   readonly macros: Record<string, string>
+  private sizes = new Map<string, XY>()
   private legacy?: HTMLElement
   private texts = new Map<number, { el: HTMLElement; signature: string }>()
   private pool: SVGPathElement[] = []
@@ -134,6 +136,16 @@ export class Frame {
     block.items.forEach((item, i) => {
       if (item.kind === "field") this.field(item, i)
     })
+    const prepare = () => {
+      this.sizes.clear()
+      for (const item of block.items)
+        if (item.kind === "tex") prepareTex(this.layer, item, this.macros)
+    }
+    prepare()
+    if (document.fonts.status === "loading")
+      void document.fonts.ready.then(() => {
+        if (this.root.isConnected) prepare()
+      })
     const legacy = block.items.find((i) => i.kind === "legacy")
     if (legacy?.kind === "legacy") this.legacy = this.prose(legacy.block)
   }
@@ -363,7 +375,11 @@ export class Frame {
           item.value,
           item.kind,
           item.effects?.filter((e) => e.start <= t),
-          active ? t : null,
+          !!active,
+          size,
+          item.weight,
+          item.tracking,
+          item.family,
         ])
         let record = this.texts.get(i)
         if (!record) {
@@ -371,7 +387,7 @@ export class Frame {
           this.texts.set(i, record)
         }
         const el = record.el
-        let flip: Entry["flip"]
+        let flip: ReturnType<typeof formula>
         if (record.signature !== sig) {
           record.signature = sig
           if (item.kind === "tex") flip = formula(el, item, t, this.macros)
@@ -400,7 +416,8 @@ export class Frame {
             (1 + 0.09 * pulse) +
             ")",
         })
-        this.entries.push({ el, item, box: boxAt(at, 0, 0), flip })
+        flip?.(root)
+        this.entries.push({ el, item, box: boxAt(at, 0, 0), key: sig, scale: 1 + 0.09 * pulse })
       }
     }
     for (const [i, v] of this.texts)
@@ -409,7 +426,22 @@ export class Frame {
         this.texts.delete(i)
       }
     if (this.barriersEnabled || links.length)
-      for (const entry of this.entries) entry.box = logicalBox(entry.el, root)
+      for (const entry of this.entries) {
+        // Size is independent of the frame's camera and absolute position.
+        // Batch the first reads after construction. No per-frame layout reads
+        // for matching, moving or pulsing the same formula.
+        let size = this.sizes.get(entry.key)
+        if (!size) {
+          const box = logicalBox(entry.el, root)
+          size = [box.w / entry.scale, box.h / entry.scale]
+          if (this.sizes.size >= 512) this.sizes.clear()
+          this.sizes.set(entry.key, size)
+        }
+        const w = size[0] * entry.scale,
+          h = size[1] * entry.scale
+        const factor = entry.item.align === "left" ? 0 : entry.item.align === "right" ? 1 : 0.5
+        entry.box = { x: entry.box.x - factor * w, y: entry.box.y - h / 2, w, h }
+      }
     const auto = this.entries.filter((x) => x.item.prefer)
     if (auto.length) {
       const result = solve(
@@ -428,11 +460,11 @@ export class Frame {
       )
       auto.forEach((e, i) => {
         const b = (e.box = result[i])
-        e.el.style.left = b.x + b.w / 2 + "px"
+        e.el.style.left =
+          b.x + b.w * (e.item.align === "left" ? 0 : e.item.align === "right" ? 1 : 0.5) + "px"
         e.el.style.top = b.y + b.h / 2 + "px"
       })
     }
-    for (const e of this.entries) e.flip?.(root)
     if (links.length) {
       const tokens = terms(this.layer, root)
       for (const link of links) {

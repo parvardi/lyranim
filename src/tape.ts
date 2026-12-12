@@ -63,7 +63,13 @@ export type Effect = Timing &
     | { kind: "along"; route: PathGeometry }
     | { kind: "morph"; to: PathGeometry[] }
     | { kind: "move"; to: XY; pathArc?: number }
-    | { kind: "match"; tex: string; pathArc?: number }
+    | {
+        kind: "match"
+        tex: string
+        pathArc?: number
+        trail?: boolean
+        substitutions?: Record<string, string>
+      }
     | { kind: "cancel"; ids: string[] }
   )
 export type Base = {
@@ -562,6 +568,18 @@ function validate(item: Item, nested = false) {
       (!Number.isFinite(e.pathArc) || Math.abs(e.pathArc) >= Math.PI * 2)
     )
       throw Error("Arc must be shorter than one turn")
+    if (
+      e.kind === "match" &&
+      ((e.trail != null && typeof e.trail !== "boolean") ||
+        (e.substitutions != null &&
+          (typeof e.substitutions !== "object" ||
+            Array.isArray(e.substitutions) ||
+            Object.keys(e.substitutions).length > 128 ||
+            Object.entries(e.substitutions).some(
+              ([k, v]) => !k || k.length > 256 || typeof v !== "string" || !v || v.length > 256,
+            ))))
+    )
+      throw Error("Invalid substitutions")
     if (
       e.kind === "match" &&
       (item.kind !== "tex" || typeof e.tex !== "string" || e.tex.length > 8192)
