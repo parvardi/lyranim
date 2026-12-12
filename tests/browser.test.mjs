@@ -202,6 +202,55 @@ test("worksheet • TeX and self-contained SVG preserve math", async () => {
   assert.ok(result.svg)
   assert.ok(result.font)
 })
+test("worksheet • a reopened SVG paints paths beneath transparent math", async () => {
+  await show(
+    tape(
+      L.path(
+        [
+          [60, 270],
+          [900, 270],
+        ],
+        { color: "cyan", width: 12 },
+      ),
+      L.tex("x", [480, 100]),
+    ),
+  )
+  const s = await page.evaluate(() => p.exportPage("svg"))
+  const preview = await page
+    .context()
+    .browser()
+    .newPage({ viewport: { width: 960, height: 540 } })
+  try {
+    await preview.route("http://sheet.local/", (route) =>
+      route.fulfill({ body: s, contentType: "image/svg+xml" }),
+    )
+    await preview.goto("http://sheet.local/")
+    await preview.evaluate(() => document.fonts.ready)
+    const png = await preview.screenshot()
+    const { stroke, text } = await page.evaluate(async (data) => {
+      const img = new Image()
+      img.src = "data:image/png;base64," + data
+      await img.decode()
+      const ctx = document.createElement("canvas").getContext("2d")
+      ctx.canvas.width = 960
+      ctx.canvas.height = 540
+      ctx.drawImage(img, 0, 0)
+      return {
+        stroke: [...ctx.getImageData(480, 270, 1, 1).data],
+        text: [...ctx.getImageData(450, 65, 60, 70).data].some((n) => n < 80),
+      }
+    }, png.toString("base64"))
+    assert.deepEqual(stroke, [0, 100, 123, 255])
+    assert.ok(text)
+  } finally {
+    await preview.close()
+  }
+})
+test("worksheet • TikZ retains cancellation marks on explicit terms", async () => {
+  await show(showcase[23])
+  const tex = await page.evaluate(() => p.exportPage("tex"))
+  assert.equal(tex.split("\\cancel{xy}").length - 1, 2)
+})
 test("worksheet • browser print PDF contains all frames", async () => {
   await show(showcase[2])
   let bytes

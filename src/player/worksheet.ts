@@ -1,6 +1,7 @@
 import { type State } from "../models.js"
 import { type LyranimTapeV1, type Stroke } from "../tape.js"
 import { Frame, html, svg } from "./frame.js"
+import { instrument } from "../tex/index.js"
 export function download(data: string, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }))
   const a = document.createElement("a")
@@ -15,6 +16,15 @@ function latexText(v: string) {
     (x) =>
       ({ "\\": "\\textbackslash{}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" })[x] ??
       "\\" + x,
+  )
+}
+function printedMath(el: HTMLElement) {
+  const ids = new Set(
+    [...el.querySelectorAll<HTMLElement>(".ly-cancel")].map((n) => n.dataset.term),
+  )
+  if (!ids.size || !el.dataset.formula) return el.dataset.latex
+  return instrument(el.dataset.formula).replace(/\\htmlId\{([\w-]+)\}/g, (_, id) =>
+    ids.has(id) ? "\\cancel" : "",
   )
 }
 function texPage(t: LyranimTapeV1, frames: Frame[]) {
@@ -117,7 +127,7 @@ function texPage(t: LyranimTapeV1, frames: Frame[]) {
     }
     for (const el of f.root.querySelectorAll<HTMLElement>(".ly-type")) {
       const body = el.dataset.latex
-        ? "$\\displaystyle " + el.dataset.latex + "$"
+        ? "$\\displaystyle " + printedMath(el) + "$"
         : latexText(el.textContent ?? "")
       const anchor = el.style.transform.startsWith("translate(0")
         ? "west"
@@ -181,6 +191,9 @@ async function vectorPage(frames: Frame[]) {
     const foreign = svg("foreignObject", layer, { width: 960, height: f.block.height })
     const div = html("div", "ly-frame", foreign)
     div.style.cssText = f.root.style.cssText
+    // The SVG rectangle is the paper. Only the math layer belongs above the paths.
+    div.style.background = "transparent"
+    div.style.setProperty("--paper", "#FAF8F3")
     div.append(f.layer.cloneNode(true))
     layer.append(f.notes.cloneNode(true))
     y += f.block.height
