@@ -98,3 +98,15 @@ From source, `npm run worksheets` builds a 36-page A4 landscape PDF plus 36 TeX 
 
 Use `lyranim from-manim input.py --scene MyScene -o tape.json`. A single `Scene` subclass needs no selector. The Python 3.9+ AST reader recognizes assignments, numeric constants, literal vectors, basic vector arithmetic, named directions and colours, `MathTex, Tex, Text, Dot, Line, Arrow, Polygon, Circle, Square`, `.move_to`, `.shift`, `.set_color`, `self.add`, `self.play` and `self.wait`. Animation calls include `Write, Create, FadeIn, FadeOut, Indicate, TransformMatchingTex` and `.animate.move_to` or `.animate.shift`. One Manim unit maps to 67.5 logical pixels. This is a constrained importer. Complex groups, arbitrary functions, updater code, loops and renderer-specific effects require porting. The importer never imports or runs the submitted Python module.
 
+## Check a v1 installation
+
+To compare with the exact published package, run the following from a checkout of this repository.
+
+```sh
+npm run compile
+mkdir -p output/v2
+npm pack lyranim@1.0.0 --ignore-scripts --pack-destination output/v2
+node scripts/check-v1.mjs
+```
+
+The check verifies npm's SHA-512 before importing any v1 module. It compares the names and JavaScript kinds at every public entry, compiles calls with the original parameter types under strict TypeScript, checks the old data types and instance members, parses the original example and gallery tapes and compares frame boxes after reverse seeks in both themes. The v2 player and stage add methods. A client with an exhaustive switch over every possible `Effect.kind` or `Model.type` should account for the new variants when it starts accepting v2 scenes. The check covers a v1 client calling v2. A player installed at v1 cannot render new v2 models.

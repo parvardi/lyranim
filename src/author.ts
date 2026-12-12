@@ -13,7 +13,7 @@ import {
 } from "./tape.js"
 
 type Action =
-  { target: Item; effect: Effect } | { run: (at: number, items: Item[]) => void; start: number }
+  { target: Item; effect: Effect } | { run(at: number, items: Item[]): void; start: number }
 export type Animation = { actions: Action[]; duration: number }
 type Options = { duration?: number; ease?: Ease; pathArc?: number }
 type EffectData = Effect extends infer E
