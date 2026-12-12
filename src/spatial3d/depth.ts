@@ -9,9 +9,9 @@ export class DepthBuffer {
   readonly width: number
   readonly height: number
   readonly scale: number
-  private readonly near: Float64Array
-  private readonly project: View["project"]
-  private readonly focal: number
+  readonly #near: Float64Array
+  readonly #project: View["project"]
+  readonly #focal: number
   constructor(
     stage: View,
     faces: Face[],
@@ -24,19 +24,19 @@ export class DepthBuffer {
     this.height = Math.ceil(height * scale)
     this.scale = scale
     if (this.width * this.height > 16777216) throw RangeError("Depth viewport budget exceeded")
-    this.near = new Float64Array(this.width * this.height).fill(-Infinity)
-    this.project = stage.project.bind({
+    this.#near = new Float64Array(this.width * this.height).fill(-Infinity)
+    this.#project = stage.project.bind({
       camera: { ...stage.camera },
       center: [...stage.center],
       zoom: stage.zoom,
     })
-    this.focal = stage.camera.projection === "perspective" ? stage.camera.focal : 0
+    this.#focal = stage.camera.projection === "perspective" ? stage.camera.focal : 0
     for (const { vertices } of faces) {
-      const v = vertices.map((p) => this.project(p))
+      const v = vertices.map((p) => this.#project(p))
       for (let i = 2; i < v.length; i++) {
         const tri = [v[0], v[i - 1], v[i]]
         const [a, b, c] = tri.map(({ p: [x, y] }): XY => [x * scale, y * scale])
-        const [z, u, w] = tri.map(({ depth }) => this.code(depth))
+        const [z, u, w] = tri.map(({ depth }) => this.#code(depth))
         const e = sub(b, a),
           f = sub(c, a),
           det = cross(e, f)
@@ -53,28 +53,28 @@ export class DepthBuffer {
               t = (dy * e[0] - dx * e[1]) / det
             if (s >= -1e-10 && t >= -1e-10 && s + t <= 1 + 1e-10) {
               const index = y * this.width + x
-              this.near[index] = Math.max(this.near[index], z + s * (u - z) + t * (w - z))
+              this.#near[index] = Math.max(this.#near[index], z + s * (u - z) + t * (w - z))
             }
           }
       }
     }
   }
-  private code(z: number) {
-    return this.focal ? 1 / (this.focal - z) : z
+  #code(z: number) {
+    return this.#focal ? 1 / (this.#focal - z) : z
   }
-  private read([x, y]: XY) {
+  #read([x, y]: XY) {
     const i = Math.floor(x * this.scale),
       j = Math.floor(y * this.scale)
     return i < 0 || i >= this.width || j < 0 || j >= this.height
       ? -Infinity
-      : this.near[j * this.width + i]
+      : this.#near[j * this.width + i]
   }
   depthAt(p: XY) {
-    const z = this.read(p)
-    return !this.focal || z === -Infinity ? z : this.focal - 1 / z
+    const z = this.#read(p)
+    return !this.#focal || z === -Infinity ? z : this.#focal - 1 / z
   }
   back(p: XYZ, bias = 1e-7) {
-    const q = this.project(p)
+    const q = this.#project(p)
     return q.depth + bias < this.depthAt(q.p)
   }
   /** Visit every crossed pixel boundary. Split again inside the cell if
@@ -84,14 +84,14 @@ export class DepthBuffer {
       result: VisibilitySpan[] = []
     if (!n)
       return [
-        { from: 0, to: 1, back: this.back(points[0], bias), points: [this.project(points[0]).p] },
+        { from: 0, to: 1, back: this.back(points[0], bias), points: [this.#project(points[0]).p] },
       ]
     for (let i = 0; i < n; i++) {
-      const a = this.project(points[i]),
-        b = this.project(points[i + 1])
-      const z = this.code(a.depth),
-        v = this.code(b.depth)
-      const time = (u: number) => (i + (this.focal ? (u * v) / lerp(z, v, u) : u)) / n
+      const a = this.#project(points[i]),
+        b = this.#project(points[i + 1])
+      const z = this.#code(a.depth),
+        v = this.#code(b.depth)
+      const time = (u: number) => (i + (this.#focal ? (u * v) / lerp(z, v, u) : u)) / n
       const edges: number[] = []
       for (let axis = 0; axis < 2; axis++) {
         const x = a.p[axis] * this.scale,
@@ -115,7 +115,7 @@ export class DepthBuffer {
         const l = t[j - 1],
           r = t[j],
           d = this.depthAt(mix(a.p, b.p, (l + r) / 2))
-        const h = d === -Infinity ? d : this.code(d - bias)
+        const h = d === -Infinity ? d : this.#code(d - bias)
         const s = (h - z) / (v - z)
         if (s > l && s < r) {
           emit(l, v > z)

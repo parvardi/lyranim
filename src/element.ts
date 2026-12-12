@@ -45,16 +45,16 @@ export function defineLyranim(styles?: PlayerStyles) {
       "loop",
       "captions",
     ]
-    private connected = false
-    private host?: HTMLDivElement
-    private instance?: Player
-    private input?: PlayerSource
-    private task?: AbortController
-    private inline?: MutationObserver
-    private pending?: Promise<Player>
-    private resume?: number
-    private mount() {
-      if (this.host) return this.host
+    #connected = false
+    #host?: HTMLDivElement
+    #instance?: Player
+    #input?: PlayerSource
+    #task?: AbortController
+    #inline?: MutationObserver
+    #pending?: Promise<Player>
+    #resume?: number
+    #mount() {
+      if (this.#host) return this.#host
       const root = styles ? this.attachShadow({ mode: "open" }) : this
       if (styles) {
         const doc = this.ownerDocument
@@ -71,21 +71,21 @@ export function defineLyranim(styles?: PlayerStyles) {
       const host = this.ownerDocument.createElement("div")
       host.setAttribute("part", "player")
       root.append(host)
-      return (this.host = host)
+      return (this.#host = host)
     }
     get player() {
-      return this.instance
+      return this.#instance
     }
     get ready() {
       return (
-        this.pending ??
+        this.#pending ??
         new Promise<Player>((resolve, reject) => {
           const controller = new AbortController()
           this.addEventListener(
             "lyranim-ready",
             () => {
               controller.abort()
-              resolve(this.instance!)
+              resolve(this.#instance!)
             },
             { signal: controller.signal },
           )
@@ -104,7 +104,7 @@ export function defineLyranim(styles?: PlayerStyles) {
       return this.getAttribute("src") ?? ""
     }
     set src(value: string) {
-      if (value && value === this.src && this.input !== undefined) {
+      if (value && value === this.src && this.#input !== undefined) {
         this.tape = undefined
         return
       }
@@ -112,22 +112,22 @@ export function defineLyranim(styles?: PlayerStyles) {
       else this.removeAttribute("src")
     }
     get tape() {
-      return this.input ?? this.instance?.tape
+      return this.#input ?? this.#instance?.tape
     }
     set tape(value: PlayerSource | undefined) {
-      if (value === this.input) return
-      this.input = value
-      this.resume = undefined
-      this.load()
+      if (value === this.#input) return
+      this.#input = value
+      this.#resume = undefined
+      this.#load()
     }
     get currentTime() {
-      return this.instance?.time ?? Number(this.getAttribute("time") ?? 0)
+      return this.#instance?.time ?? Number(this.getAttribute("time") ?? 0)
     }
     set currentTime(t: number) {
       this.seek(t)
     }
     get playbackRate() {
-      return this.instance?.playbackRate ?? Number(this.getAttribute("rate") ?? 1)
+      return this.#instance?.playbackRate ?? Number(this.getAttribute("rate") ?? 1)
     }
     set playbackRate(rate: number) {
       if (!(rate > 0 && Number.isFinite(rate))) throw RangeError("Invalid rate")
@@ -137,11 +137,11 @@ export function defineLyranim(styles?: PlayerStyles) {
       ;(await this.ready).play()
     }
     pause() {
-      this.instance?.pause()
+      this.#instance?.pause()
     }
     seek(t: number) {
       if (!Number.isFinite(t)) throw RangeError("Invalid time")
-      if (this.instance) this.instance.seek(t)
+      if (this.#instance) this.#instance.seek(t)
       else this.setAttribute("time", String(t))
     }
     connectedCallback() {
@@ -152,22 +152,22 @@ export function defineLyranim(styles?: PlayerStyles) {
         Reflect.deleteProperty(this, key)
         Reflect.set(this, key, value)
       }
-      this.connected = true
-      this.load()
+      this.#connected = true
+      this.#load()
     }
     disconnectedCallback() {
-      this.connected = false
-      this.resume = this.instance?.time
-      this.cleanup()
+      this.#connected = false
+      this.#resume = this.#instance?.time
+      this.#cleanup()
     }
     set mode(v: "scroll" | "cinema" | "classroom") {
       if (v) this.setAttribute("mode", v)
       else this.removeAttribute("mode")
     }
     get mode() {
-      return this.readMode() === "classroom" ? ("scroll" as const) : ("cinema" as const)
+      return this.#readMode() === "classroom" ? ("scroll" as const) : ("cinema" as const)
     }
-    private readMode() {
+    #readMode() {
       return this.getAttribute("mode") === "scroll" || this.getAttribute("mode") === "classroom"
         ? "classroom"
         : "cinema"
@@ -183,12 +183,12 @@ export function defineLyranim(styles?: PlayerStyles) {
     attributeChangedCallback(name: string, old: string | null, value: string | null) {
       if (old === value) return
       if (name === "src") {
-        this.input = undefined
-        this.resume = undefined
+        this.#input = undefined
+        this.#resume = undefined
       }
-      if (!this.connected) return
-      const p = this.instance
-      if (p && name === "mode") p.setMode(this.readMode())
+      if (!this.#connected) return
+      const p = this.#instance
+      if (p && name === "mode") p.setMode(this.#readMode())
       else if (p && name === "theme") p.setTheme(this.theme ?? p.tape.theme ?? "obsidian-cinema")
       else if (p && name === "time" && Number.isFinite(Number(value))) p.seek(Number(value))
       else if (
@@ -201,34 +201,34 @@ export function defineLyranim(styles?: PlayerStyles) {
       else if (p && name === "autoplay") value === null ? p.pause() : p.play()
       else if (name === "controls" || name === "captions")
         p?.setControls(this.getAttribute("controls") !== "false", this.hasAttribute("captions"))
-      else if (name === "src" || (p && name !== "loop")) this.load()
+      else if (name === "src" || (p && name !== "loop")) this.#load()
     }
-    private cleanup() {
-      this.inline?.disconnect()
-      this.task?.abort()
-      this.instance?.destroy()
-      this.instance = undefined
-      this.pending = undefined
+    #cleanup() {
+      this.#inline?.disconnect()
+      this.#task?.abort()
+      this.#instance?.destroy()
+      this.#instance = undefined
+      this.#pending = undefined
     }
-    private report(type: string, detail: unknown) {
+    #report(type: string, detail: unknown) {
       this.dispatchEvent(
         new CustomEvent("lyranim-" + type, { detail, bubbles: true, composed: true }),
       )
     }
-    private load() {
-      if (!this.connected) return
-      this.cleanup()
-      const host = this.mount()
+    #load() {
+      if (!this.#connected) return
+      this.#cleanup()
+      const host = this.#mount()
       host.replaceChildren()
       const inline = this.querySelector('script[type="application/json"]')?.textContent?.trim()
-      if (this.input == null && !this.src && !inline) {
-        this.inline = new MutationObserver(() => this.load())
-        this.inline.observe(this, { childList: true, subtree: true, characterData: true })
+      if (this.#input == null && !this.src && !inline) {
+        this.#inline = new MutationObserver(() => this.#load())
+        this.#inline.observe(this, { childList: true, subtree: true, characterData: true })
         return
       }
-      const task = (this.task = new AbortController())
+      const task = (this.#task = new AbortController())
       const initialize = async () => {
-        let data = this.input
+        let data = this.#input
         if (data == null && this.src) {
           const url = new URL(this.src, this.baseURI)
           if (!["https:", "http:", "blob:", "data:"].includes(url.protocol))
@@ -239,21 +239,21 @@ export function defineLyranim(styles?: PlayerStyles) {
           task.signal.throwIfAborted()
           data = /\.(tex|tikz)$/i.test(url.pathname) ? fromTikz(body) : body
         }
-        const time = this.resume ?? Number(this.getAttribute("time") ?? 0)
+        const time = this.#resume ?? Number(this.getAttribute("time") ?? 0)
         const rate = Number(this.getAttribute("rate") ?? 1)
-        this.resume = undefined
+        this.#resume = undefined
         if (!Number.isFinite(time) || !Number.isFinite(rate) || rate <= 0)
           throw RangeError("Invalid time or rate")
-        const p = (this.instance = player(host, data ?? inline, {
+        const p = (this.#instance = player(host, data ?? inline, {
           theme: this.theme,
-          mode: this.readMode(),
+          mode: this.#readMode(),
           controls: this.getAttribute("controls") !== "false",
           time,
           playbackRate: rate,
           captions: this.hasAttribute("captions"),
-          onTimeUpdate: (t) => this.report("timeupdate", t),
+          onTimeUpdate: (t) => this.#report("timeupdate", t),
           onEnd: () => {
-            this.report("ended", p)
+            this.#report("ended", p)
             if (this.hasAttribute("loop")) p.play()
           },
         }))
@@ -264,16 +264,16 @@ export function defineLyranim(styles?: PlayerStyles) {
         task.signal.throwIfAborted()
         p.seek(p.time)
         if (this.hasAttribute("autoplay")) p.play()
-        this.report("ready", p)
+        this.#report("ready", p)
         return p
       }
-      this.pending = initialize()
-      this.pending.catch((e) => {
+      this.#pending = initialize()
+      this.#pending.catch((e) => {
         if (task.signal.aborted) return
-        this.instance?.destroy()
-        this.instance = undefined
+        this.#instance?.destroy()
+        this.#instance = undefined
         host.textContent = "Unable to display scene. " + String(e)
-        this.report("error", e)
+        this.#report("error", e)
       })
     }
   }

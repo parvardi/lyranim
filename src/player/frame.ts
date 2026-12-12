@@ -117,13 +117,13 @@ export class Frame {
   readonly notes: SVGSVGElement
   readonly uid = "ly" + serial++
   readonly macros: Record<string, string>
-  private kinetic?: ReturnType<typeof kineticLayout>
-  private sizes = new Map<string, Metrics>()
-  private cueLinks: boolean
-  private proseMarks: Mark[] = []
+  #kinetic?: ReturnType<typeof kineticLayout>
+  #sizes = new Map<string, Metrics>()
+  #cueLinks: boolean
+  #proseMarks: Mark[] = []
   get marks() {
-    return this.proseMarks.concat(
-      this.entries.flatMap(({ box, scale, metric }) =>
+    return this.#proseMarks.concat(
+      this.#entries.flatMap(({ box, scale, metric }) =>
         metric!.marks.map((m) => ({
           id: m.id,
           x: box.x + scale * m.x,
@@ -133,9 +133,9 @@ export class Frame {
       ),
     )
   }
-  private legacy?: HTMLElement
-  private texts = new Map<number, { el: HTMLElement; signature: string }>()
-  private pool: {
+  #legacy?: HTMLElement
+  #texts = new Map<number, { el: HTMLElement; signature: string }>()
+  #pool: {
     el: SVGPathElement
     attrs: Record<string, string | number>
     index?: number
@@ -143,33 +143,30 @@ export class Frame {
     drag?: string
     ball?: string
   }[] = []
-  private ink: Barrier[] = []
-  private used = 0
-  private pathsClipped: string[] = []
-  private entries: Entry[] = []
+  #ink: Barrier[] = []
+  #used = 0
+  #pathsClipped: string[] = []
+  #entries: Entry[] = []
   time = 0
   get labels() {
-    return this.entries.map(({ el, item }) => ({ el, item }))
+    return this.#entries.map(({ el, item }) => ({ el, item }))
   }
-  private sourceIndex = 0
-  private span?: Primitive["sourceSpan"]
-  private source(el: SVGElement | HTMLElement) {
-    const key = String(this.sourceIndex)
+  #sourceIndex = 0
+  #span?: Primitive["sourceSpan"]
+  #source(el: SVGElement | HTMLElement) {
+    const key = String(this.#sourceIndex)
     if (el.dataset.item !== key) el.dataset.item = key
-    const range = this.span && this.span.start + ":" + this.span.end
+    const range = this.#span && this.#span.start + ":" + this.#span.end
     if (el.dataset.source !== range) {
       if (range) el.dataset.source = range
       else delete el.dataset.source
     }
   }
 
-  private barriersEnabled = false
-  private fills: { points: XY[]; fill: string; alpha: number }[] = []
-  private auditing = false
-  private fields = new Map<
-    ColorField,
-    { rows: string[][]; update?: (t: number, state: State) => void }
-  >()
+  #barriersEnabled = false
+  #fills: { points: XY[]; fill: string; alpha: number }[] = []
+  #auditing = false
+  #fields = new Map<ColorField, { rows: string[][]; update?: (t: number, state: State) => void }>()
   constructor(
     parent: HTMLElement,
     public tape: LyranimTapeV1,
@@ -185,7 +182,7 @@ export class Frame {
     this.root.style.setProperty("--ly-rewrite", themes[theme].emerald)
     this.root.style.setProperty("--ly-cancel", themes[theme].coral)
     this.root.style.setProperty("--ly-focus", themes[theme].amber)
-    this.cueLinks = tape.cues?.some((c) => c.action === "connect_terms_arrow") ?? false
+    this.#cueLinks = tape.cues?.some((c) => c.action === "connect_terms_arrow") ?? false
     this.macros = (tape.metadata?.continuity as { macros: Record<string, string> })?.macros ?? {}
     this.stage = svg("svg", this.root, { width: 960, height: block.height, "aria-hidden": "true" })
     const filter = svg("filter", svg("defs", this.stage), {
@@ -205,31 +202,31 @@ export class Frame {
     this.layer = html("div", "ly-layer", this.root)
     this.notes = svg("svg", this.root, { width: 960, height: block.height, class: "ly-notes" })
     block.items.forEach((item, i) => {
-      if (item.kind === "field") this.mountField(item, i, vectorFields)
+      if (item.kind === "field") this.#mountField(item, i, vectorFields)
     })
     const legacy = block.items.find((i) => i.kind === "legacy")
     const proseLayout = () => {
-      if (this.legacy && this.cueLinks)
-        this.proseMarks = terms(this.legacy, this.root).map((v) => localMark(v, 0, 0))
+      if (this.#legacy && this.#cueLinks)
+        this.#proseMarks = terms(this.#legacy, this.root).map((v) => localMark(v, 0, 0))
     }
     if (legacy?.kind === "legacy") {
-      this.legacy = this.prose(legacy.block)
-      this.legacy.addEventListener("toggle", proseLayout, true)
+      this.#legacy = this.#prose(legacy.block)
+      this.#legacy.addEventListener("toggle", proseLayout, true)
     }
     const prepare = () => {
       proseLayout()
-      this.sizes.clear()
+      this.#sizes.clear()
       for (const item of block.items)
         if (item.kind === "tex") prepareTex(this.layer, item, this.macros)
       const auto = block.items.some((p) => "prefer" in p && p.prefer)
       if (
-        !this.cueLinks &&
+        !this.#cueLinks &&
         !auto &&
         !block.items.some((p) => p.kind === "arrow" || (p.kind === "path" && p.dock))
       )
         return
       const labels = block.items.filter(isLabel)
-      const initial = this.measure(labels)
+      const initial = this.#measure(labels)
       if (
         auto &&
         block.items.some(
@@ -242,7 +239,7 @@ export class Frame {
           const k = p.effects?.some((e) => e.kind === "indicate") ? 1.09 : 1
           sizes.set(p, [box.w * k, box.h * k])
         }
-        this.kinetic = kineticLayout(
+        this.#kinetic = kineticLayout(
           block,
           tape.blocks[tape.blocks.indexOf(block) + 1]?.start ?? tape.duration,
           sizes,
@@ -255,7 +252,7 @@ export class Frame {
         if (this.root.isConnected) prepare()
       })
   }
-  private mountField(field: ColorField, index: number, vector: boolean) {
+  #mountField(field: ColorField, index: number, vector: boolean) {
     const {
       at: [x, y],
       width,
@@ -264,18 +261,18 @@ export class Frame {
       evolution,
     } = field
     const g = svg("g", this.stage, { opacity: field.opacity ?? 1 })
-    this.sourceIndex = index
-    this.span = field.sourceSpan
-    this.source(g)
+    this.#sourceIndex = index
+    this.#span = field.sourceSpan
+    this.#source(g)
     const surface: { rows: string[][]; update?: (t: number, state: State) => void } = { rows }
-    this.fields.set(field, surface)
-    if (!evolution) return this.field(field, index, g)
+    this.#fields.set(field, surface)
+    if (!evolution) return this.#field(field, index, g)
     let last = NaN
     let paint: (colors: string[][]) => void
     if (vector)
       paint = (colors) => {
         g.replaceChildren()
-        this.field({ ...field, rows: colors }, index, g)
+        this.#field({ ...field, rows: colors }, index, g)
       }
     else {
       const n = rows[0].length,
@@ -318,7 +315,7 @@ export class Frame {
       }
     }
   }
-  private field(field: ColorField, index: number, g: SVGGElement) {
+  #field(field: ColorField, index: number, g: SVGGElement) {
     const {
       at: [x, y],
       width,
@@ -348,7 +345,7 @@ export class Frame {
       })
     }
   }
-  private prose(b: LegacyBlock) {
+  #prose(b: LegacyBlock) {
     const el = html("div", "ly-prose", this.layer)
     rich(html("h3", "", el), b.title, this.macros)
     if (b.tikz) html("div", "", el).style.height = (b.diagramHeight ?? 300) + "px"
@@ -379,11 +376,11 @@ export class Frame {
     }
     return el
   }
-  private ballFills = new Map<string, string>()
-  private ball(color: string) {
-    const existing = this.ballFills.get(color)
+  #ballFills = new Map<string, string>()
+  #ball(color: string) {
+    const existing = this.#ballFills.get(color)
     if (existing) return existing
-    const id = this.uid + "ball" + this.ballFills.size
+    const id = this.uid + "ball" + this.#ballFills.size
     const g = svg("radialGradient", this.stage.firstElementChild!, { id, fx: 0.3, fy: 0.3 })
     for (const [offset, t] of [
       [0, 0.85],
@@ -396,31 +393,31 @@ export class Frame {
         "stop-color": hexMix(color, t > 0 ? "#FFFFFF" : "#000000", Math.abs(t)),
       })
     const paint = "url(#" + id + ")"
-    this.ballFills.set(color, paint)
+    this.#ballFills.set(color, paint)
     return paint
   }
-  private paint(pts: XY[], item: Path, k: number, alpha: number, color: string, id?: string) {
+  #paint(pts: XY[], item: Path, k: number, alpha: number, color: string, id?: string) {
     if (pts.length < 2 || alpha <= 0 || k <= 0) return
     const geometry = k < 1 ? drawnPath({ ...item, points: pts }, k) : item
     const visible = k < 1 ? geometry.points : pts
     const width = item.width ?? 2.5,
       fill = item.fill ? resolve(this.theme, item.fill) : "none"
-    if (this.auditing && fill !== "none")
-      this.fills.push({ points: visible, fill, alpha: alpha * (item.fillOpacity ?? 1) * k })
+    if (this.#auditing && fill !== "none")
+      this.#fills.push({ points: visible, fill, alpha: alpha * (item.fillOpacity ?? 1) * k })
     // Compare against our last paint, without reading the live DOM for
     // every attribute of every facet. A slot may change owner on any seek.
     const slot =
-      this.pool[this.used] ??
-      (this.pool[this.used] = {
+      this.#pool[this.#used] ??
+      (this.#pool[this.#used] = {
         el: svg("path", this.stage),
         attrs: {},
       })
-    this.used++
+    this.#used++
     const el = slot.el
-    if (slot.index !== this.sourceIndex || slot.span !== this.span) {
-      slot.index = this.sourceIndex
-      slot.span = this.span
-      this.source(el)
+    if (slot.index !== this.#sourceIndex || slot.span !== this.#span) {
+      slot.index = this.#sourceIndex
+      slot.span = this.#span
+      this.#source(el)
     }
     const ball = item.ball ? fill : undefined
     if (slot.ball !== ball) {
@@ -432,7 +429,7 @@ export class Frame {
       d: geometry.cubics?.length
         ? cubicData(geometry.cubics, geometry.closed)
         : pathData(visible, geometry.closed),
-      fill: item.ball ? this.ball(fill) : fill,
+      fill: item.ball ? this.#ball(fill) : fill,
       "fill-opacity": (item.fillOpacity ?? 1) * k,
       stroke: width ? color : "none",
       "stroke-width": width,
@@ -451,13 +448,13 @@ export class Frame {
       else delete el.dataset.drag
       el.style.pointerEvents = id ? "all" : ""
     }
-    if (this.barriersEnabled) {
+    if (this.#barriersEnabled) {
       if (width || item.fill) {
         for (const barrier of barriers(visible, width, k >= 1 && item.closed))
-          this.ink.push(barrier)
+          this.#ink.push(barrier)
         if (id || (item.fill && pts.length === 25)) {
           const a = mix(pts[0], pts[12], 0.5)
-          this.ink.push({ a, b: a, radius: dist(a, pts[0]) })
+          this.#ink.push({ a, b: a, radius: dist(a, pts[0]) })
         }
       }
       if (
@@ -469,11 +466,11 @@ export class Frame {
             y > this.block.height - width / 2 + 0.01,
         )
       )
-        this.pathsClipped.push("path " + this.used)
+        this.#pathsClipped.push("path " + this.#used)
     }
     if (item.arrow && visible.length > 1) {
       for (const head of arrowShapes(visible, width, item.tip, item.arrow === "both")) {
-        this.paint(
+        this.#paint(
           head.points,
           {
             kind: "path",
@@ -489,10 +486,10 @@ export class Frame {
       }
     }
     if (k < 1 && width > 0)
-      this.disc(visible.at(-1)!, Math.max(2, width * 1.25), item.color ?? "ink", alpha, true)
+      this.#disc(visible.at(-1)!, Math.max(2, width * 1.25), item.color ?? "ink", alpha, true)
   }
-  private disc(at: XY, r: number, color: Color, alpha: number, glow?: boolean, id?: string) {
-    this.paint(
+  #disc(at: XY, r: number, color: Color, alpha: number, glow?: boolean, id?: string) {
+    this.#paint(
       arc(at, r, 0, Math.PI * 2, 24),
       { kind: "path", points: [], fill: color, width: 0, glow, closed: true },
       1,
@@ -503,7 +500,7 @@ export class Frame {
   }
   // Measure all reachable label faces at mount, including text revealed
   // late in the scene. Generated labels use the same cache by typography.
-  private measure(labels: TextItem[], t?: number) {
+  #measure(labels: TextItem[], t?: number) {
     const keys = new Map<TextItem, string>()
     const pending = new Map<string, HTMLElement>()
     for (const p of labels) {
@@ -517,7 +514,7 @@ export class Frame {
           p.family,
           !!highlight?.length,
         ])
-        if (!this.sizes.has(key) && !pending.has(key)) {
+        if (!this.#sizes.has(key) && !pending.has(key)) {
           const el = html("span", "ly-type", this.layer)
           Object.assign(el.style, {
             visibility: "hidden",
@@ -544,24 +541,24 @@ export class Frame {
     for (const [key, el] of pending) {
       const { x, y, w, h } = logicalBox(el, this.root)
       const marks = terms(el, this.root).map((token) => localMark(token, x, y))
-      this.sizes.set(key, { w, h, marks })
+      this.#sizes.set(key, { w, h, marks })
     }
     if (pending.size) {
       if (document.fonts.status === "loading")
-        void document.fonts.ready.then(() => pending.forEach((_, key) => this.sizes.delete(key)))
+        void document.fonts.ready.then(() => pending.forEach((_, key) => this.#sizes.delete(key)))
       for (const el of pending.values()) el.remove()
     }
     const result = new Map<TextItem, Metrics>()
-    for (const [p, key] of keys) result.set(p, this.sizes.get(key)!)
+    for (const [p, key] of keys) result.set(p, this.#sizes.get(key)!)
     // Keep the current scene resident even in large blocks. Evict only old
     // generated values when a slider is producing unbounded new labels.
-    if (this.sizes.size > 512 && t !== undefined) {
+    if (this.#sizes.size > 512 && t !== undefined) {
       const active = new Set(keys.values())
-      for (const key of this.sizes.keys()) if (!active.has(key)) this.sizes.delete(key)
+      for (const key of this.#sizes.keys()) if (!active.has(key)) this.#sizes.delete(key)
     }
     return result
   }
-  private dockBoxes(raw: Primitive[], t: number, metrics: Map<TextItem, Metrics>, state: State) {
+  #dockBoxes(raw: Primitive[], t: number, metrics: Map<TextItem, Metrics>, state: State) {
     const boxes = new Map<string, Dock>()
     for (const p of raw) {
       if (!p.id) continue
@@ -586,17 +583,17 @@ export class Frame {
   render(t: number, state: State, notes: Stroke[] = [], audit = false) {
     this.time = t
     const { root, block, theme } = this
-    this.used = 0
-    this.fills = []
-    this.auditing = audit
-    this.ink = []
-    this.pathsClipped = []
-    this.entries = []
+    this.#used = 0
+    this.#fills = []
+    this.#auditing = audit
+    this.#ink = []
+    this.#pathsClipped = []
+    this.#entries = []
     const indices: number[] = [],
       raw = rawItems(this.tape, block, t, state, indices)
     for (const item of block.items) {
       if (item.kind === "field") {
-        this.fields.get(item)?.update?.(t, state)
+        this.#fields.get(item)?.update?.(t, state)
         if (
           clipped(
             { x: item.at[0], y: item.at[1], w: item.width, h: item.height },
@@ -604,18 +601,18 @@ export class Frame {
             block.height,
           )
         )
-          this.pathsClipped.push("field")
+          this.#pathsClipped.push("field")
         continue
       }
     }
 
-    this.barriersEnabled = audit
+    this.#barriersEnabled = audit
     const docked = raw.some((p) => p.kind === "path" && p.dock)
     const metrics =
-      this.cueLinks || docked || raw.some((p) => p.kind === "arrow" || (isLabel(p) && p.prefer))
-        ? this.measure(raw.filter(isLabel), t)
+      this.#cueLinks || docked || raw.some((p) => p.kind === "arrow" || (isLabel(p) && p.prefer))
+        ? this.#measure(raw.filter(isLabel), t)
         : new Map<TextItem, Metrics>()
-    const docks = docked ? this.dockBoxes(raw, t, metrics, state) : new Map<string, Dock>()
+    const docks = docked ? this.#dockBoxes(raw, t, metrics, state) : new Map<string, Dock>()
     const alive = new Set<number>()
     const links: {
       from: string
@@ -629,8 +626,8 @@ export class Frame {
     // Vector subdivision changes the path count. Keep formula identity independent of that count.
     let textIndex = -1
     for (const [j, item] of raw.entries()) {
-      this.sourceIndex = indices[j]
-      this.span = item.sourceSpan ?? block.items[this.sourceIndex].sourceSpan
+      this.#sourceIndex = indices[j]
+      this.#span = item.sourceSpan ?? block.items[this.#sourceIndex].sourceSpan
       if (item.kind === "tex" || item.kind === "text") textIndex++
       const i = textIndex
       const { alpha, draw, pulse, offset } = atTime(item, t)
@@ -638,7 +635,7 @@ export class Frame {
       const color = resolve(theme, item.color)
       if (item.kind === "dot") {
         const at = (item.id && state.points[item.id]) || add(item.at, offset)
-        this.disc(
+        this.#disc(
           at,
           (item.radius ?? 5) * (1 + pulse * 0.45) * draw,
           item.color ?? "ink",
@@ -652,7 +649,7 @@ export class Frame {
           paintLayers(
             pulse ? { ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse), glow: true } : p,
             draw,
-            (q, k) => this.paint(q.points, q, k, alpha, color),
+            (q, k) => this.#paint(q.points, q, k, alpha, color),
           )
         }
       } else if (item.kind === "arrow")
@@ -662,8 +659,8 @@ export class Frame {
           color: item.color ?? "amber",
           k: draw,
           alpha,
-          index: this.sourceIndex,
-          span: this.span,
+          index: this.#sourceIndex,
+          span: this.#span,
         })
       else {
         alive.add(i)
@@ -685,19 +682,19 @@ export class Frame {
           item.tracking,
           item.family,
         ])
-        let record = this.texts.get(i)
+        let record = this.#texts.get(i)
         if (!record) {
           // A newly revealed earlier line belongs before any later line that
           // survived the seek. Retain those nodes and their selection ranges.
           record = { el: html("span", "ly-type"), signature: "" }
-          const after = this.entries.at(-1)?.el ?? this.legacy
+          const after = this.#entries.at(-1)?.el ?? this.#legacy
           this.layer.insertBefore(record.el, after ? after.nextSibling : this.layer.firstChild)
-          this.texts.set(i, record)
+          this.#texts.set(i, record)
         }
         const el = record.el
         for (const e of item.effects ?? [])
-          if (e.kind === "match" && e.sourceSpan && e.start <= t) this.span = e.sourceSpan
-        this.source(el)
+          if (e.kind === "match" && e.sourceSpan && e.start <= t) this.#span = e.sourceSpan
+        this.#source(el)
         if (reasons.has(el) && !item.reason) {
           reasons.delete(el)
           delete el.dataset.reason
@@ -756,7 +753,7 @@ export class Frame {
         }
         const metric = flightMetrics(el) ?? metrics.get(item)
         if (metric) at[0] += (0.5 - anchor(item)) * metric.w * (item.reveal === "scale" ? scale : 1)
-        this.entries.push({
+        this.#entries.push({
           el,
           item,
           box: metric ? boxAt(at, metric.w * scale, metric.h * scale) : boxAt(at, 0, 0),
@@ -765,14 +762,14 @@ export class Frame {
         })
       }
     }
-    for (const [i, v] of this.texts)
+    for (const [i, v] of this.#texts)
       if (!alive.has(i)) {
         v.el.remove()
-        this.texts.delete(i)
+        this.#texts.delete(i)
       }
-    const auto = this.entries.filter((x) => x.item.prefer)
+    const auto = this.#entries.filter((x) => x.item.prefer)
     if (auto.length) {
-      const plan = this.kinetic
+      const plan = this.#kinetic
       const offsets =
         plan?.plan.clear && !Object.keys(state.points).length ? plan.offsets(t, state.params) : null
       const result =
@@ -791,7 +788,7 @@ export class Frame {
                 preserve: item.prefer === "avoid",
               })),
               layoutInk(raw, t, state, docks),
-              this.entries.filter((x) => !x.item.prefer).map((x) => x.box),
+              this.#entries.filter((x) => !x.item.prefer).map((x) => x.box),
               960,
               block.height,
             )
@@ -808,8 +805,8 @@ export class Frame {
     if (links.length) {
       const tokens = this.marks
       for (const link of links) {
-        this.sourceIndex = link.index
-        this.span = link.span
+        this.#sourceIndex = link.index
+        this.#span = link.span
         const a = tokens.find((v) => v.id === link.from),
           b = tokens.find((v) => v.id === link.to)
         if (a && b) {
@@ -822,7 +819,7 @@ export class Frame {
             margin = Math.max(
               30,
               Math.min(
-                ...this.entries
+                ...this.#entries
                   .filter((e) => e.box.y > Math.min(y, v) - 100 && e.box.y < Math.max(y, v) + 100)
                   .map((e) => e.box.x),
                 x,
@@ -835,7 +832,7 @@ export class Frame {
             ...arc([margin, v - r], Math.abs(r), Math.PI, (-dir * Math.PI) / 2, 12),
             [u, v],
           )
-          this.paint(
+          this.#paint(
             p,
             { kind: "path", points: p, color: link.color, width: 2, arrow: true },
             link.k,
@@ -845,7 +842,7 @@ export class Frame {
         }
       }
     }
-    while (this.pool.length > this.used) this.pool.pop()!.el.remove()
+    while (this.#pool.length > this.#used) this.#pool.pop()!.el.remove()
     this.annotate(t, notes)
   }
   annotate(t: number, notes: Stroke[]) {
@@ -856,10 +853,10 @@ export class Frame {
       if (!stroke) continue
       const { points } = stroke
       if (!/^#[\da-f]{6}$/i.test(s.color)) throw Error("Invalid ink")
-      if (this.barriersEnabled) {
-        this.ink.push(...barriers(points, s.width))
+      if (this.#barriersEnabled) {
+        this.#ink.push(...barriers(points, s.width))
         if (points.some((p) => clipped(boxAt(p, s.width, s.width), 960, this.block.height)))
-          this.pathsClipped.push("ink " + s.id)
+          this.#pathsClipped.push("ink " + s.id)
       }
       svg("path", this.notes, {
         d: pathData(points),
@@ -871,7 +868,7 @@ export class Frame {
     }
   }
   audit(): Report {
-    const boxes = this.entries.map((e) => {
+    const boxes = this.#entries.map((e) => {
       const b = logicalBox(e.el, this.root)
       for (const node of e.el.querySelectorAll("[data-flip],.ly-old")) {
         const q = logicalBox(node, this.root),
@@ -884,9 +881,9 @@ export class Frame {
       }
       return b
     })
-    const names = this.entries.map((x) => x.item.value)
-    if (this.legacy)
-      for (const el of this.legacy.querySelectorAll<HTMLElement>("h3,p,.ly-equation,summary")) {
+    const names = this.#entries.map((x) => x.item.value)
+    if (this.#legacy)
+      for (const el of this.#legacy.querySelectorAll<HTMLElement>("h3,p,.ly-equation,summary")) {
         if (el.closest("details:not([open])") && el.tagName !== "SUMMARY") continue
         const range = document.createRange()
         range.selectNodeContents(el)
@@ -902,10 +899,10 @@ export class Frame {
         })
         names.push(el.textContent?.slice(0, 40) ?? "prose")
       }
-    const result = collisions(boxes, this.ink, 960, this.block.height)
+    const result = collisions(boxes, this.#ink, 960, this.block.height)
     if (this.root.closest(".ly-cinema") && this.block.focus?.length) {
       const view = this.root.closest(".ly-viewport")!.getBoundingClientRect()
-      for (const el of [...this.entries.map((e) => e.el), ...this.pool.map((p) => p.el)]) {
+      for (const el of [...this.#entries.map((e) => e.el), ...this.#pool.map((p) => p.el)]) {
         const b = el.getBoundingClientRect()
         if (
           b.left < view.left - 0.1 ||
@@ -913,7 +910,7 @@ export class Frame {
           b.top < view.top - 0.1 ||
           b.bottom > view.bottom + 0.1
         )
-          this.pathsClipped.push("camera: " + el.tagName)
+          this.#pathsClipped.push("camera: " + el.tagName)
       }
     }
     const low: string[] = [],
@@ -921,7 +918,7 @@ export class Frame {
         (n) => n.dataset.broken!,
       )
     let minContrast = 21
-    for (const [i, { el, item }] of this.entries.entries()) {
+    for (const [i, { el, item }] of this.#entries.entries()) {
       const box = boxes[i],
         x = box.x + box.w / 2,
         y = box.y + box.h / 2
@@ -931,11 +928,11 @@ export class Frame {
           const u = (x - field.at[0]) / field.width,
             v = (y - field.at[1]) / field.height
           if (u >= 0 && v >= 0 && u <= 1 && v <= 1) {
-            const row = this.fields.get(field)!.rows[Math.round(v * (field.rows.length - 1))]
+            const row = this.#fields.get(field)!.rows[Math.round(v * (field.rows.length - 1))]
             paper = hexMix(paper, row[Math.round(u * (row.length - 1))], field.opacity ?? 1)
           }
         }
-      for (const { points, fill, alpha } of this.fills) {
+      for (const { points, fill, alpha } of this.#fills) {
         let inside = false
         for (let j = 0, l = points.length - 1; j < points.length; l = j++) {
           const [u, v] = points[j],
@@ -969,11 +966,11 @@ export class Frame {
     return {
       boxes,
       overlaps: result.overlaps.map((v) => v + " " + names[parseInt(v)]),
-      clipped: [...this.pathsClipped, ...result.clipped.map((i) => names[i])],
+      clipped: [...this.#pathsClipped, ...result.clipped.map((i) => names[i])],
       broken,
       contrast: low,
       minContrast,
-      strokes: this.ink.length,
+      strokes: this.#ink.length,
     }
   }
 }

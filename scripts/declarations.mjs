@@ -24,15 +24,19 @@ export async function declarations(files) {
   const symbols = table(root)
   const wrappers = new Map()
   for (const path of paths) {
-    const names = []
+    // Keep the value list in ESM namespace order. The adjacent .js and
+    // .d.ts files then share the same bytes in the gzip dictionary.
+    const names = [],
+      types = []
     for (const [name, sym] of table(path)) {
       if (symbols.get(name) !== sym) throw Error("Subpath type conflict " + path + " " + name)
-      names.push((sym.flags & ts.SymbolFlags.Value ? "" : "type ") + name)
+      if (sym.flags & ts.SymbolFlags.Value) names.push(name)
+      else types.push("type " + name)
     }
     wrappers.set(
       path,
       "export{" +
-        names.join(",") +
+        [...names.sort(), ...types.sort()].join(",") +
         '}from"' +
         (path.split("/").length === 3 ? "../" : "./") +
         'index.js";\n',

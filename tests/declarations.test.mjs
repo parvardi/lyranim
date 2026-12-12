@@ -31,3 +31,34 @@ test("declarations • TypeScript quick info includes units and syntax", () => {
   assert.match(doc("TransformMatchingTex"), /\{\{term\}\}.*radians/)
   assert.match(doc("toTikzTexMeasured"), /timestampMs/)
 })
+
+import { readFileSync } from "node:fs"
+import v1 from "./v1-exports.json" with { type: "json" }
+
+// Each facade must retain one copy of every value exposed by the root.
+// The adapter and the standalone showcase deliberately use the old .js entry.
+for (const spec of new Set([
+  ...Object.keys(v1),
+  "lyranim/morph",
+  "lyranim/proof",
+  "lyranim/tikz",
+  "lyranim/science",
+])) {
+  const entry = new URL(import.meta.resolve(spec))
+  if (!entry.pathname.endsWith(".mjs")) continue
+  test("declarations • " + spec + " has matching ESM and TypeScript exports", async () => {
+    const mod = await import(spec)
+    for (const [key, v] of Object.entries(mod)) assert.equal(v, L[key])
+    const old = new URL(entry.href.replace(/\.mjs$/, ".js"))
+    assert.equal(readFileSync(entry, "utf8"), readFileSync(old, "utf8"))
+    const dts = readFileSync(new URL(entry.href.replace(/\.mjs$/, ".d.mts")), "utf8")
+    assert.equal(dts, readFileSync(new URL(old.href.replace(/\.js$/, ".d.ts")), "utf8"))
+    assert.deepEqual(
+      dts
+        .slice(7, dts.indexOf("}"))
+        .split(",")
+        .filter((k) => !k.startsWith("type ")),
+      Object.keys(mod),
+    )
+  })
+}

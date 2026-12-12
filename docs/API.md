@@ -98,6 +98,10 @@ From source, `npm run worksheets` builds a 36-page A4 landscape PDF plus 36 TeX 
 
 Use `lyranim from-manim input.py --scene MyScene -o tape.json`. A single `Scene` subclass needs no selector. The Python 3.9+ AST reader recognizes assignments, numeric constants, literal vectors, basic vector arithmetic, named directions and colours, `MathTex, Tex, Text, Dot, Line, Arrow, Polygon, Circle, Square`, `.move_to`, `.shift`, `.set_color`, `self.add`, `self.play` and `self.wait`. Animation calls include `Write, Create, FadeIn, FadeOut, Indicate, TransformMatchingTex` and `.animate.move_to` or `.animate.shift`. One Manim unit maps to 67.5 logical pixels. This is a constrained importer. Complex groups, arbitrary functions, updater code, loops and renderer-specific effects require porting. The importer never imports or runs the submitted Python module.
 
+## Package entries
+
+Import by package name, for example `import { Point } from "lyranim/geometry"`. The root, the smaller entries and the CLI share a single implementation. The npm archive pairs the secondary ESM entries with matching TypeScript declarations (`.mjs` and `.d.mts`). An explicit entry remains for `lyranim/showcase`. Both `lyranim/dist/adapters/lyran-ai-v6` and the spelling with a final `.js` point to the original adapter location. In a source checkout, compiling also keeps the relative `dist/*/index.js` paths for local use.
+
 ## Check a v1 installation
 
 To compare with the exact published package, run the following from a checkout of this repository.

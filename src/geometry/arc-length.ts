@@ -124,7 +124,7 @@ export class ArcLengthLUT {
   readonly cubics?: Cubic[]
   readonly length: number
   readonly knots = [0]
-  private readonly cells: Interval[] = []
+  readonly #cells: Interval[] = []
   constructor(input: Curve | PathGeometry, closed = false) {
     let curve: Curve
     if (Array.isArray(input)) curve = input
@@ -136,7 +136,7 @@ export class ArcLengthLUT {
     let total = 0
     const push = (i: number, a: number, b: number, s: number) => {
       if (!Number.isFinite(s + total)) throw RangeError("Invalid length")
-      if (total + s > total) this.cells.push({ i, a, b, start: total, end: (total += s) })
+      if (total + s > total) this.#cells.push({ i, a, b, start: total, end: (total += s) })
     }
     if (isCubicChain(curve)) {
       const chain = curve.slice()
@@ -186,13 +186,13 @@ export class ArcLengthLUT {
     if (s <= 0 || !this.length) return { index: 0, u: 0 }
     if (s >= this.length) return { index: this.points.length - 2, u: 1 }
     let l = 0,
-      r = this.cells.length - 1
+      r = this.#cells.length - 1
     while (l < r) {
       const mid = (l + r) >>> 1
-      if (this.cells[mid].end < s) l = mid + 1
+      if (this.#cells[mid].end < s) l = mid + 1
       else r = mid
     }
-    const { i, a, b, start, end } = this.cells[l],
+    const { i, a, b, start, end } = this.#cells[l],
       c = this.cubics?.[i]
     let lo = a,
       hi = b,

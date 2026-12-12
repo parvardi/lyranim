@@ -2,7 +2,7 @@ import { build, transform } from "esbuild"
 import { minify } from "terser"
 import { declarations } from "./declarations.mjs"
 import { brotliCompressSync } from "node:zlib"
-import { chmod, readFile, writeFile } from "node:fs/promises"
+import { chmod, readFile, writeFile, copyFile } from "node:fs/promises"
 import { globSync } from "node:fs"
 import * as api from "../dist/index.js"
 import { embedStyles, notices } from "./standalone.mjs"
@@ -93,6 +93,14 @@ await Promise.all([
     footer: { js: "Lyranim.defineLyranim(" + JSON.stringify(embedStyles()) + ");" },
   }),
 ])
-for (const [file, wrapper] of wrappers) await writeFile(file, wrapper)
+for (const [file, wrapper] of wrappers) {
+  await writeFile(file, wrapper)
+  if (file === "dist/element.js" || file.startsWith("dist/adapters/")) continue
+  // Retain the original tsc paths for local importers. Ship the ESM
+  // facades as .mjs/.d.mts pairs, which npm groups by extension.
+  const base = file.slice(0, -3)
+  await writeFile(base + ".mjs", wrapper)
+  await copyFile(base + ".d.ts", base + ".d.mts")
+}
 if (!(await readFile("dist/showcase/index.js", "utf8")).includes('"../index.js"'))
   throw Error("Showcase must share the engine")

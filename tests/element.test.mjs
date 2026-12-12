@@ -495,3 +495,29 @@ test("Embed • pending requests survive configuration changes without a second 
   assert.equal(requests, 1)
   await p.close()
 })
+
+test("Embed • the host may use its own host, input and pending properties", async () => {
+  const p = await page("<div></div>")
+  try {
+    const state = await p.evaluate(async (t) => {
+      const el = document.createElement("lyranim-player")
+      el.host = "container"
+      el.input = "chapter"
+      el.pending = "review"
+      el.tape = t
+      document.body.append(el)
+      const player = await el.ready
+      player.seek(1.5)
+      return [
+        el.host,
+        el.input,
+        el.pending,
+        el.currentTime,
+        el.shadowRoot.querySelectorAll("[data-flip]").length,
+      ]
+    }, data)
+    assert.deepEqual(state, ["container", "chapter", "review", 1.5, 6])
+  } finally {
+    await p.close()
+  }
+})
