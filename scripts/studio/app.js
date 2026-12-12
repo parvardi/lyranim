@@ -1,0 +1,594 @@
+import * as L from "/engine.js"
+const $ = (id) => document.getElementById(id)
+const code = $("code"),
+  numbers = $("numbers"),
+  ink = $("highlight"),
+  preview = $("preview"),
+  scrub = $("scrub"),
+  theme = $("theme"),
+  rate = $("rate")
+const documents = {
+  tikz: String.raw`% Orthogonal projection
+% Drag A, B or P to move the triangle.
+\begin{tikzpicture}
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (7,1);
+  \coordinate (P) at (2.4,3.2);
+
+  \coordinate (H) at ($(A)!(P)!(B)$);
+
+  \draw[blue, thick, fill=blue,
+        fill opacity=0.08]
+    (A) -- (P) -- (B) -- cycle;
+  \draw[orange, thick, dashed]
+    (P) -- (H);
+  \fill[orange] (H) circle (0.05);
+
+  \node[left]  at (A) {$A$};
+  \node[right] at (B) {$B$};
+  \node[above] at (P) {$P$};
+  \node[below] at (H) {$H$};
+
+  \node[teal] at (3.5,-0.65)
+    {$PH \perp AB$};
+\end{tikzpicture}`,
+  ts: String.raw`// Run to enable live TypeScript.
+const size: number = 52
+const equation = L.tex(
+  "\\frac{a+b}{c}=d", [480,240],
+  {size}
+)
+const condition = L.tex(
+  "c\\ne 0", [480,390],
+  {color:"amber",size:26}
+)
+
+return L.scene("Clear the denominator",
+  function* () {
+    yield L.play(
+      L.Write(equation),
+      L.Write(condition)
+    )
+    yield L.wait(1)
+    yield L.TransformMatchingTex(
+      equation, "a+b=c\\cdot d",
+      {duration:2, pathArc:1.4}
+    )
+    yield L.wait(1)
+  }
+)`,
+  json: JSON.stringify(
+    {
+      version: 1,
+      title: "Orbit",
+      duration: 5,
+      blocks: [
+        {
+          id: "main",
+          start: 0,
+          height: 540,
+          items: [
+            L.ring([480, 270], 170, {
+              color: "violet",
+              effects: [{ kind: "create", start: 0, duration: 3 }],
+            }),
+            L.tex("e^{i\\theta}", [480, 270], { size: 52 }),
+          ],
+        },
+      ],
+    },
+    null,
+    2,
+  ),
+}
+const names = { ts: "algebra.ts", json: "orbit.json", tikz: "projection.tex" }
+let lang,
+  player,
+  serial = 0,
+  program = false,
+  source = "",
+  ranges = [],
+  active,
+  frame,
+  kernel,
+  workerReady,
+  request,
+  speeds = [],
+  updated = false,
+  frames = 0,
+  stamp = 0,
+  checked = -Infinity
+
+function status(text, problem = false) {
+  $("status").textContent = text
+  $("status").classList.toggle("problem", problem)
+  $("live").hidden = lang === "ts" || problem
+}
+function report(e) {
+  status(e.message || String(e), true)
+}
+function position() {
+  const s = code.value.slice(0, code.selectionStart)
+  $("position").textContent =
+    "Ln " + s.split("\n").length + "  Col " + (s.length - s.lastIndexOf("\n"))
+}
+function scroll() {
+  ink.scrollTop = numbers.scrollTop = code.scrollTop
+  ink.scrollLeft = code.scrollLeft
+}
+function colorize() {
+  const s = code.value
+  const re =
+    lang === "tikz"
+      ? /(%[^\n]*)|(\\[a-zA-Z]+)|(\$[^$\n]*\$)|(-?\d+\.?\d*)/g
+      : /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(\b(?:const|let|return|yield|function|number|true|false|export|default)\b)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(-?\b\d+\.?\d*)/g
+  const out = document.createDocumentFragment()
+  let i = 0
+  for (const m of s.matchAll(re)) {
+    const span = document.createElement(m[1] ? "small" : m[2] ? "em" : m[3] ? "b" : "u")
+    span.textContent = m[0]
+    out.append(s.slice(i, m.index), span)
+    i = m.index + m[0].length
+  }
+  out.append(s.slice(i) + "\n")
+  ink.replaceChildren(out)
+  numbers.textContent =
+    s
+      .split("\n")
+      .map((_, j) => j + 1)
+      .join("\n") + "\n"
+  position()
+  scroll()
+}
+
+// Match JSON ranges to object identity, including nested arrays and quoted braces.
+function jsonRanges(s, data) {
+  const map = new WeakMap(),
+    stack = []
+  for (const { 0: token, index } of s.matchAll(/"(?:\\.|[^"\\])*"|[{}[\],:]/g)) {
+    const top = stack.at(-1)
+    if (token === "[" || token === "{") {
+      const value = top ? top.value[top.key] : data
+      stack.push({ value, key: 0, start: index })
+    } else if (token === "]" || token === "}") {
+      const { value, start } = stack.pop()
+      if (value && typeof value === "object") map.set(value, [start, index + 1])
+    } else if (token === "," && Array.isArray(top?.value)) top.key++
+    else if (
+      token[0] === '"' &&
+      top &&
+      !Array.isArray(top.value) &&
+      /^\s*:/.test(s.slice(index + token.length))
+    )
+      top.key = JSON.parse(token)
+  }
+  return data.blocks.map((b) => b.items?.map((x) => map.get(x)) ?? [map.get(b)])
+}
+function range(el) {
+  const block = el.closest("[data-block]")?.dataset.block
+  if (!block) return
+  const item = +(el.dataset.item || 0)
+  if (lang === "json") return ranges[player.tape.blocks.findIndex((b) => b.id === block)]?.[item]
+  const pair = el.dataset.source?.split(":").map(Number)
+  return pair?.[1] <= source.length ? pair : undefined
+}
+function mark(el, select = false) {
+  active?.classList.remove("origin")
+  active = el
+  active?.classList.add("origin")
+  const pair = el && range(el)
+  numbers.querySelector("mark")?.replaceWith(numbers.querySelector("mark").textContent)
+  if (!pair || code.value !== source) return
+  const [start, end] = pair
+  const line = source.slice(0, start).split("\n").length
+  const list = numbers.textContent.split("\n")
+  list[line - 1] = "<mark>" + line + "</mark>"
+  numbers.innerHTML = list.join("\n")
+  if (select) {
+    code.focus({ preventScroll: true })
+    code.setSelectionRange(start, end)
+    code.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle(code).lineHeight))
+    code.scrollLeft = 0
+    scroll()
+    position()
+  }
+}
+function locate(e) {
+  if ($("inspect").getAttribute("aria-pressed") === "true")
+    return e.target.closest("[data-item],.ly-prose")
+}
+let down
+preview.addEventListener("pointerdown", (e) => (down = [locate(e), e.clientX, e.clientY]), true)
+preview.addEventListener("pointerup", (e) => {
+  if (
+    down?.[0] &&
+    Math.hypot(down[1] - e.clientX, down[2] - e.clientY) < 4 &&
+    (!getSelection().toString() || !preview.contains(getSelection().anchorNode))
+  )
+    mark(down[0], true)
+  down = null
+})
+preview.onpointerover = (e) => {
+  const el = locate(e)
+  if (el !== active && !e.buttons) mark(el)
+}
+preview.onpointerleave = () => {
+  if (document.activeElement !== code) mark()
+}
+$("inspect").onclick = () => {
+  const on = $("stage").classList.toggle("inspecting")
+  $("inspect").setAttribute("aria-pressed", String(on))
+  if (!on) mark()
+}
+function toCanvas() {
+  position()
+  if (!player || code.value !== source) return
+  const offset = code.selectionStart
+  mark(
+    [...preview.querySelectorAll("[data-item],.ly-prose")].find((el) => {
+      const pair = range(el)
+      return pair && pair[0] <= offset && offset < pair[1]
+    }),
+  )
+}
+code.onclick = code.onkeyup = toCanvas
+code.onscroll = scroll
+
+function seek(t) {
+  player?.pause()
+  player?.seek(t)
+  sync()
+}
+function play() {
+  if (player?.playing) player.pause()
+  else player?.play()
+  sync()
+}
+function sync() {
+  const on = player?.playing
+  $("play").setAttribute("aria-label", on ? "Pause" : "Play")
+  $("play")
+    .querySelector("path")
+    .setAttribute("d", on ? "M6 4h2v12H6ZM12 4h2v12h-2Z" : "M6 4v12l10-6Z")
+}
+function time(t) {
+  scrub.value = t
+  const f = t / Number(scrub.max) || 0
+  $("needle").style.left = f * 100 + "%"
+  $("time").textContent = t.toFixed(3) + " / " + Number(scrub.max).toFixed(2) + " s"
+  const v = speeds[Math.round(f * 500)] ?? 0
+  $("velocity").textContent = "Velocity  " + (v * Number(rate.value)).toFixed(2) + " / s"
+  updated = true
+}
+function timeline(tape) {
+  const { duration } = tape
+  scrub.max = duration
+  const keys = new Set([0, duration])
+  speeds = new Array(501).fill(0)
+  function cue(c) {
+    keys.add(c.start)
+    keys.add(c.start + c.duration)
+    for (
+      let i = Math.max(0, Math.ceil((c.start * 500) / duration));
+      i <= Math.min(500, ((c.start + c.duration) * 500) / duration);
+      i++
+    ) {
+      const t = (i * duration) / 500,
+        h = Math.min(0.0001, c.duration / 4000)
+      if (h)
+        speeds[i] = Math.max(
+          speeds[i],
+          Math.abs(L.progress(t + h, c) - L.progress(t - h, c)) / (2 * h),
+        )
+    }
+  }
+  for (const b of tape.blocks) {
+    keys.add(b.start)
+    b.focus?.forEach(cue)
+    for (const item of b.items) {
+      item.effects?.forEach(cue)
+      if (item.model?.type === "tikz") {
+        const spec = item.model
+        const { items } = L.compileTikz(spec.source, { ...spec, ...spec.timing })
+        for (const x of items) x.effects?.forEach(cue)
+      } else if (item.model) cue(item.model.timing)
+      else if (item.evolution) cue(item.evolution.timing)
+      else if (item.timing) cue(item.timing)
+    }
+  }
+  for (const c of tape.cues ?? []) for (const ms of [c.tStartMs, c.tEndMs]) keys.add(ms / 1000)
+  const peak = Math.max(0.001, ...speeds)
+  $("plot").firstElementChild.setAttribute(
+    "d",
+    "M0 50" +
+      speeds.map((v, i) => "L" + i + " " + (50 - (44 * v) / peak).toFixed(2)).join("") +
+      "V50Z",
+  )
+  $("ticks").replaceChildren(
+    ...[...keys]
+      .filter((t) => t >= 0 && t <= duration)
+      .sort((a, b) => a - b)
+      .map((t) => {
+        const b = document.createElement("button")
+        b.style.left = (100 * t) / duration + "%"
+        b.title = "Keyframe " + t.toFixed(3) + " s"
+        b.setAttribute("aria-label", b.title)
+        b.onclick = () => seek(t)
+        return b
+      }),
+  )
+}
+function hud(now) {
+  if (now - stamp > 500) {
+    $("fps").textContent = Math.round((1000 * frames) / (now - stamp)) + " FPS"
+    stamp = now
+    frames = 0
+  }
+  frames++
+  if (player && updated && now - checked > 220) {
+    checked = now
+    try {
+      const r = player.audit(),
+        issues = $("issues")
+      const list = ["overlaps", "clipped", "broken", "contrast"].flatMap((k) =>
+        r[k].map((x) => k + " · " + x),
+      )
+      issues.textContent = list.length
+        ? list.length + " issue" + (list.length === 1 ? "" : "s")
+        : "0 collisions"
+      issues.title = list.join("\n") || "No overlaps, clipping, math errors or contrast issues"
+      issues.classList.toggle("problem", !!list.length)
+    } catch (e) {
+      report(e)
+    }
+    updated = false
+  }
+  requestAnimationFrame(hud)
+}
+requestAnimationFrame(hud)
+scrub.oninput = () => seek(+scrub.value)
+rate.onchange = () => {
+  if (player) {
+    player.playbackRate = +rate.value
+    time(player.time)
+  }
+}
+theme.onchange = () => player?.setTheme(theme.value)
+$("play").onclick = play
+$("prev").onclick = () => seek((player?.time ?? 0) - 1 / 60)
+$("next").onclick = () => seek((player?.time ?? 0) + 1 / 60)
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault()
+    $("save").click()
+    return
+  }
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && lang === "ts") {
+    $("run").click()
+    return
+  }
+  if (e.target.closest("textarea,button,input,select,[role=dialog]")) return
+  if (e.key === " " && e.target.closest(".ly-viewport")) {
+    queueMicrotask(sync)
+    return
+  }
+  const btn = { " ": "play", ",": "prev", ".": "next" }[e.key]
+  if (btn) {
+    e.preventDefault()
+    $(btn).click()
+  }
+})
+
+async function send(path, data) {
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  })
+  const body = await r.text()
+  if (!r.ok) throw Error(body)
+  return body
+}
+function stop() {
+  frame?.remove()
+  frame = workerReady = undefined
+  request?.reject(Error("Canceled"))
+  request = undefined
+}
+window.addEventListener("message", ({ source: from, data }) => {
+  if (!frame || from !== frame.contentWindow || !request || data?.id !== request.id) return
+  if (data.error) request.reject(Error(data.error))
+  else request.resolve(data.tape)
+  request = undefined
+  if (data.fatal) stop()
+})
+async function run(source, id) {
+  kernel ??= fetch("/kernel").then((r) => r.json())
+  if (!frame) {
+    frame = document.createElement("iframe")
+    frame.sandbox.add("allow-scripts")
+    frame.hidden = true
+    frame.src = "/sandbox"
+    workerReady = new Promise((resolve) => (frame.onload = () => resolve()))
+    document.body.append(frame)
+  }
+  const [code, assets] = await Promise.all([send("/strip", { source }), kernel, workerReady])
+  if (id !== serial) return
+  const init = !frame.dataset.loaded
+  frame.dataset.loaded = "1"
+  request?.reject(Error("Superseded"))
+  return new Promise((resolve, reject) => {
+    request = { id, resolve, reject }
+    frame.contentWindow.postMessage({ kernel: init ? assets : undefined, code, id }, "*")
+  })
+}
+
+let first = true
+async function refresh() {
+  const start = performance.now(),
+    id = ++serial,
+    s = code.value
+  documents[lang] = s
+  colorize()
+  if (lang === "ts" && !program) {
+    status("Run to enable live preview")
+    return
+  }
+  try {
+    let tape,
+      spans = []
+    if (lang === "ts") {
+      const data = await run(s, id)
+      if (id !== serial) return
+      tape = L.parseTape(data)
+    } else if (lang === "tikz") tape = L.fromTikz(s, { title: names.tikz })
+    else {
+      const data = JSON.parse(s)
+      tape = L.adaptTape(data)
+      spans = jsonRanges(s, data)
+    }
+    if (first && tape.theme) theme.value = tape.theme
+    const resume = !first && player?.playing
+    const t = first ? tape.duration : Math.min(player.time, tape.duration)
+    // Mount in a connected, same-size container. A parse or layout failure
+    // leaves the last valid preview available for comparison.
+    const holder = document.createElement("div")
+    preview.append(holder)
+    let next
+    try {
+      next = L.player(holder, tape, {
+        theme: theme.value,
+        mode: "cinema",
+        time: t,
+        playbackRate: +rate.value,
+        onTimeUpdate: time,
+        onEnd: sync,
+      })
+      timeline(tape)
+      await next.ready
+    } catch (e) {
+      next?.destroy()
+      holder.remove()
+      throw e
+    }
+    if (id !== serial) {
+      next.destroy()
+      holder.remove()
+      return
+    }
+    const old = player?.root.parentElement
+    player?.destroy()
+    old?.remove()
+    player = next
+    first = false
+    ranges = spans
+    source = s
+    if (resume) player.play()
+    sync()
+    time(t)
+    const ms = performance.now() - start
+    status("Preview updated in " + ms.toFixed(1) + " ms")
+    document.dispatchEvent(new CustomEvent("lyranim-preview", { detail: { ms, lang, id } }))
+  } catch (e) {
+    if (id === serial) report(e)
+  }
+}
+code.oninput = refresh
+code.onkeydown = (e) => {
+  if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault()
+    code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end")
+    refresh()
+  }
+}
+function select(langName) {
+  lang = langName
+  program = false
+  first = true
+  player?.destroy()
+  player = undefined
+  active = undefined
+  source = ""
+  preview.replaceChildren()
+  $("issues").textContent = ""
+  $("issues").classList.remove("problem")
+  stop()
+  for (const el of $("langs").children)
+    el.setAttribute("aria-pressed", String(el.dataset.lang === lang))
+  $("filename").textContent = names[lang]
+  $("run").hidden = lang !== "ts"
+  $("run").textContent = "Run"
+  code.value = documents[lang]
+  code.setSelectionRange(0, 0)
+  code.scrollTop = code.scrollLeft = 0
+  refresh()
+}
+$("run").onclick = () => {
+  if (lang !== "ts") return
+  program = true
+  $("run").textContent = "Re-run"
+  refresh()
+}
+$("langs").onclick = (e) => {
+  if (e.target.dataset.lang && e.target.dataset.lang !== lang) select(e.target.dataset.lang)
+}
+$("open").onchange = async (e) => {
+  const f = e.target.files[0]
+  if (f)
+    load({
+      lang: /\.ts$/i.test(f.name) ? "ts" : /\.(tex|tikz)$/i.test(f.name) ? "tikz" : "json",
+      source: await f.text(),
+      name: f.name,
+    })
+  e.target.value = ""
+}
+function load(project) {
+  if (project) {
+    documents[project.lang] = project.source
+    names[project.lang] = project.name
+  }
+  select(project?.lang || "tikz")
+}
+$("exports").onclick = async (e) => {
+  if (!player || !e.target.matches("button")) return
+  try {
+    const ext = e.target.textContent.toLowerCase()
+    const { tape, time, state, notes } = player,
+      options = { time, state, notes, theme: theme.value }
+    const result =
+      ext === "html"
+        ? await send("/html", { tape, options })
+        : ext === "tex"
+          ? await L.toTikzTexMeasured(tape, time * 1000, options)
+          : ext === "svg"
+            ? await L.toSVG(tape, time * 1000, options)
+            : JSON.stringify({ ...tape, theme: theme.value }, null, 2)
+    download(tape.title.replace(/\W+/g, "-") + "." + ext, result)
+  } catch (e) {
+    report(e)
+  }
+}
+function download(name, result) {
+  const link = document.createElement("a")
+  link.href = URL.createObjectURL(new Blob([result], { type: "application/octet-stream" }))
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  status("Saved " + link.download)
+}
+$("save").onclick = () => download(names[lang], code.value)
+const split = $("split")
+function resize(v) {
+  const x = Math.min(80, Math.max(20, v))
+  split.setAttribute("aria-valuenow", String(Math.round(x)))
+  split.parentElement.style.setProperty("--split", x + "%")
+}
+split.onpointerdown = (e) => split.setPointerCapture(e.pointerId)
+split.onpointermove = (e) => {
+  if (split.hasPointerCapture(e.pointerId)) resize((100 * e.clientX) / innerWidth)
+}
+split.onkeydown = (e) => {
+  if (["ArrowLeft", "ArrowRight"].includes(e.key))
+    resize(+split.getAttribute("aria-valuenow") + (e.key === "ArrowLeft" ? -2 : 2))
+}
+load(await (await fetch("/project")).json())

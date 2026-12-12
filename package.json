@@ -24,6 +24,8 @@
     "scripts/browser.mjs",
     "scripts/standalone.mjs",
     "scripts/video.mjs",
+    "scripts/studio.mjs",
+    "scripts/studio/",
     "scripts/lyranim.mjs",
     "scripts/manim.py",
     "gallery/public/KaTeX-FONTS.txt",
@@ -62,6 +64,7 @@
     "prebuild": "node scripts/playground-build.mjs",
     "preaudit": "npm run compile",
     "check:dev": "node scripts/check-dev.mjs",
+    "benchmark:studio": "npm run compile && node scripts/benchmark-studio.mjs",
     "benchmark": "npm run compile && node scripts/benchmark.mjs",
     "worksheets": "npm run compile && node scripts/worksheets.mjs"
   },

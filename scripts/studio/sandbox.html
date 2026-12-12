@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Isolated TypeScript preview</title>
+<script>
+  // This frame has an opaque origin. Its CSP admits only local blobs, with
+  // no network, storage or parent DOM access. Only this worker runs author JS.
+  let worker, timer, latest
+  function finish(data) {
+    clearTimeout(timer)
+    parent.postMessage(data, "*")
+  }
+  function moduleURL(code) {
+    return URL.createObjectURL(new Blob([code], { type: "text/javascript" }))
+  }
+  onmessage = ({ data, source }) => {
+    if (source !== parent) return
+    const { kernel, id, code } = data
+    if (kernel) {
+      const [katex, engine, program] = kernel
+      const renderer = moduleURL(katex + "\nexport default self.katex")
+      const api = moduleURL(engine.replaceAll(/from\s*["']katex["']/g, 'from"' + renderer + '"'))
+      worker = new Worker(moduleURL('const engine=import("' + api + '");\n' + program))
+      worker.onmessage = (e) => {
+        if (e.data?.id === latest) finish(e.data)
+      }
+      worker.onerror = (e) =>
+        finish({ id: latest, error: e.message || "Worker error", fatal: true })
+    }
+    latest = id
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      worker.terminate()
+      finish({ id, error: "Execution exceeded 3 seconds", fatal: true })
+    }, 3000)
+    worker.postMessage({ id, code })
+  }
+</script>

@@ -217,7 +217,9 @@ export class Frame {
       evolution,
     } = field
     const g = svg("g", this.stage, { opacity: field.opacity ?? 1 })
-    g.dataset.item = String(index)
+    this.sourceIndex = index
+    this.span = field.sourceSpan
+    this.source(g)
     const surface: { rows: string[][]; update?: (t: number, state: State) => void } = { rows }
     this.fields.set(field, surface)
     if (!evolution) return this.field(field, index, g)

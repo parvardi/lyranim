@@ -11,7 +11,15 @@ function sceneFile(path) {
   const body = readFileSync(path === "-" ? 0 : path, "utf8")
   return /\.(tex|tikz)$/i.test(path) ? fromTikz(body) : adaptTape(JSON.parse(body))
 }
-if (["export", "to-tikz", "bundle-html", "render-video"].includes(command) && file) {
+if (command === "studio") {
+  const args = process.argv.slice(3)
+  const { studio } = await import("./studio.mjs")
+  await studio({
+    file: file?.startsWith("--") ? undefined : file,
+    port: args.includes("--port") ? Number(args[args.indexOf("--port") + 1]) : undefined,
+    open: args.includes("--open") || (!!process.stdout.isTTY && !args.includes("--no-open")),
+  })
+} else if (["export", "to-tikz", "bundle-html", "render-video"].includes(command) && file) {
   const output = flags.includes("-o") ? flag("-o") : undefined
   const format =
     command === "bundle-html"
@@ -270,7 +278,7 @@ if (["export", "to-tikz", "bundle-html", "render-video"].includes(command) && fi
   }
 } else {
   console.log(
-    "lyranim export scene.json|diagram.tex -o frame.tex|svg|html|json|mp4|webm [--time seconds] [--theme name] [--transparent]\nlyranim render-video scene.json -o film.mp4|webm [--fps 60] [--from seconds] [--to seconds] [--png]\nlyranim bundle-html scene.json|diagram.tex [-o lesson.html] [--mode cinema|scroll] [--autoplay] [--no-controls]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
+    "lyranim studio [lesson.ts|tape.json|diagram.tex] [--port 4477] [--no-open]\nlyranim export scene.json|diagram.tex -o frame.tex|svg|html|json|mp4|webm [--time seconds] [--theme name] [--transparent]\nlyranim render-video scene.json -o film.mp4|webm [--fps 60] [--from seconds] [--to seconds] [--png]\nlyranim bundle-html scene.json|diagram.tex [-o lesson.html] [--mode cinema|scroll] [--autoplay] [--no-controls]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
   )
   if (command && command !== "--help") process.exitCode = 1
 }

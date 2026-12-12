@@ -1,0 +1,221 @@
+import { test, before, after } from "node:test"
+import assert from "node:assert/strict"
+import { chromium } from "playwright"
+import { readFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { once } from "node:events"
+import { studio } from "../scripts/studio.mjs"
+import { parseTape } from "lyranim"
+
+let server, browser, url
+before(async () => {
+  server = await studio({ port: 0 })
+  url = "http://127.0.0.1:" + server.address().port
+  browser = await chromium.launch()
+})
+after(async () => {
+  await browser?.close()
+  server?.close()
+})
+async function visit(fn, lang = "tikz") {
+  const page = await browser.newPage({ viewport: { width: 1340, height: 840 } })
+  page.setDefaultTimeout(9500)
+  const errors = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  try {
+    await page.goto(url)
+    await page.waitForSelector("#preview [data-latex]")
+    if (lang !== "tikz") await page.locator("[data-lang=" + lang + "]").click()
+    await fn(page)
+    assert.deepEqual(errors, [])
+  } finally {
+    await page.close()
+  }
+}
+const selected = (p) =>
+  p.locator("#code").evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd))
+const setTime = (p, t) =>
+  p.locator("#scrub").evaluate((s, t) => {
+    s.value = t
+    s.dispatchEvent(new Event("input"))
+  }, t)
+const time = (p) => p.locator("#scrub").evaluate((el) => el.valueAsNumber)
+const waitForStatus = (p, word) =>
+  p.waitForFunction((word) => document.querySelector("#status").textContent.includes(word), word)
+
+test("Studio • CLI opens only the named project and honors ephemeral ports", async () => {
+  const cli = spawn(process.execPath, [
+    "scripts/lyranim.mjs",
+    "studio",
+    "examples/projection.tex",
+    "--port",
+    "0",
+    "--no-open",
+  ])
+  try {
+    const [out] = await once(cli.stdout, "data")
+    const local = String(out).match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
+    const project = await (await fetch(local + "project")).json()
+    assert.equal(project.lang, "tikz")
+    assert.equal(project.source, readFileSync("examples/projection.tex", "utf8"))
+  } finally {
+    cli.kill()
+    await once(cli, "exit")
+  }
+})
+test("Studio • asset whitelist, origin and sandbox policies", async () => {
+  assert.equal((await fetch(url + "/package.json")).status, 404)
+  assert.equal(
+    (await fetch(url + "/project", { headers: { origin: "https://example.org" } })).status,
+    403,
+  )
+  assert.equal((await fetch(url + "/strip", { method: "POST", body: "{}" })).status, 403)
+  const r = await fetch(url + "/sandbox")
+  assert.match(r.headers.get("content-security-policy"), /default-src 'none'/)
+  assert.doesNotMatch((await fetch(url)).headers.get("content-security-policy"), /unsafe-eval/)
+})
+test("Studio • reverse inspect TikZ vertices, curves and native math", () =>
+  visit(async (p) => {
+    await p.locator('[data-latex="A"]').click()
+    assert.match(await selected(p), /^\\node\[left\].*\$A\$/)
+    await p.locator("[data-drag=P]").click()
+    assert.match(await selected(p), /^\\coordinate \(P\) at/)
+    const [x, y] = await p
+      .locator("path[data-source]")
+      .first()
+      .evaluate((path) => {
+        const q = path.getPointAtLength(100).matrixTransform(path.getScreenCTM())
+        return [q.x, q.y]
+      })
+    await p.mouse.click(x, y)
+    assert.match(await selected(p), /^\\draw\[blue/)
+    await p.locator("#code").evaluate((el) => {
+      const i = el.value.indexOf("node[right]")
+      el.setSelectionRange(i, i)
+      el.dispatchEvent(new Event("keyup"))
+    })
+    assert.equal(await p.locator(".origin").getAttribute("data-latex"), "B")
+    await p.locator("#inspect").click()
+    assert.equal(await p.locator(".origin").count(), 0)
+  }))
+test("Studio • velocity, keyframes, stepping, rate, theme, HUD", () =>
+  visit(async (p) => {
+    assert.ok((await p.locator("#ticks button").count()) >= 5)
+    await p.locator("#ticks button").first().click()
+    assert.equal(await time(p), 0)
+    await p.locator("#next").click()
+    assert.ok(Math.abs((await time(p)) - 1 / 60) < 1e-8)
+    await p.locator("#stage").click({ position: { x: 5, y: 5 } })
+    await p.keyboard.press(",")
+    assert.equal(await time(p), 0)
+    await p.keyboard.press(".")
+    assert.ok(Math.abs((await time(p)) - 1 / 60) < 1e-8)
+    await setTime(p, 0.75)
+    assert.match(await p.locator("#velocity").textContent(), /1\.25/)
+    await p.selectOption("#rate", "2")
+    assert.match(await p.locator("#velocity").textContent(), /2\.50/)
+    await p.locator("#play").click()
+    await p.waitForFunction(() => +document.querySelector("#scrub").value > 1)
+    await p.locator("#play").click()
+    await p.selectOption("#theme", "warm-monograph")
+    assert.equal(
+      await p.locator(".ly-frame").evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(250, 248, 243)",
+    )
+    await p.waitForFunction(() => document.querySelector("#fps").textContent.includes("FPS"))
+    assert.equal(await p.locator("#issues").textContent(), "0 collisions")
+  }))
+test("Studio • JSON ranges survive escaped strings, a failed parse and repeated labels", () =>
+  visit(async (p) => {
+    const q = { kind: "tex", value: "a_{1}", at: [150, 200], size: 32 }
+    const tape = {
+      version: 1,
+      title: '"}:]',
+      duration: 3,
+      blocks: [{ id: "first", start: 0, height: 540, items: [q, { ...q, at: [450, 200] }] }],
+    }
+    const src = JSON.stringify(tape)
+    await p.fill("#code", src)
+    await p.locator("[data-latex]").nth(1).click()
+    assert.deepEqual(JSON.parse(await selected(p)), tape.blocks[0].items[1])
+    await p.fill("#code", src.slice(0, -1))
+    await p.waitForSelector("#status.problem")
+    assert.equal(await p.locator("[data-latex]").count(), 2)
+    tape.blocks[0].items[1].at = q.at
+    await p.fill("#code", JSON.stringify(tape))
+    await p.waitForSelector("#issues.problem")
+    assert.match(await p.locator("#issues").getAttribute("title"), /overlaps/)
+  }, "json"))
+test("Studio • TypeScript is opt-in and source spans follow active and reversed matches", () =>
+  visit(async (p) => {
+    assert.equal(await p.locator("iframe").count(), 0)
+    await p.locator("#run").click()
+    await p.waitForSelector("#preview [data-latex]")
+    await p.locator("[data-latex]").first().click()
+    assert.match(await selected(p), /^L\.TransformMatchingTex\(.*c\\\\cdot d/s)
+    await setTime(p, 1)
+    await p.locator("[data-latex]").first().click()
+    assert.match(await selected(p), /^L\.tex\(.*frac/s)
+    const src = await p.inputValue("#code")
+    await p.fill(
+      "#code",
+      src.replace("return L.scene", "export default L.scene").replace("52", "40"),
+    )
+    await p.waitForFunction(() => document.querySelector("[data-latex]").style.fontSize === "40px")
+    assert.equal(await time(p), 1)
+  }, "ts"))
+test("Studio • worker program has no page or server access and runaway code can be replaced", () =>
+  visit(async (p) => {
+    const requests = []
+    p.on("request", (r) => {
+      if (r.url().endsWith("/worker-probe")) requests.push(r.url())
+    })
+    await p.fill(
+      "#code",
+      'fetch("' +
+        url +
+        '/worker-probe").catch(()=>{});throw Error(typeof document+" "+typeof process+" "+typeof localStorage)',
+    )
+    await p.locator("#run").click()
+    await waitForStatus(p, "undefined undefined undefined")
+    assert.deepEqual(requests, [])
+    await p.fill("#code", "while(true){}")
+    await waitForStatus(p, "Execution exceeded")
+    await p.fill(
+      "#code",
+      'const s:string="v"; return L.scene(s,function*(){ yield L.Write(L.tex(s)) })',
+    )
+    await p.waitForSelector('[data-latex="v"]')
+    assert.deepEqual(requests, [])
+  }, "ts"))
+for (const type of ["html", "tex", "svg", "json", "source"])
+  test("Studio • download " + type, () =>
+    visit(async (p) => {
+      await setTime(p, 4.7)
+      await p.selectOption("#theme", "warm-monograph")
+      const promise = p.waitForEvent("download")
+      if (type === "source") await p.locator("#save").click()
+      else
+        await p
+          .locator("#exports button")
+          .filter({ hasText: new RegExp(type, "i") })
+          .click()
+      const file = await promise
+      const body = readFileSync(await file.path(), "utf8")
+      if (type === "source") assert.equal(body, await p.inputValue("#code"))
+      if (type === "json") assert.equal(parseTape(body).theme, "warm-monograph")
+      if (type === "tex") assert.match(body, /\\documentclass.*standalone/)
+      if (type === "svg") assert.match(body, /<svg.*960/)
+      if (type === "html") {
+        assert.match(body, /lyranim-player.*time="4.7"/)
+        assert.match(body, /data:font\/woff2;base64,/)
+      }
+    }),
+  )
+test("Studio • compact split view has no horizontal page overflow", () =>
+  visit(async (p) => {
+    for (const width of [1360, 900, 780, 390, 360]) {
+      await p.setViewportSize({ width, height: 820 })
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width)
+    }
+  }))
