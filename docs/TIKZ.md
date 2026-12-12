@@ -14,10 +14,16 @@ The bounded reader covers these constructs.
 
 - [TikZ coordinates and calc](https://tikz.dev/tikz-coordinates) including polar, relative `+` and `++`, orthogonal elbows, vector sums, distance, rotation and perpendicular projection. Angles in TikZ are degrees. PGF expressions support parentheses, arithmetic, powers, trigonometry, radicals, logarithms and exponentials. A postfix `r` converts radians to degrees.
 - Picture, scope and local path transformations, `every path`, `every node`, local named styles, multi-variable `\foreach` lists and numeric ranges, names and intersections, polygonal paths, cubic controls, bends, circles, ellipses, rectangles, arcs and TeX nodes. Line segments and circles intersect analytically. The separate `pathIntersections` API also accepts infinite `Line` and one-sided `Ray` inputs. Curved paths use their tessellated segments. Brace, zigzag, snake and coil decorations follow arc length.
-- [Commutative diagrams](https://tikz.dev/tikz-cd/getting-started) in [chase.tex](../examples/chase.tex) use direction strings or explicit cell indices, quoted labels, dashed, bent or S-shaped connecting arrows. `snake` is a shortcut for the connecting map. The player measures node boxes to dock the arrows. Standard stealth, latex, mapsto, hook and two-head tips are supported.
+- [Commutative diagrams](https://tikz.dev/tikz-cd/getting-started) in [chase.tex](../examples/chase.tex) use direction strings or explicit cell indices, quoted labels, dashed, bent or S-shaped connecting arrows. `snake` is a shortcut for the connecting map. The player measures node boxes to dock the arrows. Stealth, latex, mapsto, hook and two-head tips shrink to fit short shafts.
 - A single scientific axis in [bell.tex](../examples/bell.tex) accepts `\addplot` expressions and coordinate lists with marks. Specify axis limits for poles and extrema. Expression curves use adaptive subdivision in screen coordinates. When omitted, limits are estimated from data and a coarse scan.
 
 This is a data compiler for one picture, grid or axis per input. Arbitrary TeX commands, external tables, general macro expansion and library loading are outside the grammar. It rejects unknown drawing commands. Some options such as legend layout and low-level TeX hooks have no screen equivalent. Review the imported result when porting package-specific styles. Use the [projection example](../examples/projection.tex) to test a live construction.
+
+## Docking and moving endpoints
+
+A named math node reserves its measured rectangle. An arrow between two draggable coordinates reserves both handle radii. Ordinary triangle sides still reach their vertices. In the lower-level API, give the items IDs and use a path with `dock: { from: "A", to: "B", pad: 8 }`. The path must already connect the two anchors. A generated TikZ model recomputes those anchors after dragging.
+
+`dockPath` clips each end at the first exit from its pad, starting at that end. A grazing contact that returns inside does not count. For a Bézier the calculation isolates the roots of a cubic on each rectangle edge or of a degree-six squared distance on a circular rim. When the two pads cover the entire connection the result has an empty point array. The shaft grows again when the anchors separate. The calculation does not reroute interior parts of the path around other obstacles. Check the audit for those crossings.
 
 ## Freeze one scene for publication
 

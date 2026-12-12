@@ -416,3 +416,137 @@ for (const scale of [1e-8, 1, 1e5]) {
     check(L.Line([-scale, 1.01 * scale], [0, 1.01 * scale]), [])
   })
 }
+
+const dockA = { at: [0, 0], radius: 12, w: 0, h: 0 }
+for (const dock of [dockA, { at: [0, 0], w: 24, h: 24 }]) {
+  const shape = dock.radius ? "circle" : "box"
+  test("Dock • tangent vertices do not count as exits from the " + shape, () => {
+    const p = L.dockPath(
+      {
+        points: [
+          [0, 0],
+          [12, 0],
+          [0, 0],
+          [0, 54],
+        ],
+      },
+      dock,
+      undefined,
+      0,
+    )
+    equal(p.points[0], [0, 12])
+    const q = L.path([
+      [
+        [0, 0],
+        [16, 0],
+        [16, 0],
+        [0, 0],
+      ],
+      L.lineCubic([0, 0], [0, 54]),
+    ])
+    const result = L.dockPath(q, dock, undefined, 0)
+    assert.equal(result.cubics.length, 1)
+    equal(result.cubics[0][0], [0, 12])
+    equal(result.cubics[0][3], [0, 54])
+  })
+  test("Dock • find a subpixel excursion outside a " + shape + " in either direction", () => {
+    const cubics = [
+      [
+        [0, 0],
+        [16.00008, 0],
+        [16.00008, 0],
+        [0, 0],
+      ],
+      L.lineCubic([0, 0], [0, 54]),
+    ]
+    const p = L.dockPath(L.path(cubics), dock, undefined, 0)
+    equal(p.points[0], [12, 0])
+    assert.ok(p.cubics[0][1][0] > 12)
+    const q = L.dockPath(
+      L.path(cubics.reverse().map((curve) => curve.reverse())),
+      undefined,
+      dock,
+      0,
+    )
+    for (const [i, curve] of q.cubics.reverse().entries())
+      curve.reverse().forEach((point, j) => equal(point, p.cubics[i][j]))
+  })
+}
+test("Dock • radial and rectangular cuts of a curved shaft follow the same cubic", () => {
+  for (let i = 1; i <= 60; i++) {
+    const curve = L.bend([0, 0], [300, 70], (i - 30) / 20)
+    const q = L.dockPath(L.path([curve]), dockA, { at: [300, 70], w: 44, h: 32 }, 8)
+    const [a, b] = [q.points[0], q.points.at(-1)]
+    near(Math.hypot(...a), 20)
+    near(Math.max(Math.abs(b[0] - 300) / 30, Math.abs(b[1] - 70) / 24), 1)
+    const u = ([x, y]) => (300 * x + 70 * y) / (300 ** 2 + 70 ** 2)
+    for (const t of [0, 0.25, 0.5, 0.75, 1])
+      equal(L.cubicAt(q.cubics[0], t), L.cubicAt(curve, u(a) * (1 - t) + u(b) * t))
+  }
+})
+test("Dock • short arrowheads stay inside a shrinking span", () => {
+  for (const dx of [1e-6, 1, 5, 14, 20, 100])
+    for (const both of [false, true])
+      for (const tip of ["stealth", "latex", "twohead", "hook", "mapsto"]) {
+        const heads = L.arrowShapes(
+          [
+            [0, 0],
+            [dx, 0],
+          ],
+          2.1,
+          tip,
+          both,
+        )
+        for (const q of heads)
+          for (const [x] of q.points) assert.ok(x >= -1e-10 && x <= dx + 1e-10, tip + " " + x)
+        if (tip === "hook") {
+          const hook = Math.max(...heads.at(-1).points.map(([x]) => x))
+          assert.ok(hook < heads[0].points[0][0])
+        }
+        if (both) {
+          const triangles = heads.filter((h) => h.filled)
+          const mid = triangles.at(-1).points[0][0]
+          assert.ok(triangles.slice(0, -1).every((h) => h.points[0][0] > mid))
+        }
+      }
+})
+test("Dock • a live TikZ arrow retracts through overlapping endpoint pads, then returns", async () => {
+  const s = r`\coordinate (A) at (0,0);\coordinate (B) at (6,0);\draw[twoheadrightarrow,blue] (A)--(B);`
+  const t = L.fromTikz(s, { origin: [160, 270], scale: 100, animate: false })
+  assert.ok(L.toTikzTex(t).includes("(173.5,270) -- (746.5,270)"))
+  const state = L.state()
+  state.points.B = [180, 270]
+  assert.doesNotMatch(L.toTikzTex(t, 5000, { state }), /draw=lycyan/)
+  const session = await browserSession()
+  try {
+    const result = await session.page.evaluate(async (t) => {
+      await load(t)
+      const series = []
+      for (const x of [760, 190, 187, 180, 160, 150, 130, 760]) {
+        p.state.points.B = [x, 270]
+        p.seek(5)
+        const paths = [...p.root.querySelectorAll("path[data-item]:not([data-drag])")]
+        const el = paths[0]
+        series.push([
+          paths.length,
+          ...(el ? [el.getPointAtLength(0).x, el.getPointAtLength(el.getTotalLength()).x] : []),
+          p.root.querySelectorAll("[data-drag]").length,
+        ])
+      }
+      return series
+    }, t)
+    assert.deepEqual(result, [
+      [3, 173.5, 746.5, 2],
+      [3, 173.5, 176.5, 2],
+      [0, 2],
+      [0, 2],
+      [0, 2],
+      [0, 2],
+      [3, 146.5, 143.5, 2],
+      [3, 173.5, 746.5, 2],
+    ])
+    assert.deepEqual(session.errors, [])
+  } finally {
+    await session.close()
+  }
+})

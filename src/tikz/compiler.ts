@@ -380,7 +380,12 @@ export function picture(
           const pts = [start, ...chain.map((c) => c[3])]
           g = path(back ? pts.reverse() : pts, { ...attrs, closed, sourceSpan })
         }
-        if (!closed && (nodes.has(startName) || nodes.has(lastName))) {
+        if (
+          !closed &&
+          (nodes.has(startName) ||
+            nodes.has(lastName) ||
+            (g.arrow && (handles.has(startName) || handles.has(lastName))))
+        ) {
           const [from, to] = back ? [lastName, startName] : [startName, lastName]
           g.dock = { from: from || undefined, to: to || undefined, pad: 8 }
         }
