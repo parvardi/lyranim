@@ -1228,12 +1228,16 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
     color: "cyan",
     effects: [
       { kind: "write", start: 0, duration: 0.84 },
-      { kind: "match", start: 1.9, duration: 3.1, tex: "xy+xz" },
+      { kind: "match", start: 1.9, duration: 3.1, tex: "xy+xz", unmatched: "scale" },
     ],
   })
   plate("Algebra", "The distributive law", [
     eq,
-    tex("\\htmlId{lhs}{x}(y+z)-xy", [480, 281], { size: 34, ...write(5.37, 0.86) }),
+    tex("\\htmlId{lhs}{x}(y+z)-xy", [480, 281], {
+      size: 34,
+      reveal: "scale",
+      ...write(5.37, 0.43),
+    }),
     tex("\\htmlId{rhs}{xy}+\\htmlId{keep}{xz}-\\htmlId{remove}{xy}", [480, 390], {
       size: 34,
       effects: [
@@ -1246,33 +1250,37 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
       tex(j ? "x\\cdot z" : "x\\cdot y", [360 + j * 240, 314], {
         size: 38,
         color: j ? "amber" : "emerald",
+        reveal: "scale",
         effects: [
           { kind: "write", start: 0.2 + j * 0.24, duration: 0.5 },
-          { kind: "fade", start: 4.3, duration: 0.65 },
+          { kind: "write", start: 4.4, duration: 0.26, ease: [1, 1, 1, 0, 0, 0] },
         ],
       }),
     ),
     text("Multiply each term by x.", [480, 410], {
+      reveal: "scale",
       family: "serif",
       size: 25,
       effects: [
         { kind: "write", start: 1.6, duration: 0.7 },
-        { kind: "fade", start: 4.25, duration: 0.7 },
+        { kind: "write", start: 4.32, duration: 0.32, ease: [1, 1, 1, 0, 0, 0] },
       ],
     }),
     text("What remains after subtracting xy?", [480, 360], {
+      reveal: "scale",
       family: "serif",
       size: 25,
       color: "amber",
       effects: [
-        { kind: "write", start: 4.45, duration: 0.45, ease: "rushFrom" },
-        { kind: "fade", start: 5.85, duration: 0.35 },
+        { kind: "write", start: 4.52, duration: 0.26 },
+        { kind: "write", start: 5.94, duration: 0.28, ease: [1, 1, 1, 0, 0, 0] },
       ],
     }),
     tex("\\underbrace{xy-xy}_{0}+xz=xz", [480, 485], {
       size: 23,
       color: "emerald",
-      ...write(8.41, 0.55),
+      reveal: "scale",
+      ...write(8.41, 0.46),
     }),
   ])
 }
@@ -1413,11 +1421,19 @@ plate(
     size: 64,
     effects: [
       { kind: "write", start: 0, duration: 1 },
-      { kind: "match", start: 1.6, duration: 2.8, tex: "a+b=c\\cdot d", trail: true },
+      {
+        kind: "match",
+        start: 1.6,
+        duration: 2.8,
+        tex: "a+b=c\\cdot d",
+        trail: true,
+        unmatched: "scale",
+      },
       {
         kind: "match",
         start: 5.45,
         duration: 2.8,
+        unmatched: "scale",
         tex: "a=c\\cdot d-b",
         trail: true,
       },

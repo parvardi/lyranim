@@ -36,6 +36,17 @@ yield TransformMatchingTex(eq, String.raw`a+b=c\cdot d`, { duration: 3, trail: t
 
 The parser reads the pinned KaTeX syntax tree and matches the largest identical groups before individual atoms. Repeated targets can depart from one source. Supply `substitutions: { a: "z" }` for renamed atoms or `pathArc` in radians for a specific path. A displayed fraction's denominator gets a separate lower lane by default. Explicit `{{...}}` and `\htmlId{...}{...}` retain v1 precedence. Macro-generated ranges are left alone. Unmapped material (including a fraction rule) fades. The original trust and expansion limits apply to both formulas.
 
+Use `unmatched: "scale"` on a match to contract retiring atoms and grow incoming ones while keeping their ink opaque. Unmatched structures such as fraction bars still fade, and a substitution still cross-fades the renamed letter. The default is `unmatched: "fade"`. Study 28 uses the scale option for its new minus sign.
+
+For an entire sentence or equation, `reveal: "scale"` on the text item makes `Write` expand it from the chosen alignment anchor. A second `Write` with reversed Bézier ordinates takes it out again. The ordinary left-to-right wipe remains the default.
+
+```ts
+const cue = text("Why does this order hold?", [480, 372], { reveal: "scale" })
+yield Write(cue, { duration: 0.3 })
+yield wait(1.5)
+yield Write(cue, { duration: 0.3, ease: [1, 1, 1, 0, 0, 0] })
+```
+
 For up to 48 matched terms the automatic path planner reserves shorter moves first. It samples 127 interior positions, finds the vertical offsets excluded by earlier glyph rectangles and takes a short clear lane when one fits within 2.25 em. A clone grows as it separates from its source. New operators wait for the previous occupant to leave. This is a sampled heuristic, so check tightly spaced or heavily scripted expressions. An explicit `pathArc` overrides the lane planner. Goal cards use a local rewrite on the available line. The common prefix stays visible while the changed subtree is replaced.
 
 The player preflights DOM ranges including spacing and script sizes on mounting a static cue, refreshing after web fonts load. Preflight for a newly generated dynamic formula occurs on first encounter. Then each frame sets transform matrices and opacity on the same selectable text. Pausing keeps the current text live. At the endpoint the unobstructed KaTeX formula replaces the transition. Collision audits separately measure rendered boxes, including the in-flight terms.

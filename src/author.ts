@@ -61,7 +61,11 @@ export const MorphShape = (m: Path, to: MorphInput | Path[], o?: Options) =>
 export function TransformMatchingTex(
   m: TextItem,
   to: string | TextItem,
-  o?: Options & { trail?: boolean; substitutions?: Record<string, string> },
+  o?: Options & {
+    trail?: boolean
+    unmatched?: "scale" | "fade"
+    substitutions?: Record<string, string>
+  },
 ) {
   const match = action(
     m,
@@ -70,6 +74,7 @@ export function TransformMatchingTex(
       tex: typeof to === "string" ? to : to.value,
       pathArc: o?.pathArc,
       trail: o?.trail,
+      unmatched: o?.unmatched,
       substitutions: o?.substitutions,
     },
     o,

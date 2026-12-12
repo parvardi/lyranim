@@ -441,18 +441,30 @@ function plan(
   // Fade the maximal unmatched subtrees (fraction bars, delimiters, new
   // operators). Ancestors of matched terms must never hide their descendants.
   const fade: HTMLElement[] = [],
-    grow: HTMLElement[] = []
-  function collect(el: HTMLElement) {
-    if (stay.has(el)) return
-    if (!el.querySelector("[data-flip]")) {
-      if (e.highlight?.length && (el.style.color || el.querySelector("[style*=color]"))) {
+    grow: HTMLElement[] = [],
+    shrink: HTMLElement[] = [],
+    retire: HTMLElement[] = []
+  const solid = e.unmatched === "scale"
+  function collect(el: HTMLElement, leaving = false) {
+    if ((leaving ? used : stay).has(el)) return
+    if (solid && el.dataset.term) {
+      ;(leaving ? shrink : grow).push(el)
+      return
+    }
+    if (!el.querySelector(solid ? "[data-term]" : "[data-flip]")) {
+      if (leaving) retire.push(el)
+      else if (e.highlight?.length && (el.style.color || el.querySelector("[style*=color]"))) {
         el.style.transformOrigin = "center"
         grow.push(el)
       } else fade.push(el)
       return
     }
-    for (const c of el.children) collect(c as HTMLElement)
+    for (const c of el.children) collect(c as HTMLElement, leaving)
   }
+  if (solid) {
+    collect(old, true)
+    for (const a of flights) if (a.cross) retire.push(a.cross)
+  } else retire.push(old)
   const target = shell.firstElementChild as HTMLElement
   if (target && target !== old) collect(target)
   return {
@@ -460,7 +472,9 @@ function plan(
     children: [...shell.childNodes],
     broken: shell.dataset.broken,
     update(f) {
-      old.style.opacity = String(1 - smooth(clamp(f / finish)))
+      const departure = 1 - smooth(clamp(f / finish))
+      for (const node of retire) node.style.opacity = String(departure)
+      for (const node of shrink) node.style.transform = matrix(0, 0, departure)
       if (!e.highlight)
         for (const line of rules) line.style.transform = matrix(0, f * 0.72 * em, 1 - 0.85 * f)
       if (hold) {

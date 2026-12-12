@@ -190,6 +190,7 @@ export function ProofGoalCard(
         tex(v, [x + 26, py], {
           size,
           align: "left",
+          reveal: "scale",
           color: added ? "emerald" : "ink",
           sourceSpan: s.sourceSpan,
           effects: added || i === 0 ? effects : reveal(s.at, 0, next),
@@ -202,6 +203,7 @@ export function ProofGoalCard(
       if (s.summary)
         out.push(
           tex(s.summary, [x + w / 2, top + ((max - 1) * h) / 2], {
+            reveal: "scale",
             size,
             effects,
             sourceSpan: s.sourceSpan,
@@ -209,6 +211,7 @@ export function ProofGoalCard(
         )
       out.push(
         text(options.solvedText ?? "No goals remaining", [x + 22, goalY], {
+          reveal: "scale",
           size: size * 0.92,
           color: "emerald",
           align: "left",
@@ -238,6 +241,7 @@ export function ProofGoalCard(
           duration: prev === value ? 0 : Math.min(duration, (next ?? Infinity) - s.at),
           ease: "smooth",
           pathArc: 0.3,
+          unmatched: "scale",
           tex: value,
           sourceSpan: s.sourceSpan,
           highlight: rewrite(prev, value, s.highlight),
@@ -264,6 +268,7 @@ export function CalcChainBoard(
     tex(initial, [col, y], {
       size,
       align: "left",
+      reveal: "scale",
       effects: reveal(start, duration),
       ...anchor(options),
     }),
@@ -271,7 +276,7 @@ export function CalcChainBoard(
   steps.forEach((s, i) => {
     const py = y + (i + 1) * h,
       effects = reveal(s.at, duration)
-    const common = { size, effects, sourceSpan: s.sourceSpan }
+    const common = { size, effects, sourceSpan: s.sourceSpan, reveal: "scale" as const }
     const rel = relationSymbols[s.relation] ?? s.relation
     if (!["=", "\\le", "\\leq", "<", "\\equiv", "\\ge", ">"].includes(rel) || !s.tex.trim())
       throw RangeError("Invalid calculation step")
@@ -282,6 +287,7 @@ export function CalcChainBoard(
     if (s.by)
       out.push(
         text(s.by, [x + w - 10, py], {
+          reveal: "scale",
           size: 15,
           align: "right",
           color: "amber",

@@ -1,6 +1,13 @@
 import { fieldProgress } from "../science/visuals.js"
 import { fieldColors } from "../science/fields.js"
-import { rawItems, layoutInk, paintLayers, positionedPath, strokeAt } from "./snapshot.js"
+import {
+  rawItems,
+  layoutInk,
+  paintLayers,
+  positionedPath,
+  strokeAt,
+  textMotion,
+} from "./snapshot.js"
 import { type Dock, arrowShapes } from "../geometry/ink.js"
 import { kineticLayout } from "../layout/kinetic.js"
 import {
@@ -716,6 +723,7 @@ export class Frame {
             el.textContent = item.value
           }
         } else if (active) flip = formula(el, item, t, this.macros)
+        const { scale, clip } = textMotion(item, pulse, draw)
         Object.assign(el.style, {
           left: at[0] + "px",
           top: at[1] + "px",
@@ -725,12 +733,13 @@ export class Frame {
           color,
           opacity: String(alpha),
           fontFamily: "var(--" + (item.family ?? "sans") + ")",
-          clipPath: draw < 1 ? "inset(-20% " + (100 - 100 * draw) + "% -20% -10%)" : "",
+          clipPath: clip < 1 ? "inset(-20% " + (100 - 100 * clip) + "% -20% -10%)" : "",
+          transformOrigin: item.reveal === "scale" ? (item.align ?? "center") : "",
           transform:
             "translate(" +
             (item.align === "left" ? "0" : item.align === "right" ? "-100%" : "-50%") +
             ",-50%) scale(" +
-            (1 + 0.09 * pulse) +
+            scale +
             ")",
         })
         flip?.(root)
@@ -745,9 +754,8 @@ export class Frame {
             (el.dataset.latex ?? item.value) + " — " + item.reason.title,
           )
         }
-        const scale = 1 + 0.09 * pulse
         const metric = flightMetrics(el) ?? metrics.get(item)
-        if (metric) at[0] += (0.5 - anchor(item)) * metric.w
+        if (metric) at[0] += (0.5 - anchor(item)) * metric.w * (item.reveal === "scale" ? scale : 1)
         this.entries.push({
           el,
           item,
@@ -789,7 +797,11 @@ export class Frame {
             )
       auto.forEach((e, i) => {
         const b = (e.box = result[i])
-        e.el.style.left = b.x + b.w / 2 + (anchor(e.item) - 0.5) * e.metric!.w + "px"
+        e.el.style.left =
+          b.x +
+          b.w / 2 +
+          (anchor(e.item) - 0.5) * (e.item.reveal === "scale" ? b.w : e.metric!.w) +
+          "px"
         e.el.style.top = b.y + b.h / 2 + "px"
       })
     }

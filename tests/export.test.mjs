@@ -391,3 +391,59 @@ for (const theme of ["warm-monograph", "obsidian-cinema"]) {
     }
   })
 }
+
+for (const align of ["left", "center", "right"]) {
+  test("Scale reveal • pinned " + align + " anchor and matching TeX sizes", async () => {
+    const item = L.tex("\\frac ab = x", [480, 260], {
+      size: 40,
+      align,
+      reveal: "scale",
+      effects: [{ kind: "write", start: 0, duration: 2, ease: "linear" }],
+    })
+    const t = tape(item)
+    const [a, b, still] = await page.evaluate(async (t) => {
+      await load(t)
+      const measure = (t) => {
+        p.seek(t)
+        const el = p.root.querySelector(".ly-type")
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return { x, y, width, height, alpha: el.style.opacity, clip: el.style.clipPath }
+      }
+      return [measure(1), measure(2), await L.toTikzTexMeasured(t, 1000)]
+    }, t)
+    const ratio = align === "left" ? 0 : align === "right" ? 1 : 0.5
+    for (const v of [a, b]) {
+      near(v.x + ratio * v.width, 480, 0.02)
+      near(v.y + v.height / 2, 260, 0.02)
+      assert.equal(v.clip, "")
+      assert.equal(v.alpha, "1")
+    }
+    near(b.width, 2 * a.width)
+    near(b.height, 2 * a.height)
+    for (const code of [still, L.toTikzTex(t, 1000)]) {
+      assert.equal((code.match(/\\clip /g) ?? []).length, 1)
+      assert.match(code, /scale=1\.506\] at \(480,260\)/)
+    }
+  })
+}
+test("Scale reveal • a reverse easing curve retires an entire sentence without changing its opacity", async () => {
+  const t = tape(
+    L.text("Read the whole line.", [480, 246], {
+      reveal: "scale",
+      size: 32,
+      effects: [{ kind: "write", start: 0.5, duration: 1, ease: [1, 1, 1, 0, 0, 0] }],
+    }),
+  )
+  const widths = await page.evaluate(async (t) => {
+    await load(t)
+    return [0, 1, 1.5, 2, 1, 0].map((v) => {
+      p.seek(v)
+      const el = p.root.querySelector(".ly-type")
+      return el ? [el.getBoundingClientRect().width, +el.style.opacity] : null
+    })
+  }, t)
+  assert.deepEqual(widths.slice(3), widths.slice(0, 3).reverse())
+  assert.equal(widths[2], null)
+  near(widths[0][0], 2 * widths[1][0])
+  assert.equal(widths[1][1], 1)
+})

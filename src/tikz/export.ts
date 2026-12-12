@@ -24,6 +24,7 @@ import {
 } from "../player/still.js"
 import {
   rawItems,
+  textMotion,
   layoutInk,
   paintLayers,
   atAnchor,
@@ -397,6 +398,7 @@ class Picture {
       if (el.dataset.transition && this.flight(el, item, f.root)) continue
       const box = logicalBox(el, f.root)
       const { pulse, draw } = atTime(item, this.frame.t)
+      const { scale, clip } = textMotion(item, pulse, draw)
       const ids: string[] = []
       // Completed strikes remain editable TeX. While a slash is growing
       // use the same 114% span and -32 degree angle as the player's CSS.
@@ -415,12 +417,12 @@ class Picture {
       this.label({
         item,
         at: [parseFloat(el.style.left), parseFloat(el.style.top)],
-        size: font(item) * (1 + 0.09 * pulse),
+        size: font(item) * scale,
         alpha: +el.style.opacity,
         value,
         width: box.w,
         height: box.h,
-        draw,
+        draw: clip,
       })
       for (const token of partial) {
         const { x, y, w, h } = logicalBox(token, f.root)
@@ -431,7 +433,7 @@ class Picture {
         )
         this.stroke(
           pathData([sub(p, d), add(p, d)]),
-          0.055 * parseFloat(getComputedStyle(token).fontSize) * (1 + 0.09 * pulse),
+          0.055 * parseFloat(getComputedStyle(token).fontSize) * scale,
           resolve(this.frame.theme, "coral"),
           "none",
           +el.style.opacity,
@@ -465,7 +467,8 @@ class Picture {
           if (e.kind === "match" && t >= e.start + e.duration * 0.5) value = e.tex
           if (e.kind === "cancel" && progress(t, e) >= 0.25) ids.push(...e.ids)
         }
-      const size = font(item) * (1 + pulse * 0.09)
+      const { scale, clip } = textMotion(item, pulse, draw)
+      const size = font(item) * scale
       const w =
         size *
         0.56 *
@@ -486,7 +489,7 @@ class Picture {
           alpha,
           width: w,
           height: h,
-          draw,
+          draw: clip,
         })
     }
     const emit = (p: Path, k: number, a: number) => {

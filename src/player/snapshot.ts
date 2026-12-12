@@ -3,6 +3,7 @@ import { reserveDot, reservePath } from "../layout/kinetic.js"
 import { type XY, clamp, add, lerp, mix } from "../math.js"
 import {
   type Primitive,
+  type TextItem,
   type LyranimTapeV1,
   type Block,
   type Path,
@@ -18,6 +19,11 @@ import { type Dock, dockPath } from "../geometry/ink.js"
 import { measured } from "../geometry/arc-length.js"
 import { type State, expandModel } from "../models.js"
 import { portableTikz } from "../adapters/lyran-ai-v6.js"
+
+export function textMotion(item: TextItem, pulse: number, draw: number) {
+  const scale = 1 + 0.09 * pulse
+  return item.reveal === "scale" ? { scale: scale * draw, clip: 1 } : { scale, clip: draw }
+}
 
 export function cameraAt(b: Block, t: number) {
   let center: XY = [480, b.height / 2],

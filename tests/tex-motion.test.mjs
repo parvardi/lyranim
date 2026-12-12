@@ -213,6 +213,22 @@ for (const n of [24, 28, 34])
                   const a = rule ? node.getBoundingClientRect() : range.getBoundingClientRect()
                   if (!a.width || !a.height) continue
                   if (rule) rules++
+                  else {
+                    const paper = L.themes[tape.theme].paper
+                    const ink =
+                      "#" +
+                      getComputedStyle(node)
+                        .color.match(/\d+/g)
+                        .slice(0, 3)
+                        .map((c) => Number(c).toString(16).padStart(2, "0"))
+                        .join("")
+                    const ratio = L.contrast(
+                      paper,
+                      L.hexMix(paper, ink, opacity * Number(getComputedStyle(el).opacity)),
+                    )
+                    if (ratio < 4.5)
+                      failures.push({ frame, text: node.textContent, opacity, ratio })
+                  }
                   if (node.dataset.flip) moving++
                   const term = node.textContent || "fraction bar"
                   for (const [name, b] of previous) {
@@ -447,3 +463,40 @@ for (const theme of ["obsidian-cinema", "warm-monograph"]) {
     assert.ok(r >= 3, String(r))
   })
 }
+
+test("GPU • scale unmatched terms and retire the fraction rule independently", async () => {
+  const tape = scene(source, dest, { unmatched: "scale" })
+  await show(tape)
+  const result = await page.evaluate(() => {
+    const read = (t) => {
+      p.seek(t)
+      const dot = [...document.querySelectorAll(".ly-type [data-term]")].find(
+        (v) => v.textContent === "⋅" || v.textContent === "·",
+      )
+      let fade = 1
+      for (let v = document.querySelector(".ly-old .frac-line"); v; v = v.parentElement)
+        fade *= Number(getComputedStyle(v).opacity)
+      return {
+        bar: fade,
+        dot: new DOMMatrix(dot.style.transform).a,
+        alpha: +getComputedStyle(dot).opacity,
+      }
+    }
+    return [read(1.65), read(3), read(3.95), read(1.65)]
+  })
+  assert.ok(result[0].bar > 0 && result[0].bar < 1)
+  assert.equal(result[0].dot, 0)
+  assert.ok(result[1].dot > 0 && result[1].dot < 1)
+  assert.equal(result[1].bar, 0)
+  assert.equal(result[2].dot, 1)
+  assert.ok(result.every((r) => r.alpha === 1))
+  assert.deepEqual(result[0], result[3])
+})
+test("GPU • reject unknown unmatched transitions and text reveal modes", () => {
+  assert.throws(() => scene(source, dest, { unmatched: "fly" }))
+  assert.throws(() =>
+    L.scene("bad", function* () {
+      yield L.Write(L.tex("x", [500, 300], { reveal: "fly" }))
+    }),
+  )
+})

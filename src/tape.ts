@@ -75,6 +75,7 @@ export type Effect = Timing &
         tex: string
         pathArc?: number
         trail?: boolean
+        unmatched?: "scale" | "fade"
         highlight?: string[]
         sourceSpan?: SourceSpan
         substitutions?: Record<string, string>
@@ -120,6 +121,7 @@ export type TextItem = Base & {
   size?: number
   weight?: number
   tracking?: number
+  reveal?: "wipe" | "scale"
   prefer?: "auto" | "avoid"
   normal?: XY
   gap?: number
@@ -438,6 +440,7 @@ function validate(item: Item, nested = false) {
       (item.tracking !== undefined && !Number.isFinite(item.tracking)) ||
       (item.weight !== undefined && !Number.isFinite(item.weight)) ||
       (item.gap !== undefined && !(Number.isFinite(item.gap) && item.gap >= 0)) ||
+      (item.reveal !== undefined && !["wipe", "scale"].includes(item.reveal)) ||
       (item.prefer !== undefined && !["avoid", "auto"].includes(item.prefer)) ||
       (item.align !== undefined && !["left", "center", "right"].includes(item.align)) ||
       (item.family !== undefined && !["serif", "sans", "mono"].includes(item.family))
@@ -808,7 +811,8 @@ function validate(item: Item, nested = false) {
       throw Error("Arc must be shorter than one turn")
     if (
       e.kind === "match" &&
-      ((e.trail != null && typeof e.trail !== "boolean") ||
+      ((e.unmatched !== undefined && e.unmatched !== "fade" && e.unmatched !== "scale") ||
+        (e.trail != null && typeof e.trail !== "boolean") ||
         (e.highlight !== undefined &&
           (!Array.isArray(e.highlight) ||
             e.highlight.length > 1024 ||
