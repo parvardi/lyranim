@@ -23,6 +23,7 @@
     "src/player/style.css",
     "scripts/browser.mjs",
     "scripts/standalone.mjs",
+    "scripts/video.mjs",
     "scripts/lyranim.mjs",
     "scripts/manim.py",
     "gallery/public/KaTeX-FONTS.txt",

@@ -227,7 +227,7 @@ export function player(
   viewport.addEventListener("touchmove", detach, { passive: true })
   viewport.addEventListener("keydown", (e) => {
     if (["PageDown", "PageUp", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key)) detach()
-    if (e.key === " ") {
+    if (e.key === " " && !(e.target as Element).closest("[data-reason]")) {
       e.preventDefault()
       playing ? pause() : play()
     }
@@ -245,7 +245,11 @@ export function player(
       let motion = sliding.get(name)
       if (!motion) {
         const item = tape.blocks[active()].items.find((p) =>
-          p.kind === "model" ? p.model.slider === name : p.kind === "redraw" && p.slider === name,
+          p.kind === "model"
+            ? p.model.slider === name
+            : p.kind === "field"
+              ? p.evolution?.slider === name
+              : p.kind === "redraw" && p.slider === name,
         )
         const sample = (s: number) =>
           store.params[name] ??
@@ -253,7 +257,9 @@ export function player(
             ? modelValue(item.model, s, store.params)
             : item?.kind === "redraw"
               ? lerp(...item.range, progress(s, item.timing))
-              : x.value)
+              : item?.kind === "field" && item.evolution
+                ? progress(s, item.evolution.timing)
+                : x.value)
         motion = new SpringTrack(
           sample(time),
           (rate * (sample(time + 1e-4) - sample(time - 1e-4))) / 2e-4,

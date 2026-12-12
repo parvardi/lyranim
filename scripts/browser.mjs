@@ -1,3 +1,4 @@
+import { createRequire } from "node:module"
 import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { dirname, join } from "node:path"
@@ -26,7 +27,13 @@ window.at=async f=>{
 </script>`
 export async function browserSession(hidpi = false, { unlocked = false } = {}) {
   const { chromium } = await import("playwright").catch(() => {
-    throw Error("Install playwright and run npx playwright install chromium to use browser checks.")
+    try {
+      return createRequire(join(process.cwd(), "package.json"))("playwright")
+    } catch {
+      throw Error(
+        "Install playwright and run npx playwright install chromium to use browser checks.",
+      )
+    }
   })
   const browser = await chromium.launch({
     args: unlocked ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [],

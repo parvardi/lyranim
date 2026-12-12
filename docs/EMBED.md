@@ -51,3 +51,21 @@ export default function Example() {
 This wrapper also accepts a tape object, `className`, `style`, a forwarded element ref and `onTimeUpdate` or `onError` handlers. Use a client component when your framework separates server and browser code. Server rendering emits a placeholder. Supply React and the corresponding types in that app.
 
 The HTML export contains inline styles, scripts, font data and a module import map. On hosts enforcing a restrictive content security policy, bundle the ESM entry with your own assets and policy. Always review author-provided formulas and prose before publishing a lesson.
+
+## Video and stills
+
+```sh
+npm install --save-dev playwright
+npx playwright install chromium
+npx lyranim export lesson.json -o still.svg --time 2.4
+npx lyranim export lesson.json -o print.tex --time 2.4 --theme warm-monograph
+npx lyranim export lesson.json -o lesson.mp4
+npx lyranim render-video lesson.json -o detail.webm --from 2 --to 5
+npx lyranim render-video lesson.json -o sequence.mp4 --png --fps 120
+```
+
+The CLI accepts v1 or v6 JSON, or a .tex or .tikz file in the [supported dialect](TIKZ.md). Pipe JSON to `lyranim export - -o film.mp4` from an existing authoring script. The CLI parses data without evaluating its contents. Install Playwright in your project to capture measured stills, audit tapes and export video. The pure Node `to-tikz --portable` path estimates label metrics.
+
+Both video commands seek to `from + frame / fps` in seconds, starting at frame zero and excluding the end time. They use one cinema viewport at 2× pixel density and preload KaTeX faces. The default is 1920×1080 at 60 fps. Choose an integer between 1 and 240. Source tapes may carry audio metadata, and the encoded video is silent. FFmpeg receives lossless PNGs via a pipe and produces BT.709 YUV 4:2:0. The encoding targets are 20 Mbit/s for H.264 MP4 and 16 Mbit/s for VP9 WebM. Simple scenes can use fewer bits.
+
+Set `LYRANIM_FFMPEG` to the FFmpeg executable if it is outside PATH. Without the requested encoder, or with `--png`, look for a sibling `.frames` folder with numbered frames and a JSON manifest. An existing nonempty folder is preserved. Check the path reported on stdout. The final file is moved into place only after a successful render. Pixel-level comparisons should use the same Chromium build, fonts, viewport, operating system and hardware.
