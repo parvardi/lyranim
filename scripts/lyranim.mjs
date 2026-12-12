@@ -91,7 +91,7 @@ if (command === "studio") {
     "python3",
     [
       "-I",
-      fileURLToPath(new URL("./manim.py", import.meta.url)),
+      fileURLToPath(new URL("../scripts/manim.py", import.meta.url)),
       ...(flags.includes("--scene") ? [flag("--scene")] : []),
     ],
     { input: readFileSync(file), encoding: "utf8", timeout: 5000, maxBuffer: 8000000 },

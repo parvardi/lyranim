@@ -1,4 +1,8 @@
-import { build } from "esbuild"
+import { build, transform } from "esbuild"
+import { minify } from "terser"
+import { declarations } from "./declarations.mjs"
+import { brotliCompressSync } from "node:zlib"
+import { chmod } from "node:fs/promises"
 import { readFile, writeFile } from "node:fs/promises"
 import { globSync } from "node:fs"
 import * as api from "../dist/index.js"
@@ -29,13 +33,58 @@ const config = {
   target: "es2022",
   legalComments: "none",
 }
-await Promise.all([
-  build({
+async function engine() {
+  const { outputFiles } = await build({
     ...config,
     entryPoints: ["src/index.ts"],
     external: ["katex"],
-    outfile: "dist/index.js",
-  }),
+    charset: "utf8",
+    minify: false,
+    minifySyntax: true,
+    write: false,
+  })
+  const { code } = await minify(outputFiles[0].text, {
+    module: true,
+    ecma: 2022,
+    compress: { passes: 3 },
+    format: { comments: false },
+  })
+  await writeFile("dist/index.js", code + "\n")
+}
+
+// Bundle Node-only code separately from the browser runtime. Assets are
+// local plain files in development and one compressed resource in the CLI.
+async function cli() {
+  const pages = {}
+  for (const file of globSync("scripts/studio/*").sort()) {
+    const body = await readFile(file, "utf8")
+    pages[file.replace("scripts/", "./")] = file.endsWith(".html")
+      ? body
+      : (
+          await transform(body, {
+            loader: file.endsWith(".css") ? "css" : "js",
+            minify: true,
+            target: "es2022",
+            charset: "utf8",
+          })
+        ).code
+  }
+  await writeFile("dist/studio.br", brotliCompressSync(JSON.stringify(pages)))
+  await build({
+    ...config,
+    platform: "node",
+    target: "node22",
+    entryPoints: ["scripts/lyranim.mjs"],
+    external: ["../dist/index.js", "../dist/showcase/index.js", "playwright", "katex"],
+    define: { PACKED_STUDIO: "true" },
+    outfile: "dist/cli.mjs",
+  })
+  await chmod("dist/cli.mjs", 0o755)
+}
+await Promise.all([
+  engine(),
+  cli(),
+  declarations([...wrappers.keys()]),
   build({
     ...config,
     entryPoints: ["src/showcase/index.ts"],

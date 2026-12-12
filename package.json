@@ -12,21 +12,19 @@
     "node": ">=22.13"
   },
   "bin": {
-    "lyranim": "scripts/lyranim.mjs"
+    "lyranim": "dist/cli.mjs"
   },
   "files": [
-    "dist/**/*.d.ts",
+    "dist/*.d.ts",
+    "dist/*/index.d.ts",
+    "dist/adapters/lyran-ai-v6.d.ts",
+    "dist/cli.mjs",
+    "dist/studio.br",
     "dist/*.js",
     "!dist/lyranim-embed.global.js",
     "dist/*/index.js",
     "dist/adapters/lyran-ai-v6.js",
     "src/player/style.css",
-    "scripts/browser.mjs",
-    "scripts/standalone.mjs",
-    "scripts/video.mjs",
-    "scripts/studio.mjs",
-    "scripts/studio/",
-    "scripts/lyranim.mjs",
     "scripts/manim.py",
     "gallery/public/KaTeX-FONTS.txt",
     "SKILL.md"
@@ -63,6 +61,7 @@
     "predev": "node scripts/playground-build.mjs",
     "prebuild": "node scripts/playground-build.mjs",
     "preaudit": "npm run compile",
+    "check:package": "npm run compile && node scripts/check-package.mjs",
     "check:dev": "node scripts/check-dev.mjs",
     "benchmark:studio": "npm run compile && node scripts/benchmark-studio.mjs",
     "benchmark": "npm run compile && node scripts/benchmark.mjs",
@@ -79,7 +78,10 @@
     "prettier": "^3.6.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "rollup": "4.70.2",
+    "rollup-plugin-dts": "6.5.1",
     "sucrase": "3.35.1",
+    "terser": "5.51.4",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   },
