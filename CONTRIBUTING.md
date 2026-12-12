@@ -1,6 +1,6 @@
 # Contributing to Lyranim
 
-Use Node 22.13+, Python 3 and the Chromium revision installed by the locked Playwright.
+Use Node 22.13+, Python 3.9+ and the Chromium revision installed by the locked Playwright.
 
 ```sh
 npm ci
@@ -25,6 +25,7 @@ npm run build
 npm test
 npm run audit -- --both-themes
 npm run render:gallery
+npm run worksheets
 git diff --check
 ```
 

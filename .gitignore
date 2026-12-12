@@ -6,3 +6,6 @@ gallery/renders/
 *.tsbuildinfo
 .env*
 gallery/public/kernel.js
+gallery/public/NOTICES.txt
+output/pdf/
+tmp/pdfs/

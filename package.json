@@ -18,6 +18,8 @@
     "scripts/lyranim.mjs",
     "scripts/manim.py",
     "SKILL.md",
+    "examples",
+    "gallery/public/KaTeX-FONTS.txt",
     "docs/*.md"
   ],
   "exports": {
@@ -26,6 +28,7 @@
     "./adapters/*": "./dist/adapters/*.js",
     "./*": "./dist/*/index.js",
     "./math": "./dist/math.js",
+    "./models": "./dist/models.js",
     "./easing": "./dist/easing.js",
     "./tape": "./dist/tape.js",
     "./author": "./dist/author.js"
@@ -47,7 +50,8 @@
     "prebuild": "node scripts/playground-build.mjs",
     "preaudit": "npm run compile",
     "check:dev": "node scripts/check-dev.mjs",
-    "benchmark": "npm run compile && node scripts/benchmark.mjs"
+    "benchmark": "npm run compile && node scripts/benchmark.mjs",
+    "worksheets": "npm run compile && node scripts/worksheets.mjs"
   },
   "dependencies": {
     "katex": "0.19.1"

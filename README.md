@@ -8,7 +8,7 @@
 
 ## Run the 24 studies
 
-Use Node 22.13 or later and npm. Python 3 is only needed for the Manim importer and its tests.
+Use Node 22.13 or later and npm. Python 3.9 or later is only needed for the Manim importer and its tests.
 
 ```sh
 git clone https://github.com/parvardi/lyranim.git
@@ -21,6 +21,8 @@ npm run dev
 Open the local URL Vite prints. Start with study 13 and drag a cyan vertex. Orbit study 22, then scrub study 24 slowly through the split of the common factor. Switch to **Classroom** to read the whole sequence at a fixed 960 CSS pixels. Wheel or touch input detaches the page. **↓ Back to live explanation** resumes following.
 
 In **Playground**, edit the current tape or choose **New example**. Run with ⌘/Ctrl + Enter. The JSON view accepts v1 and portable Lyran.AI v6 input. The TypeScript editor provides `L` and a private copy of `tape`. A time-limited worker runs explicit previews. Only run code you trust.
+
+For a static copy, [download the gallery ZIP](https://github.com/parvardi/lyranim/releases/download/v1.0.0/lyranim-gallery-1.0.0.zip), extract it and run `python3 -m http.server 8000 --bind 127.0.0.1` from the directory containing `index.html`. Open [the local gallery](http://127.0.0.1:8000). The [24-page worksheet PDF](https://github.com/parvardi/lyranim/releases/download/v1.0.0/lyranim-worksheets-1.0.0.pdf) and [editable TeX and SVG sources](https://github.com/parvardi/lyranim/releases/download/v1.0.0/lyranim-worksheets-1.0.0.zip) can be used offline.
 
 ## Embed a scene
 
@@ -88,15 +90,19 @@ npm run build
 npm test
 npm run render:gallery
 npm run audit -- --both-themes
+npm run audit -- --both-themes --fps 24 --all-sliders
+npm run worksheets
 npm run benchmark
 npm run bridge  # optional, requires ../lyran-ai with its dependencies installed
 ```
 
-The release checks cover 265 tests, 96 high-DPI checkpoints and 1,432 sampled browser states across both themes. The largest default tape is 23,733 bytes gzipped. See the [inspection log](gallery/VISUAL_AUDIT.md) for measured scope, defects and limitations. The [read-only bridge](docs/BRIDGE.md) checks 44 chapters against the sibling's own v6 parser and TikZ compiler. No sibling files are distributed.
+The release checks cover 309 tests, 96 high-DPI checkpoints and 24,078 sampled browser states across both themes. The largest default tape is 23,733 bytes gzipped. See the [inspection log](gallery/VISUAL_AUDIT.md) for measured scope, defects and limitations. The [read-only bridge](docs/BRIDGE.md) checks 44 chapters against the sibling's own v6 parser and TikZ compiler. No sibling files are distributed.
 
 ## Design boundaries
 
 Lyranim uses floating-point analytic constructions and adaptive numerical plots. Use explicit breaks for known singularities and supply extrema for certified Darboux bounds. 3D surfaces use depth-sorted facets. Intersecting meshes may need subdivision. The audit samples specified times and controls, so check additional states for your lesson. A mathematical claim still requires its own evidence.
+
+The MIT licence covers Lyranim code. The gallery build carries dependency notices in `NOTICES.txt` and the [KaTeX font licence](gallery/public/KaTeX-FONTS.txt).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, [AGENTS.md](AGENTS.md) for repository conventions and [SKILL.md](SKILL.md) for a reusable authoring workflow.
 

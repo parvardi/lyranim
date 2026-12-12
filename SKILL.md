@@ -54,7 +54,7 @@ const tape = scene("Multiply both terms", function* () {
 From this repository run `npm ci`, `npx playwright install chromium` and `npm run compile`. For a single tape run the following.
 
 ```sh
-node scripts/lyranim.mjs audit /tmp/lesson.json --both-themes
+node scripts/lyranim.mjs audit /tmp/lesson.json --both-themes --fps 24 --all-sliders
 node scripts/lyranim.mjs worksheet /tmp/lesson.json -o /tmp/lesson.pdf
 ```
 

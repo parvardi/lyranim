@@ -35,7 +35,7 @@ The diagram reader handles the portable catalogue's `\draw`, `\fill`, `\filldraw
 
 From a Lyranim checkout next to a working `../lyran-ai`, install the dependencies of both checkouts and Playwright Chromium, then run `npm run bridge`. This optional command reads `portable-tapes/**/[0-9]*.json`, uses the original `lib/vector-tape.ts` parser and `lib/tikz-svg.ts` compiler and renders each raw chapter in Chromium. The sibling's `components/cinema/ScrollPlayer.tsx` informed the fixed-width and local-coordinate conventions. The test imports no application UI.
 
-The [bridge test](../scripts/bridge.mjs) compares source, continuity, cues and strokes by value. For each diagram it checks path and label counts, label math, draw timings and geometry bounds against the native compiler. It repeats the comparison across the stepped slider values, then visits every block in the player to check width, overflow, overlap, clipping, math and diagram rendering. It checks the hosting configuration's SHA-256 before and after. No sibling data is written to the release.
+The [bridge test](../scripts/bridge.mjs) compares source, continuity, cues and strokes by value. For each diagram it checks path and label counts, label math, label and path timings, effective stroke widths, dashes, opacity, fill and arrow presence, and geometry bounds against the native compiler. It repeats the comparison across the stepped slider values, then visits every block in the player to check width, overflow, overlap, clipping, math and diagram rendering. It checks the hosting configuration's SHA-256 before and after. No sibling data is written to the release.
 
 | Release run | Count |
 | --- | ---: |
