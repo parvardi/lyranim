@@ -502,3 +502,13 @@ test("SVG pool restores drag, ink style, ball shading and inspector source on re
   assert.deepEqual(reverseBall, ball)
   assert.deepEqual(reverseDot, dot)
 })
+
+for (const index of [21, 22, 24])
+  test("worksheet • no glue before or after the resized picture in " + index, async () => {
+    await show(showcase[index - 1])
+    const source = await page.evaluate(() => p.exportPage("tex"))
+    const declarations = source.match(/^(?:\\definecolor|\\renewcommand).+$/gm)
+    assert.ok(declarations.length >= (index === 24 ? 4 : 100))
+    assert.ok(declarations.every((row) => row.endsWith("%")))
+    assert.match(source, /\\end\{tikzpicture\}%\n\}\\par/)
+  })

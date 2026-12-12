@@ -651,16 +651,21 @@ class Picture {
           )
         }
     if (transform) this.lines.push("  \\end{scope}")
+    // A worksheet wraps this group in a horizontal resizebox. Each
+    // unsuppressed newline after a color definition adds a space there.
+    const tail = worksheet ? "%" : ""
     return [
       "% Lyranim frame at " +
         round(t) +
         " s. Coordinates are CSS pixels, measured from the top left.",
-      ...[...this.colors].map(([name, h]) => "\\definecolor{" + name + "}{HTML}{" + h + "}"),
-      ...(this.cancel ? ["\\renewcommand{\\CancelColor}{\\color{" + this.cancel + "}}"] : []),
+      ...[...this.colors].map(([name, h]) => "\\definecolor{" + name + "}{HTML}{" + h + "}" + tail),
+      ...(this.cancel
+        ? ["\\renewcommand{\\CancelColor}{\\color{" + this.cancel + "}}" + tail]
+        : []),
       "\\begin{tikzpicture}[x=.75bp, y=-.75bp, line cap=round, line join=round, every node/.style={inner sep=0pt,outer sep=0pt}]",
       "  \\useasboundingbox " + bounds + ";",
       ...this.lines,
-      "\\end{tikzpicture}",
+      "\\end{tikzpicture}" + tail,
     ].join("\n")
   }
 }

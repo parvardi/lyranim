@@ -105,7 +105,12 @@ npm run render:gallery
 npm run audit -- --both-themes
 npm run audit -- --both-themes --fps 24 --all-sliders
 npm run worksheets
+node scripts/check-worksheets.mjs  # LuaLaTeX and Poppler
+node scripts/check-tex.mjs         # pdfLaTeX
+node scripts/check-contrast.mjs
+node scripts/check-v1.mjs          # pinned 1.0.0 package
 npm run benchmark
+npm run benchmark -- --gallery --both-themes
 npm run benchmark:studio
 npm run check:package
 npm run bridge  # optional, requires ../lyran-ai with its dependencies installed
