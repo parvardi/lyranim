@@ -56,6 +56,13 @@ import {
   ValueTracker,
   alwaysRedraw,
   scene,
+  cubicPerovskite,
+  hobbySpline,
+  flattenCubics,
+  CalcChainBoard,
+  ProofGoalCard,
+  compileTikz,
+  pdeField,
   round,
 } from "../index.js"
 export const showcase: LyranimTapeV1[] = []
@@ -1101,11 +1108,518 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
     }),
   ])
 }
+
+// The golden great-circle arcs use the normalized unit-vector sum.
+plate(
+  "Spherical geometry",
+  "Three medians on the sphere",
+  [
+    model({
+      type: "sphere",
+      construction: "medians",
+      vertices: [
+        [1, 0.4, -0.3],
+        [-0.4, 1, -0.36],
+        [-0.07, -0.48, 1],
+      ],
+      center: [284, 294],
+      scale: 209,
+      camera: { phi: 0.34, theta: -0.5 },
+      end: { theta: 2.1, phi: 0.68 },
+      timing,
+      slider: "orbit",
+    }),
+    ...note(
+      "G=\\frac{a+b+c}{\\|a+b+c\\|}",
+      [
+        "Join each vertex to the midpoint",
+        "of the opposite arc. All three",
+        "medians meet at the white point.",
+      ],
+      "Unit position vectors",
+      "\\|a\\|=\\|b\\|=\\|c\\|=1",
+      30,
+      "amber",
+    ),
+  ],
+  [control("orbit", 0, 1, 0.005, "Orbit")],
+)
+
+plate(
+  "Hyperbolic geometry",
+  "A Möbius walk",
+  [
+    model({
+      type: "honeycomb",
+      p: 7,
+      q: 3,
+      layers: 3,
+      center: [284, 294],
+      scale: 208,
+      timing,
+      target: [0.54, 0.18],
+      rotation: 0.6,
+      slider: "walk",
+    }),
+    ...note(
+      "\\{7,3\\}",
+      [
+        "Three heptagons meet at each",
+        "vertex. They look smaller near",
+        "the rim but stay congruent.",
+      ],
+      "Isometry of the disk",
+      "z\\mapsto e^{i\\theta}\\frac{z-a}{1-\\bar a z}",
+      43,
+      "amber",
+    ),
+  ],
+  [control("walk", 0, 1, 0.005, "Walk")],
+)
+
+{
+  // An original single-stroke outline, in mathematical coordinates.
+  const knots: XY[] = [
+    [-1, 0.25],
+    [-0.67, 0.72],
+    [0.04, 0.78],
+    [0.94, 0.82],
+    [0.94, 0.56],
+    [0.47, 0.5],
+    [0.34, -0.36],
+    [0.63, -0.5],
+    [0.78, -0.43],
+    [0.63, -0.74],
+    [0.29, -0.81],
+    [0.02, -0.54],
+    [0.16, 0.5],
+    [-0.29, 0.5],
+    [-0.59, -0.67],
+    [-0.83, -0.82],
+    [-0.95, -0.67],
+    [-0.68, -0.24],
+    [-0.52, 0.5],
+    [-0.81, 0.37],
+  ]
+  const outline = flattenCubics(hobbySpline(knots, { cyclic: true, tension: 1.18 }), 0.001)
+  plate(
+    "Harmonic analysis",
+    "Drawing π with circles",
+    [
+      model({
+        type: "fourier",
+        center: [288, 294],
+        scale: 171,
+        contours: [outline],
+        harmonics: 48,
+        samples: 512,
+        circles: 16,
+        guide: true,
+        timing: { start: 0.15, duration: 9.6, ease: "linear" },
+        slider: "phase",
+      }),
+      ...note(
+        "z(t)=\\sum_k c_k e^{2\\pi i kt}",
+        [
+          "Each arm turns at an integer",
+          "frequency. Their sum traces",
+          "the outline of the letter π.",
+        ],
+        "Length of each arm",
+        "r_k=|c_k|",
+        28,
+      ),
+    ],
+    [control("phase", 0, 1, 0.002, "Phase")],
+  )
+}
+
+{
+  const equation = tex("\\frac{a+b}{c}=d", [480, 232], {
+    size: 64,
+    effects: [
+      { kind: "write", start: 0, duration: 1 },
+      { kind: "match", start: 1.6, duration: 2.8, tex: "a+b=c\\cdot d", pathArc: 1.5, trail: true },
+      {
+        kind: "match",
+        start: 5.45,
+        duration: 2.8,
+        tex: "a=c\\cdot d-b",
+        pathArc: -1.28,
+        trail: true,
+      },
+    ],
+  })
+  plate("Algebra", "Solving for one term", [
+    equation,
+    tex("c\\ne 0", [480, 99], { size: 24, color: "amber" }),
+    pen(
+      [
+        [168, 373],
+        [792, 373],
+      ],
+      "major",
+      1.4,
+      draw(0.25, 1.3),
+    ),
+    ...[
+      ["01", "Multiply both sides by c."],
+      ["02", "Subtract b from both sides."],
+    ].flatMap(([n, line], i) => [
+      { ...mono(n, 168, 414 + i * 51, "cyan", 16), ...write(0.7 + i * 4.2) },
+      text(line, [220, 414 + i * 51], {
+        family: "serif",
+        align: "left",
+        size: 25,
+        ...write(0.7 + i * 4.2),
+      }),
+    ]),
+    tex("\\frac{a+b}{c}\\cdot c=dc", [785, 414], {
+      align: "right",
+      size: 22,
+      color: "cyan",
+      ...write(1.2),
+    }),
+    tex("a+b-b=cd-b", [785, 465], { align: "right", size: 22, color: "cyan", ...write(5.25) }),
+  ])
+}
+
+{
+  // The connecting morphism targets coker α, never the underlying object.
+  const source = String.raw`\begin{tikzcd}[row sep=2.6cm]
+    0 \arrow[r] & \ker\alpha \arrow[r] & \ker\beta \arrow[r] &
+    \ker\gamma \arrow[dll, dashed, snake, orange, thick, "\delta"] & \\
+    & \operatorname{coker}\alpha \arrow[r] & \operatorname{coker}\beta \arrow[r] &
+    \operatorname{coker}\gamma \arrow[r] & 0
+    \end{tikzcd}`
+  const items = compileTikz(source, { origin: [480, 244], scale: 193, duration: 8.9 }).items
+  for (const p of items) if (p.kind === "tex" && p.id) p.size = 28
+  plate(
+    "Homological algebra",
+    "The snake lemma",
+    [
+      ...items,
+      tex("\\delta\\colon\\ker\\gamma\\longrightarrow\\operatorname{coker}\\alpha", [480, 427], {
+        size: 28,
+        color: "amber",
+        ...write(3.4),
+      }),
+      text("A map of short exact sequences induces this six-term exact sequence.", [480, 484], {
+        family: "serif",
+        size: 23,
+        ...write(6.1),
+      }),
+    ],
+    [],
+    true,
+  )
+}
+
+plate(
+  "Complex analysis",
+  "Stereographic projection",
+  [
+    model({
+      type: "stereographic",
+      point: [1.54, 0.22],
+      turns: 0.86,
+      center: [282, 293],
+      scale: 125,
+      timing,
+      camera: { phi: 0.43, theta: 0.68 },
+      slider: "lift",
+    }),
+    ...note(
+      "\\zeta=\\frac{x+iy}{1-z}",
+      [
+        "Follow the ray from the north",
+        "pole through a point on the",
+        "sphere to the equatorial plane.",
+      ],
+      "Omit the north pole",
+      "S^2\\setminus\\{N\\}\\longrightarrow\\mathbb C",
+      34,
+      "amber",
+    ),
+  ],
+  [control("lift", 0, 1, 0.005, "Projection")],
+)
+
+plate("Dynamical systems", "The Lorenz attractor", [
+  model({
+    type: "ode",
+    system: "lorenz",
+    initial: [1, 1, 1],
+    horizon: 40,
+    samples: 4200,
+    center: [285, 295],
+    scale: 8.4,
+    bounds: [-27, 27, -2, 51],
+    timing: { start: 0.08, duration: 9.8, ease: "linear" },
+    guide: true,
+    handle: "seed",
+  }),
+  ...note(
+    "\\begin{aligned}\\dot x&=10(y-x)\\\\\\dot y&=x(28-z)-y\\\\\\dot z&=xy-\\tfrac83 z\\end{aligned}",
+    ["The orbit switches between", "two lobes. Drag the red seed", "to change the initial state."],
+    "Numerical solution",
+    "(x,z)\\quad 0\\le t\\le 40",
+    24,
+  ),
+])
+
+plate(
+  "Crystallography",
+  "A plane through perovskite",
+  [
+    model({
+      type: "crystal",
+      structure: cubicPerovskite(),
+      plane: [1, 1, 0],
+      center: [286, 292],
+      scale: 51.5,
+      camera: { theta: -0.5, phi: 0.34, focal: 14, projection: "perspective" },
+      end: { theta: 2.13, phi: 0.65 },
+      timing,
+      slider: "orbit",
+    }),
+    ...note(
+      "(110)\\quad x+y=1",
+      [
+        "In fractional coordinates the",
+        "plane cuts two axes at one",
+        "and runs parallel to the third.",
+      ],
+      "Ideal cubic model",
+      "\\mathrm{CaTiO_3}\\qquad a=4\\,\\mathring{\\mathrm A}",
+      29,
+      "amber",
+    ),
+  ],
+  [control("orbit", 0, 1, 0.005, "Orbit")],
+)
+
+{
+  plate(
+    "Machine learning",
+    "Where attention flows",
+    [
+      model({
+        type: "attention",
+        center: [470, 261],
+        scale: 59,
+        timing: { start: 0.2, duration: 9.45, ease: "linear" },
+        slider: "query",
+        queries: [
+          [1, 2, -0.2],
+          [-1, 1, 2],
+          [2, -1, 1],
+          [1, 0.25, 1],
+        ],
+        keys: [
+          [1, 1, 1],
+          [2, 0.2, -1],
+          [-1, 2, 1],
+          [0, -1, 2],
+        ],
+        values: [
+          [1, 0.6, -0.5],
+          [-0.1, 1, 0.2],
+          [0.7, -0.4, -1],
+          [0.2, 0.7, 0.3],
+        ],
+      }),
+      tex(
+        "A=\\operatorname{softmax}\\!\\left(\\frac{QK^{\\mathsf T}}{\\sqrt{3}}\\right)",
+        [272, 465],
+        { size: 26, color: "cyan" },
+      ),
+      text("Each row mixes four value vectors.", [531, 465], {
+        size: 21,
+        align: "left",
+        family: "serif",
+        ...write(1.35),
+      }),
+    ],
+    [control("query", 0, 1, 0.005, "Query")],
+  )
+}
+
+{
+  const reason = {
+    title: "Clear the denominators",
+    body: "Both numbers are positive, so multiplying by their product preserves the order.",
+    tex: "ab>0",
+    lean: "have hab := mul_pos ha hb",
+  }
+  const hypotheses = ["a,b : \\mathbb R", "h_a : 0<a,\\quad h_b : 0<b"]
+  const goal = "2\\le\\tfrac ab+\\tfrac ba"
+  const withProduct = [...hypotheses, "h_{ab} : 0<ab"]
+  const square = { title: "Complete the square", tex: "a^2+b^2-2ab=(a-b)^2" }
+  plate(
+    "Proof by calculation",
+    "A sharp lower bound",
+    [
+      ...CalcChainBoard(
+        "\\frac ab+\\frac ba",
+        [
+          { at: 2, relation: "=", tex: "\\frac{a^2+b^2}{ab}", by: "Common denominator", reason },
+          {
+            at: 4,
+            relation: "=",
+            tex: "\\frac{(a-b)^2+2ab}{ab}",
+            by: "Complete the square",
+            reason: square,
+          },
+          {
+            at: 6,
+            relation: "≥",
+            tex: "\\frac{2ab}{ab}",
+            by: "Square ≥ 0",
+            reason: { title: "Nonnegativity", tex: "(a-b)^2\\ge0" },
+          },
+          { at: 8, relation: "=", tex: "2", by: "Cancel", reason, bound: true },
+        ],
+        { at: [56, 115], width: 425, size: 22, lineHeight: 74 },
+      ),
+      ...ProofGoalCard(
+        [
+          { at: 0, tactic: "intro a b ha hb", hypotheses, goal },
+          { at: 2, tactic: "have hab", hypotheses: withProduct, goal, reason },
+          {
+            at: 4,
+            tactic: "field_simp",
+            hypotheses: withProduct,
+            goal: "2ab\\le a^2+b^2",
+            highlight: ["2", "a", "b"],
+            reason,
+          },
+          {
+            at: 6,
+            tactic: "rewrite as a square",
+            hypotheses: withProduct,
+            goal: "0\\le (a-b)^2",
+            reason: square,
+          },
+          {
+            at: 8.5,
+            tactic: "exact sq_nonneg _",
+            hypotheses: [],
+            goal: null,
+            summary: "(a-b)^2=0\\iff a=b",
+          },
+        ],
+        { at: [540, 123], width: 362, size: 20, lineHeight: 44, duration: 0.65 },
+      ),
+      mono("ILLUSTRATIVE TACTIC STATES", 540, 492, "muted", 12),
+    ],
+    [],
+    true,
+  )
+}
+
+{
+  const initial = seq(64, (y) =>
+    seq(64, (x) => {
+      const bump = (u: number) => Math.exp(-((x - u) ** 2 + (y - 32) ** 2) / 14)
+      return Math.round((bump(23) - bump(41)) * 1e6) / 1e6
+    }),
+  )
+  const clock = {
+    timing: { start: 0, duration: 10, ease: "linear" as const },
+    equation: "wave" as const,
+    slider: "time",
+    horizon: 2.3,
+  }
+  plate(
+    "Wave mechanics",
+    "Opposite pulses",
+    [
+      pdeField(
+        {
+          ...clock,
+          initial,
+          limits: [-0.28, 0.28],
+          palette: ["#55D4FF", "#233575", "#0B1320", "#9A3E32", "#FFD07C"],
+        },
+        [65, 93],
+        394,
+        394,
+      ),
+      mono("TWO DIMENSIONS", 65, 509),
+      mono("ONE DIMENSION", 532, 509),
+      tex("u_{tt}=\\Delta u", [724, 146], { size: 38, color: "cyan" }),
+      text("The two pulses start at rest.", [724, 206], { family: "serif", size: 22 }),
+      pen(
+        [
+          [532, 358],
+          [916, 358],
+        ],
+        "major",
+        1.4,
+      ),
+      model({
+        ...clock,
+        type: "signal",
+        center: [724, 358],
+        span: 384,
+        scale: 113,
+        shade: true,
+        initial: [initial[32]],
+      }),
+    ],
+    [control("time", 0, 1, 0.005, "Time")],
+  )
+}
+
+{
+  const curve = (lobes: number, angle: number, sign: number) => {
+    const knots = seq(2 * lobes, (i) =>
+      add([282, 291], cis(angle + (sign * i * Math.PI) / lobes, i % 2 ? 92 : 192)),
+    )
+    return path(hobbySpline(knots, { cyclic: true, tension: 1.13 }), { closed: true })
+  }
+  const a = curve(4, -Math.PI / 2, 1),
+    b = curve(5, (7 * Math.PI) / 10, -1)
+  plate("Motion geometry", "Matching closed curves", [
+    { ...a, color: "muted", width: 1.35, opacity: 0.62, dash: "4 6" },
+    { ...b, color: "amber", width: 1.5, opacity: 0.73, dash: "4 6" },
+    {
+      ...a,
+      color: "cyan",
+      width: 3.1,
+      fill: "cyan",
+      fillOpacity: 0.1,
+      effects: [
+        { kind: "create", start: 0, duration: 2.75, ease: "linear" },
+        {
+          kind: "morph",
+          start: 3,
+          duration: 6.25,
+          ease: "smooth",
+          to: [{ points: b.points, cubics: b.cubics, closed: true }],
+        },
+      ],
+    },
+    ...note(
+      "B_\\tau(s)=B(s+\\tau)",
+      [
+        "Match the winding direction.",
+        "Then slide the starting point",
+        "to minimize total squared travel.",
+      ],
+      "Minimum displacement",
+      "\\min_{\\tau}\\int_0^1\\!\\|A(s)-B_\\tau(s)\\|^2\\,ds",
+      30,
+    ),
+  ])
+}
+
 for (const t of showcase) {
   // Quantize final screen coordinates only. Math constructors retain full precision.
   for (const b of t.blocks)
     for (const p of b.items) {
-      if (p.kind === "path") p.points = p.points.map(([x, y]) => [round(x), round(y)])
+      if (p.kind === "path" && !p.cubics) p.points = p.points.map(([x, y]) => [round(x), round(y)])
       if (p.kind === "model" && p.model.type === "walk")
         p.model.points = p.model.points.map(([x, y]) => [round(x), round(y)])
     }
@@ -1140,5 +1654,11 @@ export function classroomShowcase(): LyranimTapeV1 {
     }
     return b
   })
-  return { version: 1, title: "Lyranim • 24 studies", duration: clock, blocks, sliders }
+  return {
+    version: 1,
+    title: "Lyranim • " + showcase.length + " studies",
+    duration: clock,
+    blocks,
+    sliders,
+  }
 }

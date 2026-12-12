@@ -261,7 +261,7 @@ aside {
   flex: 0 0 68px;
   height: 62px;
   border-radius: 7px;
-  background: #070b14 url("/previews.webp") center top / 100% 2400%;
+  background: #070b14 url("/previews.webp") center top / 100% auto;
 }
 .tile span:last-child {
   font-weight: 500;

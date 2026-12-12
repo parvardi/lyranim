@@ -575,7 +575,11 @@ export class Frame {
         ])
         let record = this.texts.get(i)
         if (!record) {
-          record = { el: html("span", "ly-type", this.layer), signature: "" }
+          // A newly revealed earlier line belongs before any later line that
+          // survived the seek. Retain those nodes and their selection ranges.
+          record = { el: html("span", "ly-type"), signature: "" }
+          const after = this.entries.at(-1)?.el ?? this.legacy
+          this.layer.insertBefore(record.el, after ? after.nextSibling : this.layer.firstChild)
           this.texts.set(i, record)
         }
         const el = record.el

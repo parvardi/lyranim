@@ -3,6 +3,7 @@ import "../src/player/style.css"
 import "./app.css"
 import {
   player,
+  canOrbit,
   tapeBytes,
   adaptTape,
   type LyranimTapeV1,
@@ -29,13 +30,15 @@ let index = 0,
   custom: LyranimTapeV1 | undefined,
   editing = false
 const number = (n: number) => String(n + 1).padStart(2, "0")
+get("studies").textContent = showcase.length + " studies"
 const buttons = showcase.map((t, i) => {
   const tile = document.createElement("button")
   tile.className = "tile"
   tile.dataset.search = (t.title + " " + t.metadata!.group + " " + number(i)).toLowerCase()
   const preview = document.createElement("span")
   preview.className = "preview"
-  preview.style.backgroundPosition = "center " + (i / 23) * 100 + "%"
+  preview.style.backgroundPosition = "center " + (i / (showcase.length - 1)) * 100 + "%"
+  preview.style.backgroundSize = "100% " + showcase.length * 100 + "%"
   const title = document.createElement("span"),
     category = document.createElement("small")
   category.textContent = number(i) + "  /  " + t.metadata!.group
@@ -57,7 +60,7 @@ function pressed(id: string, value: boolean) {
   get(id).setAttribute("aria-pressed", String(value))
 }
 function info(t: LyranimTapeV1) {
-  get("counter").textContent = number(index) + " / 24"
+  get("counter").textContent = number(index) + " / " + showcase.length
   buttons.forEach((b, i) => b.setAttribute("aria-current", String(i === index)))
   const active = buttons[index]
   if (
@@ -65,17 +68,18 @@ function info(t: LyranimTapeV1) {
     active.offsetTop - list.offsetTop + active.offsetHeight > list.scrollTop + list.clientHeight
   )
     list.scrollTop = active.offsetTop - list.offsetTop - 60
-  const hint = t.blocks
-    .flatMap((b) => b.items)
-    .some((x) => x.kind === "model" && x.model.type === "mesh")
+  const content = t.blocks.flatMap((b) => b.items)
+  const hint = content.some((x) => x.kind === "model" && canOrbit(x.model))
     ? "Drag the surface to orbit."
-    : t.blocks
-          .flatMap((b) => b.items)
-          .some((x) => x.kind === "model" && x.model.type === "triangle")
+    : content.some((x) => x.kind === "model" && x.model.type === "triangle")
       ? "Drag a cyan vertex to reconstruct the triangle."
-      : t.sliders?.length
-        ? "Move the slider to explore. Reset resumes the timeline."
-        : "Select any formula to copy its LaTeX."
+      : content.some((x) => x.kind === "model" && x.model.type === "ode" && x.model.handle)
+        ? "Drag the coral point to change the initial state."
+        : content.some((x) => "reason" in x && x.reason)
+          ? "Click a justification to inspect the proof step."
+          : t.sliders?.length
+            ? "Move the slider to explore. Reset resumes the timeline."
+            : "Select any formula to copy its LaTeX."
   get("hint").textContent = hint
   tapeBytes(t).then(
     (n) => (get("download").textContent = (n / 1000).toFixed(2) + " KB gzip · JSON ↓"),
@@ -99,7 +103,7 @@ function show(t: LyranimTapeV1, autoplay = false, at = 0.45) {
   info(t)
 }
 function select(i: number, play = false) {
-  index = (i + 24) % 24
+  index = (i + showcase.length) % showcase.length
   custom = undefined
   history.replaceState(null, "", "#" + number(index))
   const t = showcase[index]
@@ -216,10 +220,10 @@ source.onkeydown = (e) => {
   }
 }
 const initial = Number(location.hash.slice(1))
-select(Number.isInteger(initial) && initial >= 1 && initial <= showcase.length ? initial - 1 : 21)
+select(Number.isInteger(initial) && initial >= 1 && initial <= showcase.length ? initial - 1 : 25)
 setInterval(() => {
   if (mode !== "classroom" || custom) return
-  const next = Math.min(23, Math.floor(current.time / 10))
+  const next = Math.min(showcase.length - 1, Math.floor(current.time / 10))
   if (next !== index) {
     index = next
     info(showcase[index])

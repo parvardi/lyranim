@@ -415,3 +415,34 @@ test("adaptive subdivision keeps equation identity across slider sweeps", async 
   })
   assert.equal(stable, true)
 })
+
+test("classroom • revealing an earlier line preserves reading order and later DOM identity", async () => {
+  const cue = { kind: "write", start: 1, duration: 1 }
+  await show(
+    tape(
+      L.tex("a", [110, 100], { effects: [cue] }),
+      L.tex("b", [220, 100]),
+      L.tex("c", [330, 100], { effects: [cue] }),
+      L.tex("d", [440, 100]),
+    ),
+  )
+  const rows = await page.evaluate(() => {
+    const nodes = () => [...p.root.querySelectorAll(".ly-type")]
+    const last = nodes().at(-1)
+    return [0, 2.5, 0.9, 1.5].map((t) => {
+      p.seek(t)
+      return [
+        nodes()
+          .map((e) => e.dataset.latex)
+          .join(""),
+        nodes().at(-1) === last,
+      ]
+    })
+  })
+  assert.deepEqual(rows, [
+    ["bd", true],
+    ["abcd", true],
+    ["bd", true],
+    ["abcd", true],
+  ])
+})
