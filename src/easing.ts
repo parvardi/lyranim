@@ -1,0 +1,33 @@
+import { clamp, lerp } from "./math.js"
+export type Rate = (t: number) => number
+export const linear: Rate = (t) => t
+export const smooth: Rate = (t) => t * t * t * (10 + t * (6 * t - 15))
+export function bezier(...ordinates: number[]): Rate {
+  if (ordinates.length < 2) throw RangeError("Two or more ordinates required")
+  return (t) => {
+    const v = ordinates.slice()
+    for (let n = v.length - 1; n > 0; n--)
+      for (let i = 0; i < n; i++) v[i] = lerp(v[i], v[i + 1], t)
+    return v[0]
+  }
+}
+export const thereAndBack: Rate = (t) => smooth(1 - Math.abs(2 * t - 1))
+export const rushInto: Rate = (t) => 2 * smooth(t / 2)
+export const rushFrom: Rate = (t) => 2 * smooth(0.5 + t / 2) - 1
+export const runningStart = bezier(0, 0, -0.45, 0.4, 1, 1)
+export const wiggle: Rate = (t) => thereAndBack(t) * Math.sin(6 * Math.PI * t)
+export const spring: Rate = (t) => (1 - (1 + 9 * t) * Math.exp(-9 * t)) / (1 - 10 * Math.exp(-9))
+export const rates = {
+  linear,
+  smooth,
+  thereAndBack,
+  rushInto,
+  rushFrom,
+  runningStart,
+  wiggle,
+  spring,
+}
+export type Ease = keyof typeof rates | number[]
+export function ease(e: Ease = "smooth", t: number) {
+  return (Array.isArray(e) ? bezier(...e) : rates[e])(clamp(t))
+}

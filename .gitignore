@@ -1,0 +1,7 @@
+node_modules/
+dist/
+gallery/renders/
+*.tgz
+.DS_Store
+*.tsbuildinfo
+.env*

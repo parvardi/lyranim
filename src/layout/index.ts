@@ -1,0 +1,134 @@
+import { type XY, TAU, cis, angle, add, sub, clamp, norm } from "../math.js"
+export type Box = { x: number; y: number; w: number; h: number }
+export type Barrier = { a: XY; b: XY; radius: number }
+export type Placement = { anchor: XY; w: number; h: number; normal?: XY; gap?: number }
+export const boxAt = ([x, y]: XY, w: number, h: number): Box => ({
+  x: x - w / 2,
+  y: y - h / 2,
+  w,
+  h,
+})
+export const expand = ({ x, y, w, h }: Box, p: number) => ({
+  x: x - p,
+  y: y - p,
+  w: w + 2 * p,
+  h: h + 2 * p,
+})
+export const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+export const clipped = (a: Box, w = 960, h = 540, p = 0) =>
+  a.x < p || a.y < p || a.x + a.w > w - p || a.y + a.h > h - p
+export function intersects(box: Box, { a, b, radius: r }: Barrier) {
+  let l = 0,
+    u = 1
+  for (let i = 0; i < 2; i++) {
+    const d = b[i] - a[i],
+      x = (i ? box.y : box.x) - r - a[i],
+      y = x + (i ? box.h : box.w) + 2 * r
+    if (!d) {
+      if (x > 0 || y < 0) return false
+      continue
+    }
+    l = Math.max(l, (d < 0 ? y : x) / d)
+    u = Math.min(u, (d < 0 ? x : y) / d)
+    if (l > u) return false
+  }
+  return true
+}
+export function barriers(points: XY[], width: number, closed = false): Barrier[] {
+  const seg: Barrier[] = []
+  for (let i = 1; i < points.length; i++)
+    seg.push({ a: points[i - 1], b: points[i], radius: width / 2 })
+  if (closed && points.length) seg.push({ a: points.at(-1)!, b: points[0], radius: width / 2 })
+  return seg
+}
+export function collisions(boxes: Box[], ink: Barrier[], width = 960, height = 540) {
+  const overlapsFound: string[] = [],
+    clippedBoxes: number[] = []
+  boxes.forEach((b, i) => {
+    if (clipped(b, width, height, -0.01)) clippedBoxes.push(i)
+    for (let j = 0; j < i; j++) if (overlaps(b, boxes[j])) overlapsFound.push(i + " × " + j)
+    const hit = ink.findIndex((s) => intersects(b, s))
+    if (hit !== -1) overlapsFound.push(i + " × stroke " + hit)
+  })
+  return { overlaps: overlapsFound, clipped: clippedBoxes }
+}
+/** Relax discrete candidate placements in stable order. Retain residual errors for audit. */
+export function solve(
+  labels: Placement[],
+  ink: Barrier[] = [],
+  fixed: Box[] = [],
+  width = 960,
+  height = 540,
+) {
+  const result: Box[] = [],
+    options = labels.map(({ w, h, anchor, normal, gap = 9 }) => {
+      const nearby = ink.filter((s) => intersects(boxAt(anchor, w * 2 + 230, h * 2 + 230), s))
+      let force: XY = [0, 0]
+      for (const { a, b } of nearby) {
+        const v = sub(anchor, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]),
+          d = norm(v)
+        if (d > 0 && d < 90) force = add(force, [v[0] / d ** 2, v[1] / d ** 2])
+      }
+      const base = normal ? angle(normal) : norm(force) > 0.001 ? angle(force) : -Math.PI / 2
+      const candidates: { box: Box; cost: number }[] = []
+      for (const r of [0, 7, 16, 28, 44, 66, 92])
+        for (let i = 0; i < 24; i++) {
+          const theta = base + (TAU * i) / 24,
+            [dx, dy] = cis(theta),
+            len = gap + r + Math.min(w / (2 * Math.abs(dx)), h / (2 * Math.abs(dy)))
+          const box = boxAt(add(anchor, [dx * len, dy * len]), w, h)
+          if (clipped(box, width, height, 4)) continue
+          const padded = expand(box, 3)
+          const hit =
+            nearby.some((s) => intersects(padded, s)) || fixed.some((b) => overlaps(padded, b))
+          const cost =
+            (hit ? 10000 : 0) +
+            r +
+            14 * (1 - Math.cos(theta - base)) +
+            nearby.filter((s) => intersects(expand(box, 7), s)).length * 0.35
+          candidates.push({ box, cost })
+        }
+      if (!candidates.length) candidates.push({ box: boxAt(anchor, w, h), cost: 1e6 })
+      return candidates.sort((a, b) => a.cost - b.cost)
+    })
+  for (let pass = 0; pass < 8; pass++) {
+    let changes = 0
+    for (let k = 0; k < labels.length; k++) {
+      const i = pass % 2 ? labels.length - 1 - k : k
+      let best = Infinity,
+        next = result[i]
+      for (const { cost, box } of options[i]) {
+        if (cost >= best) break
+        const energy =
+          cost +
+          result.reduce((s, b, j) => s + (j !== i && overlaps(expand(box, 5), b) ? 1000 : 0), 0)
+        if (energy < best) {
+          best = energy
+          next = box
+        }
+      }
+      if (result[i] !== next) {
+        result[i] = next
+        changes++
+      }
+    }
+    if (!changes) break
+  }
+  return result
+}
+export function contrast(a: string, b: string) {
+  function luminance(hex: string) {
+    if (!/^#[\da-f]{6}$/i.test(hex)) throw Error("Expected #rrggbb")
+    return [1, 3, 5].reduce((sum, i, j) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255
+      return (
+        sum +
+        [0.2126, 0.7152, 0.0722][j] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+      )
+    }, 0)
+  }
+  const x = luminance(a),
+    y = luminance(b)
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
