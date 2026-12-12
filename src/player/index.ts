@@ -22,6 +22,7 @@ export type PlayerOptions = {
   autoplay?: boolean
   time?: number
   captions?: boolean
+  notes?: Stroke[]
 }
 export function player(
   parent: HTMLElement,
@@ -54,7 +55,8 @@ export function player(
     stamp = 0,
     lastIndex = -1,
     destroyed = false
-  let notes: Stroke[] = [],
+  if (options.notes?.length) parseTape({ ...tape, strokes: options.notes })
+  let notes: Stroke[] = structuredClone(options.notes ?? []),
     selection = ""
   const live = button(
     "↓ Back to live explanation",
@@ -402,7 +404,12 @@ export function player(
       store.points[id] = b ? [clamp(p[0], b[0], b[1]), clamp(p[1], b[2], b[3])] : p
       seek(time)
     } else if (orbit) {
-      store.orbit = add(store.orbit, sub(p, last))
+      if (tape.blocks.length === 1) store.orbit = add(store.orbit, sub(p, last))
+      else
+        store.orbits![frame.block.id] = add(
+          store.orbits![frame.block.id] ?? store.orbit,
+          sub(p, last),
+        )
       seek(time)
     }
     drag.last = p

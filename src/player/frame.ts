@@ -149,18 +149,6 @@ export class Frame {
       height,
       rows,
     } = field
-    if (
-      rows.length < 2 ||
-      rows.length > 256 ||
-      rows.some(
-        (row) =>
-          row.length !== rows[0].length ||
-          row.length < 2 ||
-          row.length > 256 ||
-          row.some((color) => !/^#[a-f0-9]{6}$/i.test(color)),
-      )
-    )
-      throw Error("Invalid colour field")
     const n = Math.min(256, Math.ceil(height / 2)),
       g = svg("g", this.stage, { opacity: field.opacity ?? 1 })
     const defs = svg("defs", g)
@@ -248,7 +236,8 @@ export class Frame {
     const visible = k < 1 ? partial(item.closed ? [...pts, pts[0]] : pts, k) : pts
     if (this.barriersEnabled) {
       if (width || item.fill) {
-        this.ink.push(...barriers(visible, width, k >= 1 && item.closed))
+        for (const barrier of barriers(visible, width, k >= 1 && item.closed))
+          this.ink.push(barrier)
         if (id || (item.fill && pts.length === 25)) {
           const a = mix(pts[0], pts[12], 0.5)
           this.ink.push({ a, b: a, radius: dist(a, pts[0]) })
@@ -324,7 +313,7 @@ export class Frame {
       } else if (item.kind === "model" || item.kind === "redraw") {
         const list =
           item.kind === "model"
-            ? expandModel(item.model, t, state)
+            ? expandModel(item.model, t, state, block)
             : redrawFrame(item, t, state.params)
         for (const p of list)
           raw.push(item.effects ? { ...p, effects: [...item.effects, ...(p.effects ?? [])] } : p)

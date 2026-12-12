@@ -76,11 +76,17 @@ export type Model = Reactive &
     | { type: "phasors"; sigma: number; n: number; alternating?: boolean }
     | { type: "walk"; points: XY[]; closed?: boolean; color?: Color; trail?: boolean }
   )
-export type State = { params: Record<string, number>; points: Record<string, XY>; orbit: XY }
+export type State = {
+  params: Record<string, number>
+  points: Record<string, XY>
+  orbit: XY
+  orbits?: Record<string, XY>
+}
 export const state = (): State => ({
   params: Object.create(null),
   points: Object.create(null),
   orbit: [0, 0],
+  orbits: Object.create(null),
 })
 export function modelValue(m: Model, t: number, params: Record<string, number>) {
   const [a, b] = m.range ?? [0, 1]
@@ -88,7 +94,12 @@ export function modelValue(m: Model, t: number, params: Record<string, number>) 
     ? params[m.slider]
     : lerp(a, b, progress(t, m.timing))
 }
-export function expandModel(m: Model, t: number, state: State): Primitive[] {
+export function expandModel(
+  m: Model,
+  t: number,
+  state: State,
+  block?: { start: number; id: string },
+): Primitive[] {
   const k = modelValue(m, t, state.params),
     c = m.center,
     s = m.scale
@@ -96,6 +107,7 @@ export function expandModel(m: Model, t: number, state: State): Primitive[] {
   const out: Primitive[] = []
   switch (m.type) {
     case "triangle": {
+      const origin = block?.start ?? 0
       const handles = m.handles ?? ["A", "B", "C"]
       const pts = m.vertices.map((p, i) => state.points[handles[i]] ?? p) as [XY, XY, XY]
       const [a, b, d] = pts
@@ -123,11 +135,11 @@ export function expandModel(m: Model, t: number, state: State): Primitive[] {
                 dotAt(p, {
                   color: "amber",
                   radius: 4.2,
-                  effects: [{ kind: "create", start: 0.6 + 1.2 * i, duration: 0.8 }],
+                  effects: [{ kind: "create", start: origin + 0.6 + 1.2 * i, duration: 0.8 }],
                 }),
               )
             out.push(
-              dotAt(mix(Q, midpoint(Q, R), clamp((t - i * 1.7) / 3.5)), {
+              dotAt(mix(Q, midpoint(Q, R), clamp((t - origin - i * 1.7) / 3.5)), {
                 color: "emerald",
                 radius: 4,
                 glow: true,
@@ -164,7 +176,8 @@ export function expandModel(m: Model, t: number, state: State): Primitive[] {
     }
     case "mesh": {
       const view = orbitCamera(m.camera ?? {}, m.end ?? { theta: 3.1 }, k)
-      const stage = new ThreeDStage(view, c, s).orbit(...state.orbit)
+      const orbit = (block && state.orbits?.[block.id]) || state.orbit
+      const stage = new ThreeDStage(view, c, s).orbit(...orbit)
       if (m.shape === "crystal") {
         const cell = crystalLattice(undefined, 2)
         for (const bond of cell.bonds)

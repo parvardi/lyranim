@@ -9,9 +9,9 @@ import {
   type Mode,
   type Player,
   type Theme,
-  type Slider,
+  type Stroke,
 } from "../src/index.js"
-import { showcase } from "../src/showcase/index.js"
+import { showcase, classroomShowcase } from "../src/showcase/index.js"
 import { evaluate } from "./sandbox.js"
 import { download } from "../src/player/worksheet.js"
 const get = <T extends HTMLElement = HTMLButtonElement>(id: string) =>
@@ -24,6 +24,8 @@ let index = 0,
   mode: Mode = "cinema",
   theme: Theme = "obsidian-cinema",
   current: Player,
+  classroomNotes: Stroke[] = [],
+  showingClass = false,
   custom: LyranimTapeV1 | undefined,
   editing = false
 const number = (n: number) => String(n + 1).padStart(2, "0")
@@ -50,28 +52,6 @@ get<HTMLInputElement>("search").oninput = (e) => {
     "empty",
     buttons.every((b) => b.hidden),
   )
-}
-function readingRoom() {
-  // Keep one absolute clock for a continuous class. Each plate has its own clock origin.
-  const sliders: Slider[] = []
-  const blocks = showcase.map((t, i) => {
-    const b = structuredClone(t.blocks[0]),
-      offset = i * 10
-    b.start = offset
-    sliders.push(
-      ...(t.sliders ?? []).map((x) => ({ ...x, name: "p" + i + "-" + x.name, blockId: b.id })),
-    )
-    for (const item of b.items) {
-      for (const e of item.effects ?? []) e.start += offset
-      const m = item.kind === "model" ? item.model : item.kind === "redraw" ? item : null
-      if (m) {
-        m.timing.start += offset
-        if (m.slider) m.slider = "p" + i + "-" + m.slider
-      }
-    }
-    return b
-  })
-  return { version: 1 as const, title: "Lyranim • 24 studies", duration: 240, blocks, sliders }
 }
 function pressed(id: string, value: boolean) {
   get(id).setAttribute("aria-pressed", String(value))
@@ -103,10 +83,13 @@ function info(t: LyranimTapeV1) {
 }
 function show(t: LyranimTapeV1, autoplay = false, at = 0.45) {
   const full = mode === "classroom" && !custom
+  if (showingClass) classroomNotes = current.notes
   current?.destroy()
-  current = player(get("stage"), full ? readingRoom() : t, {
+  showingClass = full
+  current = player(get("stage"), full ? classroomShowcase() : t, {
     mode,
     theme,
+    notes: full ? classroomNotes : undefined,
     time: (full ? index * 10 : 0) + t.duration * at,
     autoplay,
   })
@@ -120,13 +103,15 @@ function select(i: number, play = false) {
   custom = undefined
   history.replaceState(null, "", "#" + number(index))
   const t = showcase[index]
-  theme = t.theme ?? "obsidian-cinema"
-  if (mode === "classroom" && current?.tape.blocks.length === 24) {
+  if (mode === "classroom" && showingClass) {
     current.pause()
     current.seek(index * 10 + (play ? 0 : 4.5), true)
     if (play) current.play()
     info(t)
-  } else show(t, play, play ? 0 : 0.45)
+  } else {
+    theme = t.theme ?? "obsidian-cinema"
+    show(t, play, play ? 0 : 0.45)
+  }
   reset()
 }
 function changeMode(v: Mode) {
@@ -230,7 +215,8 @@ source.onkeydown = (e) => {
     run()
   }
 }
-select(Math.max(0, (Number(location.hash.slice(1)) || 22) - 1))
+const initial = Number(location.hash.slice(1))
+select(Number.isInteger(initial) && initial >= 1 && initial <= showcase.length ? initial - 1 : 21)
 setInterval(() => {
   if (mode !== "classroom" || custom) return
   const next = Math.min(23, Math.floor(current.time / 10))

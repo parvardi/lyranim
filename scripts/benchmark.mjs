@@ -6,9 +6,7 @@ try {
   await page.evaluate(async (t) => window.load(t, { time: 9 }), showcase[12])
   const stats = await page.evaluate(async () => {
     const draw = [],
-      frames = [],
-      point = document.querySelector("[data-drag=A]"),
-      viewport = p.root.querySelector(".ly-viewport")
+      frames = []
     let start = performance.now()
     for (let i = 0; i < 125; i++) {
       await new Promise(requestAnimationFrame)
@@ -20,7 +18,11 @@ try {
       if (i >= 5) draw.push(performance.now() - now)
     }
     const avg = (a) => a.reduce((s, x) => s + x) / a.length
-    return { fps: 1000 / avg(frames), mean: avg(draw), p95: draw.sort((a, b) => a - b)[114] }
+    return {
+      fps: 1000 / avg(frames),
+      mean: avg(draw),
+      p95: draw.sort((a, b) => a - b)[Math.ceil(draw.length * 0.95) - 1],
+    }
   })
   console.log("Triangle redraw", stats)
 } finally {

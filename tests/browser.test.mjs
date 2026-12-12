@@ -2,7 +2,7 @@ import { test, before, after } from "node:test"
 import assert from "node:assert/strict"
 import { gzipSync } from "node:zlib"
 import { browserSession } from "../scripts/browser.mjs"
-import { showcase } from "../dist/showcase/index.js"
+import { showcase, classroomShowcase } from "../dist/showcase/index.js"
 import * as L from "../dist/index.js"
 let s, page
 before(async () => {
@@ -164,6 +164,54 @@ test("classroom • manual detach, ink anchoring, undo and snap", async () => {
   assert.deepEqual(note.points[0], { localX: 75, localY: 85 })
   await page.getByText("Undo", { exact: true }).click()
   assert.equal(await page.evaluate(() => p.notes.length), 0)
+})
+test("classroom • all study paths and equations match the same cinema instant", async () => {
+  const capture = (id) =>
+    page.evaluate((id) => {
+      const frame = [...document.querySelectorAll(".ly-frame")].find(
+        (el) => el.dataset.block === id,
+      )
+      return {
+        paths: [...frame.querySelectorAll(":scope > svg > path")].map((el) => el.getAttribute("d")),
+        labels: [...frame.querySelectorAll(".ly-type")].map(
+          (el) => el.dataset.latex ?? el.textContent,
+        ),
+      }
+    }, id)
+  const room = classroomShowcase()
+  await show(room, { mode: "classroom" })
+  const rows = []
+  for (const b of room.blocks) {
+    await page.evaluate((start) => p.seek(start + 4.5, true), b.start)
+    rows.push(await capture(b.id))
+  }
+  for (const [i, t] of showcase.entries()) {
+    await show(t, { time: 4.5 })
+    const expected = await capture(t.blocks[0].id)
+    assert.deepEqual(rows[i].labels, expected.labels, t.title)
+    assert.equal(rows[i].paths.length, expected.paths.length, t.title)
+    for (const [j, path] of expected.paths.entries())
+      assert.equal(rows[i].paths[j], path, t.title + " path " + j)
+  }
+})
+test("classroom • restored notes are independent and undoable", async () => {
+  const notes = [
+    {
+      id: "note",
+      blockId: "main",
+      color: "#123abc",
+      width: 4,
+      points: [
+        { localX: 40, localY: 110 },
+        { localX: 50, localY: 120 },
+      ],
+    },
+  ]
+  await show(tape(L.tex("x")), { mode: "classroom", controls: true, notes })
+  assert.equal(await page.locator(".ly-notes path").getAttribute("d"), "M40 110L50 120")
+  await page.getByText("Undo", { exact: true }).click()
+  assert.equal(await page.locator(".ly-notes path").count(), 0)
+  assert.equal(notes.length, 1)
 })
 test("classroom • no zoom drift, appends blocks and virtualizes offscreen rows", async () => {
   const t = tape(L.tex("x"))

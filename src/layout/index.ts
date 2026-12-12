@@ -26,6 +26,14 @@ export const overlaps = (a: Box, b: Box) =>
 export const clipped = (a: Box, w = 960, h = 540, p = 0) =>
   a.x < p || a.y < p || a.x + a.w > w - p || a.y + a.h > h - p
 export function intersects(box: Box, { a, b, radius: r }: Barrier) {
+  // Most segments have both endpoints beyond the same side of a candidate.
+  if (
+    (a[0] < box.x - r && b[0] < box.x - r) ||
+    (a[0] > box.x + box.w + r && b[0] > box.x + box.w + r) ||
+    (a[1] < box.y - r && b[1] < box.y - r) ||
+    (a[1] > box.y + box.h + r && b[1] > box.y + box.h + r)
+  )
+    return false
   let l = 0,
     u = 1
   for (let i = 0; i < 2; i++) {
@@ -70,7 +78,8 @@ export function solve(
 ) {
   const result: Box[] = [],
     options = labels.map(({ w, h, anchor, normal, gap = 9, preserve }) => {
-      const nearby = ink.filter((s) => intersects(boxAt(anchor, w * 2 + 230, h * 2 + 230), s))
+      const neighborhood = boxAt(anchor, w * 2 + 230 + 2 * gap, h * 2 + 230 + 2 * gap)
+      const nearby = ink.filter((s) => intersects(neighborhood, s))
       let force: XY = [0, 0]
       for (const { a, b } of nearby) {
         const v = sub(anchor, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]),
@@ -99,14 +108,16 @@ export function solve(
             len = gap + r + Math.min(w / (2 * Math.abs(dx)), h / (2 * Math.abs(dy)))
           const box = boxAt(add(anchor, [dx * len, dy * len]), w, h)
           if (clipped(box, width, height, 4)) continue
-          const padded = expand(box, 3)
-          const hit =
-            nearby.some((s) => intersects(padded, s)) || fixed.some((b) => overlaps(padded, b))
-          const cost =
-            (hit ? 10000 : 0) +
-            r +
-            14 * (1 - Math.cos(theta - base)) +
-            nearby.filter((s) => intersects(expand(box, 7), s)).length * 0.35
+          const padded = expand(box, 3),
+            halo = expand(box, 7)
+          let hit = fixed.some((b) => overlaps(padded, b)),
+            density = 0
+          for (const segment of nearby) {
+            if (!intersects(halo, segment)) continue
+            density++
+            if (!hit && intersects(padded, segment)) hit = true
+          }
+          const cost = (hit ? 10000 : 0) + r + 14 * (1 - Math.cos(theta - base)) + density * 0.35
           candidates.push({ box, cost })
         }
       if (!candidates.length) candidates.push({ box: boxAt(anchor, w, h), cost: 1e6 })
