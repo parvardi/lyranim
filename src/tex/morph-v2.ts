@@ -185,6 +185,7 @@ type Flight = {
   ratio: number
   cross?: HTMLElement
   trail: HTMLElement[]
+  moveMark: (x: number, y: number, k: number) => void
 }
 function offsetWeight(t: number) {
   return 1 - (1 - 2 * t) ** 4
@@ -247,9 +248,28 @@ function lanes(flights: Flight[], em: number) {
     tracks.push(path)
   }
 }
-type Plan = { children: ChildNode[]; broken?: string; update: (f: number) => void }
+// A term may include glue outside its ink. Keep the element center (link
+// anchor) separate from the glyph center (origin of the animated matrix).
+export type Mark = { id: string; x: number; y: number; h: number }
+export type Metrics = { w: number; h: number; marks: Mark[] }
+export function localMark(
+  { id, box }: ReturnType<typeof terms>[number],
+  x: number,
+  y: number,
+): Mark {
+  return { id, x: box.x + box.w / 2 - x, y: box.y + box.h / 2 - y, h: box.h }
+}
+type Plan = {
+  children: ChildNode[]
+  broken?: string
+  metrics: Metrics
+  update: (f: number) => void
+}
 const caches = new WeakMap<HTMLElement, WeakMap<TextItem, Map<Match, Plan>>>()
 const mounted = new WeakMap<HTMLElement, Plan>()
+export function flightMetrics(el: HTMLElement) {
+  if (el.dataset.transition) return mounted.get(el)?.metrics
+}
 function matrix(x: number, y: number, k = 1) {
   return "matrix3d(" + k + ",0,0,0,0," + k + ",0,0,0,0,1,0," + x + "," + y + ",0,1)"
 }
@@ -303,6 +323,8 @@ function plan(
       .filter((v) => !old.contains(v.node))
       .map(glyph)
   const offset: XY = [(box.left - rect.left) / scale, (box.top - rect.top) / scale]
+  const marks = [...current, ...previous].map((v) => localMark(v, ...offset))
+  const metrics = { w: box.width / scale, h: box.height / scale, marks }
   shell.remove()
   const byId = (v: typeof previous, tree: Tree) => {
     if (tree.tokens.length) return tree
@@ -356,7 +378,15 @@ function plan(
       cross.style.visibility = ""
       cross.style.transformOrigin = x.origin
     }
+    const mark = marks[current.indexOf(y)]
+    const cx = mark.x + offset[0] - y.at[0],
+      cy = mark.y + offset[1] - y.at[1]
     flights.push({
+      moveMark(x, y1, k) {
+        mark.x = x - offset[0] + cx * k
+        mark.y = y1 - offset[1] + cy * k
+        mark.h = y.box.h * k
+      },
       theta,
       node,
       start: x.at,
@@ -426,6 +456,7 @@ function plan(
   const target = shell.firstElementChild as HTMLElement
   if (target && target !== old) collect(target)
   return {
+    metrics,
     children: [...shell.childNodes],
     broken: shell.dataset.broken,
     update(f) {
@@ -445,6 +476,7 @@ function plan(
         const { node, start, end, ratio, cross, trail } = flight
         const [x, y] = alongPath(flight, f),
           k = scaleAt(flight, f)
+        flight.moveMark(x, y, k)
         node.style.transform = matrix(x - end[0], y - end[1], k)
         if (cross) {
           cross.style.transform = matrix(x - start[0], y - start[1], k / ratio)

@@ -15,7 +15,7 @@ import { adaptTape, type LyranVectorTapeV6 } from "../adapters/lyran-ai-v6.js"
 import { state, modelValue, canOrbit } from "../models.js"
 import { Frame, html, svg, arrowHead, reasons } from "./frame.js"
 import { download, worksheet } from "./worksheet.js"
-import { typeset, terms } from "../tex/index.js"
+import { typeset } from "../tex/index.js"
 export type { FrameOptions } from "./still.js"
 export { worksheet, toSVG } from "./worksheet.js"
 export type Mode = "classroom" | "cinema"
@@ -285,13 +285,12 @@ export function player(
       if (!cinema && follow) viewport.scrollTop = heights[index]
       lastIndex = index
     }
+    const top = cinema ? 0 : viewport.scrollTop,
+      bottom = cinema ? 0 : top + viewport.clientHeight
     for (let i = 0; i < holders.length; i++) {
       const b = tape.blocks[i]
       const visible =
-        i === index ||
-        (!cinema &&
-          heights[i + 1] >= viewport.scrollTop - 600 &&
-          heights[i] < viewport.scrollTop + viewport.clientHeight + 600)
+        i === index || (!cinema && heights[i + 1] >= top - 600 && heights[i] < bottom + 600)
       if (!visible) {
         frames.get(i)?.root.remove()
         frames.delete(i)
@@ -325,15 +324,27 @@ export function player(
         el.classList.toggle("ly-focus", ids.includes(el.dataset.term!))
       const arrow = cues.find((c) => c.action === "connect_terms_arrow")
       if (arrow?.termIds?.length) {
-        const tokens = terms(page, page),
+        const tokens = holders.flatMap((_, i) => {
+            const frame = frames.get(i)
+            if (!frame) return []
+            const { x, y, zoom } = cinema
+              ? cameraAt(frame.block, time)
+              : { x: 0, y: heights[i], zoom: 1 }
+            return frame.marks.map((m) => ({
+              id: m.id,
+              x: x + m.x * zoom,
+              y: y + m.y * zoom,
+              h: m.h * zoom,
+            }))
+          }),
           [a, b] = arrow.termIds.map((id) => tokens.find((x) => x.id === id))
         if (a && b) {
-          const y = a.box.y + a.box.h + 7,
-            v = b.box.y - 7
+          const y = a.y + a.h / 2 + 7,
+            v = b.y - b.h / 2 - 7
           svg("path", arrows, {
             d:
               "M" +
-              a.at[0] +
+              a.x +
               " " +
               y +
               "H38 Q20 " +
@@ -347,13 +358,13 @@ export function player(
               " 38 " +
               v +
               " H" +
-              b.at[0],
+              b.x,
             stroke: themes[theme].amber,
             fill: "none",
             "stroke-width": 2,
           })
           svg("path", arrows, {
-            d: pathData(arrowHead([38, v], [b.at[0], v]), true),
+            d: pathData(arrowHead([38, v], [b.x, v]), true),
             fill: themes[theme].amber,
           })
         }

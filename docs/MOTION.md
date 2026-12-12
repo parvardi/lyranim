@@ -36,6 +36,8 @@ For up to 48 matched terms the automatic path planner reserves shorter moves fir
 
 The player preflights DOM ranges including spacing and script sizes on mounting a static cue, refreshing after web fonts load. Preflight for a newly generated dynamic formula occurs on first encounter. Then each frame sets transform matrices and opacity on the same selectable text. Pausing keeps the current text live. At the endpoint the unobstructed KaTeX formula replaces the transition. Collision audits separately measure rendered boxes, including the in-flight terms.
 
+A `connect("source", "target")` arrow follows explicit `\htmlId` marks during a match. The link tracks the element's padded bounds independently of the glyph origin used for scaling. V6 dependency arrows use the same coordinates plus the classroom block offset or cinema camera. The regression in [tex-motion.test.mjs](../tests/tex-motion.test.mjs) instruments browser geometry reads over 601 forward and reverse seeks. A separate check compares endpoints with actual glyph elements to within 0.06 logical pixel during simultaneous transfer, scaling, camera and label movement. The two-block v6 fixture uses a 0.05 pixel tolerance. Classroom windowing reads the viewport before painting its visible blocks.
+
 ## Plan for a moving obstacle
 
 ```ts

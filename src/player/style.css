@@ -87,13 +87,13 @@
   pointer-events: auto;
 }
 .ly-frame .ly-focus {
-  color: #ffca73;
+  color: var(--ly-focus, #ffca73);
   text-shadow: 0 0 14px #ffbc4566;
 }
 .ly-cancel:after {
   content: "";
   height: 0.055em;
-  background: #ff887a;
+  background: var(--ly-cancel, #ff887a);
   position: absolute;
   left: -7%;
   width: 114%;

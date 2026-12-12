@@ -234,3 +234,216 @@ for (const n of [24, 28, 34])
       },
     )
   }
+
+const linkTape = (align) => ({
+  version: 1,
+  title: "A moving premise",
+  duration: 5,
+  blocks: [
+    {
+      id: "test",
+      start: 0,
+      height: 540,
+      focus: [{ start: 1, duration: 3, zoom: 1.03, center: [482, 265] }],
+      items: [
+        L.tex("\\htmlId{lhs}{x}+y", [414, 120], {
+          size: 46,
+          align,
+          effects: [
+            {
+              kind: "match",
+              start: 1,
+              duration: 3,
+              tex: "y+\\frac{1}{\\htmlId{lhs}{x}}",
+              pathArc: -0.9,
+            },
+            { kind: "move", start: 0.25, duration: 4, to: [540, 168] },
+            { kind: "indicate", start: 1, duration: 3 },
+          ],
+        }),
+        L.tex("\\htmlId{rhs}{x}=1", [513, 390], {
+          align,
+          size: 39,
+          effects: [
+            { kind: "write", start: 0.15, duration: 0.55 },
+            { kind: "move", start: 1, duration: 3, to: [432, 371] },
+            { kind: "cancel", start: 4, duration: 0.9, ids: ["rhs"] },
+          ],
+        }),
+        L.connect("lhs", "rhs"),
+      ],
+    },
+  ],
+})
+test("GPU • no geometry reads from connected arrows or cancellation across cold and reversed cues", async () => {
+  await show(linkTape("right"))
+  const reads = await page.evaluate(() => {
+    const reads = {},
+      restore = []
+    for (const [proto, key] of [
+      [Element.prototype, "getBoundingClientRect"],
+      [Range.prototype, "getBoundingClientRect"],
+      [window, "getComputedStyle"],
+      [HTMLElement.prototype, "offsetWidth"],
+      [HTMLElement.prototype, "offsetHeight"],
+      [Element.prototype, "clientWidth"],
+      [Element.prototype, "clientHeight"],
+    ]) {
+      const d = Object.getOwnPropertyDescriptor(proto, key),
+        f = d.get ? "get" : "value"
+      Object.defineProperty(proto, key, {
+        ...d,
+        [f]: function (...args) {
+          reads[key] = (reads[key] ?? 0) + 1
+          return d[f].apply(this, args)
+        },
+      })
+      restore.push(() => Object.defineProperty(proto, key, d))
+    }
+    try {
+      for (let i = 0; i <= 600; i++) p.seek(5 - Math.abs(i - 300) / 60)
+    } finally {
+      restore.forEach((fn) => fn())
+    }
+    return reads
+  })
+  assert.deepEqual(reads, {})
+})
+for (const align of ["left", "center", "right"])
+  test(
+    "GPU • formula links follow " +
+      align +
+      " alignment under simultaneous scale, camera motion and transfer",
+    async () => {
+      await show(linkTape(align))
+      const { max, travel } = await page.evaluate(() => {
+        let max = 0,
+          minX = Infinity,
+          maxX = -Infinity
+        for (let i = 10; i <= 300; i++) {
+          p.seek(i / 60)
+          const root = document.querySelector(".ly-frame")
+          const terms = L.terms(root, root)
+          const line = root.querySelector('path[data-item="2"]')
+          const start = line.getPointAtLength(0),
+            end = line.getPointAtLength(line.getTotalLength())
+          const a = terms.find((v) => v.id === "lhs"),
+            b = terms.find((v) => v.id === "rhs")
+          minX = Math.min(minX, start.x)
+          maxX = Math.max(maxX, start.x)
+          max = Math.max(
+            max,
+            Math.abs(start.x - a.at[0]),
+            Math.abs(start.y - (a.box.y + a.box.h + 12)),
+            Math.abs(end.x - b.at[0]),
+            Math.abs(end.y - (b.box.y - 12)),
+          )
+        }
+        return { max, travel: maxX - minX }
+      })
+      assert.ok(travel > 160, String(travel))
+      assert.ok(max < 0.06, "Dock error " + max + " CSS px")
+    },
+  )
+
+for (const theme of ["obsidian-cinema", "warm-monograph"]) {
+  test(
+    "v6 • dependency arrow follows two classroom blocks and web font metrics • " + theme,
+    async () => {
+      await page.evaluate(
+        (theme) =>
+          load(
+            {
+              version: 6,
+              viewport: { width: 960 },
+              title: "Terms",
+              source: "https://example.org",
+              chapterId: "terms",
+              durationMs: 3000,
+              continuity: { macros: {}, colors: {} },
+              strokes: [],
+              blocks: [
+                {
+                  id: "a",
+                  height: 260,
+                  title: "Term A",
+                  kind: "latex_derivation",
+                  tex: "x+\\htmlId{lhs}{yz}=m",
+                },
+                {
+                  id: "b",
+                  height: 330,
+                  title: "Term B",
+                  kind: "latex_derivation",
+                  tex: "\\htmlId{rhs}{yz}=m-x",
+                },
+              ],
+              timeline: [
+                { blockId: "a", action: "reveal_block", tStartMs: 0, tEndMs: 3000 },
+                { blockId: "b", action: "reveal_block", tStartMs: 600, tEndMs: 3000 },
+                {
+                  blockId: "b",
+                  action: "connect_terms_arrow",
+                  termIds: ["lhs", "rhs"],
+                  tStartMs: 850,
+                  tEndMs: 2900,
+                },
+              ],
+            },
+            { theme },
+          ),
+        theme,
+      )
+      const r = await page.evaluate(() => {
+        const f = Element.prototype.getBoundingClientRect
+        let reads = 0
+        Element.prototype.getBoundingClientRect = function (...args) {
+          reads++
+          return f.apply(this, args)
+        }
+        try {
+          for (let i = 0; i < 120; i++) p.seek(2.85 - i / 60)
+        } finally {
+          Element.prototype.getBoundingClientRect = f
+        }
+        const page = document.querySelector(".ly-page")
+        const line = page.querySelector(".ly-arrows path")
+        const terms = L.terms(page, page)
+        const a = terms.find((t) => t.id === "lhs"),
+          b = terms.find((t) => t.id === "rhs")
+        const start = line.getPointAtLength(0),
+          end = line.getPointAtLength(line.getTotalLength())
+        return {
+          reads,
+          color: getComputedStyle(a.node).color,
+          err: Math.max(
+            Math.abs(start.x - a.at[0]),
+            Math.abs(start.y - a.box.y - a.box.h - 7),
+            Math.abs(end.x - b.at[0]),
+            Math.abs(end.y - b.box.y + 7),
+          ),
+        }
+      })
+      assert.equal(r.reads, 0)
+      assert.ok(r.err < 0.05, JSON.stringify(r))
+      assert.equal(r.color, theme === "warm-monograph" ? "rgb(139, 76, 3)" : "rgb(255, 202, 115)")
+    },
+  )
+  test("GPU • cancellation slash has non-text contrast on " + theme, async () => {
+    await show({ ...linkTape("center"), theme })
+    const r = await page.evaluate(() => {
+      p.seek(5)
+      const node = document.querySelector(".ly-cancel")
+      const c = getComputedStyle(node, "::after").backgroundColor
+      const bg = getComputedStyle(document.querySelector(".ly-frame")).backgroundColor
+      const hex = (s) =>
+        "#" +
+        s
+          .match(/\d+/g)
+          .map((v) => (+v).toString(16).padStart(2, "0"))
+          .join("")
+      return L.contrast(hex(bg), L.hexMix(hex(bg), hex(c), +getComputedStyle(node).opacity))
+    })
+    assert.ok(r >= 3, String(r))
+  })
+}
