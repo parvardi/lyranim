@@ -10,6 +10,23 @@ function axis({ range, step, mode }: AxisOptions) {
   const [a, b] = range.map(value)
   return {
     marks,
+    minor: (subdivisions: number) => {
+      if (!Number.isInteger(subdivisions) || subdivisions < 1 || subdivisions > 100)
+        throw RangeError("Invalid minor subdivisions")
+      if (subdivisions === 1) return []
+      if (log && (step ?? 1) === 1 && subdivisions === 10) {
+        const offsets: number[] = []
+        for (let p = Math.floor(a); p < b; p++)
+          for (let k = 2; k < 10; k++) {
+            const v = p + Math.log10(k)
+            if (a <= v && v <= b) offsets.push((v - a) / (b - a))
+          }
+        return offsets
+      }
+      return ticks(range, (step ?? 1) / subdivisions, mode)
+        .filter((t) => !marks.some((m) => Math.abs(m.position - t.position) < 1e-9))
+        .map((t) => t.position)
+    },
     project: (x: number) => (value(x) - a) / (b - a),
     invert: (t: number) => (log ? 10 ** lerp(a, b, t) : lerp(a, b, t)),
     origin: log ? 0 : clamp(-a / (b - a)),
@@ -35,11 +52,31 @@ export class Axes {
     const { x, y, width, height } = this.window
     return [this.x.invert((u - x) / width), this.y.invert(1 - (v - y) / height)]
   }
-  grid(labels = true) {
+  grid(labels = true, subdivisions = 2) {
     const { x, y, width: w, height: h } = this.window
     const x0 = x + this.x.origin * w,
       y0 = y + h - this.y.origin * h
     const items: Primitive[] = []
+    for (const f of this.x.minor(subdivisions))
+      items.push(
+        path(
+          [
+            [x + w * f, y],
+            [x + w * f, y + h],
+          ],
+          { color: "minor", width: 0.8 },
+        ),
+      )
+    for (const f of this.y.minor(subdivisions))
+      items.push(
+        path(
+          [
+            [x, y + h - h * f],
+            [x + w, y + h - h * f],
+          ],
+          { color: "minor", width: 0.8 },
+        ),
+      )
     for (const { tex: value, position } of this.x.marks) {
       const p = x + w * position
       items.push(

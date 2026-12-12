@@ -50,7 +50,13 @@ export function parametric(f: (t: number) => XY, range: XY, options: Sampling = 
   count(seeds, 4096)
   count(depth, 30)
   count(budget, 2000000)
-  if (!(range[1] > range[0] && tolerance > 0)) throw RangeError("Invalid sampling interval")
+  if (!(
+    range[1] > range[0] &&
+    range.every(Number.isFinite) &&
+    tolerance > 0 &&
+    Number.isFinite(tolerance)
+  ))
+    throw RangeError("Invalid sampling interval")
   const out: XY[][] = []
   let run: XY[] = []
   let evaluations = 0
@@ -109,7 +115,7 @@ export function parametric(f: (t: number) => XY, range: XY, options: Sampling = 
   }
   const cuts = [
     range[0],
-    ...breaks.filter((t) => t > range[0] && t < range[1]).sort((x, y) => x - y),
+    ...[...new Set(breaks)].filter((t) => t > range[0] && t < range[1]).sort((x, y) => x - y),
     range[1],
   ]
   for (let i = 1; i < cuts.length; i++) {
@@ -127,7 +133,7 @@ export function parametric(f: (t: number) => XY, range: XY, options: Sampling = 
   return out
 }
 export const plot = (f: (x: number) => number, range: XY, options: Sampling = {}) =>
-  parametric((x) => [x, f(x)], range, { bounds: [...range, -1000, 1000], ...options })
+  parametric((x) => [x, f(x)], range, options)
 export const polar = (f: (t: number) => number, range: XY = [0, TAU], options?: Sampling) =>
   parametric((t) => cis(t, f(t)), range, options)
 export function areaBetween(
@@ -155,22 +161,37 @@ export function riemann(
   mode: SumMode = "midpoint",
   extrema?: (l: number, r: number) => XY,
 ) {
+  if (!(b > a && Number.isFinite(b - a))) throw RangeError("Invalid quadrature interval")
   const dx = (b - a) / count(n)
   const cells = seq(n, (i) => {
     const l = a + i * dx,
-      r = a + (i + 1) * dx
-    let y = f(l),
-      z = f(r)
+      r = i === n - 1 ? b : a + (i + 1) * dx
+    let y: number, z: number
     if (mode === "lower" || mode === "upper") {
-      const ys = extrema
-        ? extrema(l, r)
-        : plot(f, [l, r], { seeds: 4, tolerance: 1e-5 })
-            .flat()
-            .map((p) => p[1])
-      y = z = mode === "lower" ? Math.min(...ys) : Math.max(...ys)
+      if (extrema) {
+        const [lo, hi] = extrema(l, r)
+        if (!(lo <= hi && Number.isFinite(lo) && Number.isFinite(hi)))
+          throw RangeError("Invalid extrema")
+        y = z = mode === "lower" ? lo : hi
+      } else {
+        const runs = plot(f, [l, r], { seeds: 4, tolerance: 1e-5 })
+        if (
+          runs.length !== 1 ||
+          runs[0][0][0] !== l ||
+          Math.abs(runs[0].at(-1)![0] - r) > 1e-10 * Math.max(1, Math.abs(r))
+        )
+          throw RangeError("Unresolved cell. Supply an extrema oracle.")
+        const select = mode === "lower" ? Math.min : Math.max
+        y = z = runs[0].reduce((v, p) => select(v, p[1]), runs[0][0][1])
+      }
     } else if (mode === "midpoint") y = z = f((l + r) / 2)
-    else if (mode === "right") y = z
-    else if (mode === "left") z = y
+    else if (mode === "right") y = z = f(r)
+    else if (mode === "left") z = y = f(l)
+    else if (mode === "trapezoid") {
+      y = f(l)
+      z = f(r)
+    } else throw RangeError("Unknown sum method")
+    if (!Number.isFinite(y) || !Number.isFinite(z)) throw RangeError("Non-finite quadrature sample")
     return {
       points: [
         [l, 0],
@@ -279,10 +300,12 @@ export function region(f: Scalar, bounds: Bounds, n = 40) {
     for (let i = 0; i < 4; i++) {
       const triangle = [c, p[i], p[(i + 1) % 4]],
         part: XY[] = []
+      const values = triangle.map((p) => f(...p))
+      if (!values.every(Number.isFinite)) continue
       triangle.forEach((a, j) => {
         const b = triangle[(j + 1) % 3],
-          u = f(...a),
-          v = f(...b)
+          u = values[j],
+          v = values[(j + 1) % 3]
         if (u <= 0) part.push(a)
         if (u <= 0 !== v <= 0) part.push(root(f, a, b, u, v, false))
       })
@@ -365,7 +388,7 @@ export function ticks([a, b]: XY, step = 1, mode: "linear" | "pi" | "rational" |
     const x = +(s * (start + i)).toPrecision(13)
     return {
       value: log ? 10 ** x : x,
-      position: log ? (x - Math.log10(a)) / Math.log10(b / a) : (x - a) / (b - a),
+      position: log ? (x - Math.log10(a)) / (Math.log10(b) - Math.log10(a)) : (x - a) / (b - a),
       tex: log ? "10^{" + x + "}" : mode === "linear" ? String(x) : fraction(x, mode === "pi"),
     }
   })

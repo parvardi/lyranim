@@ -16,7 +16,7 @@ import {
   lerp,
   count,
 } from "../math.js"
-import { add3, scale3 } from "../geometry/index.js"
+import { add3, scale3, cross3, dot3, unit3 } from "../geometry/index.js"
 export type Matrix2 = [XY, XY]
 export type Matrix3 = [XYZ, XYZ, XYZ]
 export function ApplyMatrix(m: Matrix2, p: XY, t?: number): XY
@@ -63,7 +63,7 @@ export function NonlinearWarpGrid(
     }),
   )
 }
-export function LinearTransformGrid(m: Matrix2, t: number, bounds?: Bounds, n = 8) {
+function linearGrid2D(m: Matrix2, t: number, bounds?: Bounds, n = 8) {
   const transform = (p: XY) => ApplyMatrix(m, p, t),
     u = transform([1, 0]),
     v = transform([0, 1])
@@ -75,26 +75,106 @@ export function LinearTransformGrid(m: Matrix2, t: number, bounds?: Bounds, n = 
     eigen: eigenvectors(m).map((e) => ({ ...e, tip: transform(e.vector) })),
   }
 }
-export function linearGrid3D(m: Matrix3, t: number, n = 4) {
-  const basis: XYZ[] = [
-    [1, 0, 0],
-    [0, 1, 0],
-    [0, 0, 1],
-  ]
-  return {
-    basis: basis.map((v) => ApplyMatrix(m, v, t)),
-    lines: basis.flatMap((a, k) =>
-      seq(n + 1, (i) =>
-        seq(n + 1, (j) => {
-          const p = add3(
-            scale3(basis[(k + 1) % 3], i / n - 0.5),
-            scale3(basis[(k + 2) % 3], j / n - 0.5),
-          )
-          return [-0.5, 0.5].map((s) => ApplyMatrix(m, add3(p, scale3(a, s)), t))
-        }),
-      ).flat(),
-    ),
+const axes3: Matrix3 = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+]
+export const determinant3 = ([a, b, c]: Matrix3) => dot3(a, cross3(b, c))
+
+/** Solve the real invariant lines of a 3x3 map. Work in units of the largest entry.
+ * Centering the matrix removes the quadratic term in its characteristic polynomial. */
+export function eigenvectors3(m: Matrix3) {
+  const scale = Math.max(...m.flat().map(Math.abs)) || 1
+  const A = m.map((v) => scale3(v, 1 / scale)) as Matrix3
+  const center = (A[0][0] + A[1][1] + A[2][2]) / 3
+  const shifted = (x: number) => A.map((v, i) => add3(v, scale3(axes3[i], -x))) as Matrix3
+  const B = shifted(center)
+  const p = -B.reduce((sum, row, i) => sum + row.reduce((v, x, j) => v + x * B[j][i], 0), 0) / 6
+  const q = determinant3(B) / 2
+  const delta = p ** 3 + q * q
+  const epsilon = 64 * Number.EPSILON * (Math.abs(p ** 3) + q * q)
+  let roots: number[]
+  if (delta > epsilon) {
+    const u = Math.cbrt(q + (q < 0 ? -1 : 1) * Math.sqrt(delta))
+    roots = [u - p / u]
+  } else if (delta < -epsilon) {
+    const a = Math.acos(Math.max(-1, Math.min(1, q / Math.sqrt(-(p ** 3)))))
+    roots = [0, 1, 2].map((i) => 2 * Math.sqrt(-p) * Math.cos((a + TAU * i) / 3))
+  } else {
+    const u = Math.cbrt(q)
+    roots = Math.abs(u) < 1e-13 ? [0] : [2 * u, -u]
   }
+  return roots
+    .sort((a, b) => b - a)
+    .flatMap((root) => {
+      const value = root + center
+      // Modified Gram-Schmidt on the row space handles repeated and defective eigenvalues.
+      const rows = shifted(value)
+      const basis: XYZ[] = []
+      const perpendicular = (v: XYZ) => basis.reduce((x, u) => add3(x, scale3(u, -dot3(u, x))), v)
+      const pivot = (vectors: XYZ[]) =>
+        vectors.map(perpendicular).sort((a, b) => dot3(b, b) - dot3(a, a))[0]
+      while (basis.length < 2) {
+        const v = pivot(rows)
+        if (Math.hypot(...v) <= 1e-9) break
+        basis.push(unit3(v))
+      }
+      const rank = basis.length
+      while (basis.length < 3) basis.push(unit3(pivot(axes3)))
+      const kernel = basis.slice(rank)
+      return kernel.map((vector) => ({ value: value * scale, vector }))
+    })
+}
+
+export function nonlinearGrid3D(f: (p: XYZ) => XYZ, t: number, n = 4, steps = 32) {
+  count(n, 64)
+  count(steps, 4096)
+  if (3 * (n + 1) ** 2 * (steps + 1) > 2000000) throw RangeError("Grid budget exceeded")
+  return axes3.flatMap((a, k) =>
+    seq(n + 1, (i) =>
+      seq(n + 1, (j) => {
+        const p = add3(
+          scale3(axes3[(k + 1) % 3], i / n - 0.5),
+          scale3(axes3[(k + 2) % 3], j / n - 0.5),
+        )
+        return samples(steps, (s) => {
+          const v = add3(p, scale3(a, s - 0.5))
+          return add3(scale3(v, 1 - t), scale3(f(v), t))
+        })
+      }),
+    ).flat(),
+  )
+}
+export function linearGrid3D(m: Matrix3, t: number, n = 4) {
+  const basis = axes3.map((v) => ApplyMatrix(m, v, t)) as Matrix3
+  return {
+    basis,
+    volume: determinant3(basis),
+    eigen: eigenvectors3(m).map((e) => ({ ...e, tip: ApplyMatrix(m, e.vector, t) })),
+    lines: nonlinearGrid3D((p) => ApplyMatrix(m, p), t, n, 1),
+  }
+}
+export function LinearTransformGrid(
+  m: Matrix2,
+  t: number,
+  bounds?: Bounds,
+  n?: number,
+): ReturnType<typeof linearGrid2D>
+export function LinearTransformGrid(
+  m: Matrix3,
+  t: number,
+  n?: number,
+): ReturnType<typeof linearGrid3D>
+export function LinearTransformGrid(
+  m: Matrix2 | Matrix3,
+  t: number,
+  bounds?: Bounds | number,
+  n?: number,
+) {
+  return m.length === 3
+    ? linearGrid3D(m, t, typeof bounds === "number" ? bounds : undefined)
+    : linearGrid2D(m, t, typeof bounds === "number" ? undefined : bounds, n)
 }
 export type Edge = [number, number]
 export type Graph = { n: number; edges: Edge[] }

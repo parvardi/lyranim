@@ -70,11 +70,12 @@ export function radicalAxis(a: Circle, b: Circle): Line {
 }
 export function circleIntersections(a: Circle, b: Circle): XY[] {
   const d = dist(a.center, b.center)
-  if (!d || d > a.radius + b.radius + EPS || d < Math.abs(a.radius - b.radius) - EPS) return []
+  const e = 8 * Number.EPSILON * Math.max(d, a.radius, b.radius)
+  if (!d || d > a.radius + b.radius + e || d < Math.abs(a.radius - b.radius) - e) return []
   const axis = radicalAxis(a, b),
     p = axis.a,
     h2 = a.radius ** 2 - dist(p, a.center) ** 2
-  if (h2 <= EPS * a.radius ** 2) return [p]
+  if (h2 <= 2 * e * a.radius) return [p]
   const v = scale(unit(sub(axis.b, p)), Math.sqrt(h2))
   return [add(p, v), sub(p, v)]
 }
@@ -182,6 +183,19 @@ export function halfPlaneGeodesic(a: XY, b: XY) {
   if (a[0] === b[0]) return [a, b]
   return through(a, b, [(dot(a, a) - dot(b, b)) / (2 * (a[0] - b[0])), 0], (p) => p[1] >= 0)
 }
+/** Real fractional-linear action with positive determinant on the upper half-plane. */
+export function halfPlaneIsometry([x, y]: XY, [[a, b], [c, d]]: [XY, XY]): XY {
+  finite(x, y, a, b, c, d)
+  const det = a * d - b * c
+  if (y <= 0 || det <= 0)
+    throw RangeError("Upper half-plane isometries require y and determinant positive")
+  const u = c * x + d,
+    v = c * y,
+    q = u * u + v * v
+  return [((a * x + b) * u + a * y * v) / q, (det * y) / q]
+}
+export const halfPlanePolygon = (vertices: XY[]) =>
+  vertices.flatMap((p, i) => halfPlaneGeodesic(p, vertices[(i + 1) % vertices.length]))
 export function diskIsometry(z: XY, p: XY, theta = 0): XY {
   if (norm(p) >= 1) throw RangeError("Center must be inside disk")
   const u = sub(z, p),
