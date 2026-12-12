@@ -52,24 +52,59 @@ function onGreatCircle(stage: View, view: Horizon, a: XYZ, b: XYZ, full: boolean
   }
   const w = cross3(unit3(normal), u),
     angle = full ? TAU : Math.atan2(sine, cosine)
+  return circleSpans(stage, view, u, w, angle)
+}
+function circleSpans(
+  stage: View,
+  { axis, rim, center, radius }: Horizon,
+  u: XYZ,
+  w: XYZ,
+  angle: number,
+  offset: XYZ = origin,
+) {
   const A = dot3(axis, u),
     B = dot3(axis, w),
     length = Math.hypot(A, B),
     events: number[] = []
-  if (length > 1e-14 && length >= rim) {
+  const level = rim - dot3(axis, offset)
+  if (length > 1e-14 && length >= Math.abs(level)) {
     const phase = Math.atan2(B, A),
-      delta = Math.acos(clamp(rim / length, -1, 1))
+      delta = Math.acos(clamp(level / length, -1, 1))
     for (const t of [phase + delta, phase - delta])
       for (const turn of [-TAU, 0, TAU]) events.push((t + turn) / angle)
   }
   const curve = (t: number) =>
-    at3(center, add3(scale3(u, Math.cos(t * angle)), scale3(w, Math.sin(t * angle))), radius)
+    at3(
+      at3(center, offset, radius),
+      add3(scale3(u, Math.cos(t * angle)), scale3(w, Math.sin(t * angle))),
+      radius,
+    )
   return curvedSpans(
     stage,
     curve,
     events,
     (p) => dot3(minus(p, center), axis) < radius * (rim - 1e-14),
     Math.PI / (8 * angle),
+  )
+}
+/** A constant angular distance from the axis, including latitude circles. */
+export function sphericalCircleVisibility(
+  stage: View,
+  pole: XYZ,
+  colatitude: number,
+  sphere: Partial<SphereOccluder> = {},
+) {
+  if (!(colatitude > 0 && colatitude < Math.PI))
+    throw RangeError("Expected colatitude between zero and π")
+  const n = unit3(pole),
+    u = scale3(unit3(cross3(n, Math.abs(n[0]) > 0.7 ? [0, 1, 0] : [1, 0, 0])), Math.sin(colatitude))
+  return circleSpans(
+    stage,
+    sphereHorizon(stage, sphere),
+    u,
+    cross3(n, u),
+    TAU,
+    scale3(n, Math.cos(colatitude)),
   )
 }
 /** a and b are directions from the sphere's centre. `full` uses their
@@ -252,7 +287,7 @@ export function hiddenLine(stage: View, points: XYZ[], shapes: Occluder[]) {
 
 export type StrokeStyle = Omit<Path, "kind" | "points" | "cubics">
 export function visibilityPaths(
-  spans: VisibilitySpan[],
+  spans: Pick<VisibilitySpan, "back" | "points">[],
   front: StrokeStyle = {},
   hidden: StrokeStyle = {},
 ) {

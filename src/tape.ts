@@ -1,3 +1,4 @@
+import { unit3, dot3, cross3 } from "./geometry/index.js"
 import type { ArrowTip } from "./geometry/ink.js"
 import { type XY, clamp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
 import {
@@ -463,7 +464,70 @@ function validate(item: Item, nested = false) {
       (m.range && !validPoint(m.range))
     )
       throw Error("Invalid model coordinates")
+    if ("camera" in m || "end" in m) {
+      for (const view of [m.camera, m.end])
+        if (
+          view &&
+          ([view.phi, view.theta, view.gamma, view.focal].some(
+            (x) => x !== undefined && !Number.isFinite(x),
+          ) ||
+            (view.focal !== undefined && view.focal <= 0) ||
+            (view.projection !== undefined &&
+              !["perspective", "orthographic"].includes(view.projection)))
+        )
+          throw Error("Invalid 3D camera")
+    }
     switch (m.type) {
+      case "sphere": {
+        if (
+          !["medians", "polar", "lunes", "triangle"].includes(m.construction) ||
+          !Array.isArray(m.vertices) ||
+          m.vertices.length !== 3 ||
+          m.vertices.some((p) => !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite))
+        )
+          throw Error("Invalid spherical construction")
+        const [a, b, c] = m.vertices.map(unit3)
+        if (Math.abs(dot3(a, cross3(b, c))) < 1e-14) throw Error("Degenerate spherical triangle")
+        if (
+          [m.camera, m.end].some(
+            (v) => v?.projection === "perspective" && (v.focal ?? m.camera?.focal ?? 6) <= 1,
+          )
+        )
+          throw Error("Eye inside sphere")
+        break
+      }
+      case "tusi":
+      case "stereographic":
+        if (m.turns !== undefined && !Number.isFinite(m.turns))
+          throw Error("Invalid angular velocity")
+        if (m.type === "tusi" && m.spatial !== undefined && typeof m.spatial !== "boolean")
+          throw Error("Invalid spatial setting")
+        if (
+          m.type === "stereographic" &&
+          m.point !== undefined &&
+          (!validPoint(m.point) || !(Math.hypot(...m.point) > 0))
+        )
+          throw Error("Invalid projection point")
+        break
+      case "honeycomb": {
+        const { p, q, layers = 2 } = m
+        if (
+          !Number.isInteger(p) ||
+          !Number.isInteger(q) ||
+          p < 3 ||
+          q < 3 ||
+          p > 128 ||
+          q > 1024 ||
+          (p - 2) * (q - 2) <= 4 ||
+          !Number.isInteger(layers) ||
+          layers < 0 ||
+          layers > 12 ||
+          (m.rotation !== undefined && !Number.isFinite(m.rotation)) ||
+          (m.target && (!validPoint(m.target) || Math.hypot(...m.target) >= 1))
+        )
+          throw Error("Invalid hyperbolic tiling")
+        break
+      }
       case "tikz":
         if (
           typeof m.source !== "string" ||
@@ -529,17 +593,6 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid Dirichlet sum")
         break
       case "mesh":
-        for (const view of [m.camera, m.end])
-          if (
-            view &&
-            ([view.phi, view.theta, view.gamma, view.focal].some(
-              (x) => x !== undefined && !Number.isFinite(x),
-            ) ||
-              (view.focal !== undefined && view.focal <= 0) ||
-              (view.projection !== undefined &&
-                !["perspective", "orthographic"].includes(view.projection)))
-          )
-            throw Error("Invalid 3D camera")
         if (Array.isArray(m.shape)) {
           if (
             m.shape.length > 50000 ||

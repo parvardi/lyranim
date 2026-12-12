@@ -11,7 +11,7 @@ import {
   parseTape,
 } from "../tape.js"
 import { adaptTape, type LyranVectorTapeV6 } from "../adapters/lyran-ai-v6.js"
-import { state, modelValue } from "../models.js"
+import { state, modelValue, canOrbit } from "../models.js"
 import { Frame, html, svg, arrowHead } from "./frame.js"
 import { download, worksheet } from "./worksheet.js"
 import { typeset, terms } from "../tex/index.js"
@@ -293,7 +293,7 @@ export function player(
         frames.set(i, f)
         f.root.classList.toggle(
           "ly-orbit",
-          b.items.some((x) => x.kind === "model" && x.model.type === "mesh"),
+          b.items.some((x) => x.kind === "model" && canOrbit(x.model)),
         )
       }
       f.render(

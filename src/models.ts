@@ -1,3 +1,4 @@
+import { type WorldModel, expandWorld } from "./spatial3d/constructions.js"
 import { compileTikz } from "./tikz/index.js"
 import { measured } from "./geometry/arc-length.js"
 import { type XY, type Bounds, add, sub, scale, mix, clamp, lerp, dist } from "./math.js"
@@ -47,9 +48,10 @@ import {
 import { LinearTransformGrid, NonlinearWarpGrid, type Matrix2 } from "./discrete/index.js"
 import { riemann, type SumMode } from "./graphing/index.js"
 
-type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
+export type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
 export type Model = Reactive &
   (
+    | WorldModel
     | {
         type: "triangle"
         vertices: [XY, XY, XY]
@@ -128,6 +130,11 @@ export function expandModel(
   const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
   const out: Primitive[] = []
   switch (m.type) {
+    case "sphere":
+    case "honeycomb":
+    case "tusi":
+    case "stereographic":
+      return expandWorld(m, c, s, k, (block && state.orbits?.[block.id]) || state.orbit)
     case "tikz": {
       const params = JSON.stringify([state.params, state.points])
       const cache = tikzCache.get(m)
@@ -411,4 +418,13 @@ export function expandModel(
     }
   }
   return out
+}
+
+export function canOrbit(m: Model) {
+  return (
+    m.type === "mesh" ||
+    m.type === "sphere" ||
+    m.type === "stereographic" ||
+    (m.type === "tusi" && !!m.spatial)
+  )
 }

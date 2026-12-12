@@ -241,3 +241,4 @@ export function sphericalExcess(tri: SphericalTriangle) {
 export * from "./arc-length.js"
 export * from "./hobby.js"
 export * from "./ink.js"
+export * from "./non-euclidean.js"

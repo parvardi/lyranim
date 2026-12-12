@@ -27,3 +27,28 @@ Each span carries projected points, a `back` flag and endpoints `from` and `to` 
 The [ring torus equation](https://mathworld.wolfram.com/Torus.html) restricted to a ray is quartic. The solver finds the silhouette through the [quartic discriminant](https://johncremona.github.io/theses/womack.pdf#page=114) and checks ray minima to reject extraneous roots. For a flux line, one root is already known. The remaining cubic changes visibility at zero crossings or multiple roots. Local tangent half-angle coordinates turn those conditions into polynomials. A derivative partition and bracketed bisection isolate real roots.
 
 These analytic events use double precision. Normalized cuts within 1e-11 are merged. A first derivative test distinguishes inward rays at near-grazing surface points. Tiny separations and multiple roots can be ill-conditioned. Screen-space tessellation follows the split with a 0.1 px midpoint tolerance and a subdivision depth cap of 18. The view does not infer new geometry between vertices of an arbitrary sampled spatial curve.
+
+## Spherical constructions
+
+`sphericalTriangle([a,b,c])` normalizes three directions and returns the shorter arcs, sides, angles, unit-sphere excess, polar vertices, medians and three lunes. On a sphere of radius R multiply areas by R². `sphericalMedians` uses the normalized sum of the three unit vertices. This lies in every plane spanned by a vertex and its opposite midpoint. The polar vertices are inward normals. Pass them to `sphericalPatch(stage, triangle.polar)` to shade the visible triangle. Pass `lune.normals` to shade one angle's lune. The clipping routine intersects the hemisphere boundaries with one another and with the apparent limb.
+
+`stereographicProjection` projects from the north pole to z = 0. It rejects the pole itself. `inverseStereographic` maps a finite point of the complex plane back to the unit sphere. `stereographicHomotopy(p,t)` follows that same ray from the sphere at t = 0 to the plane at t = 1. `tusiCouple` and `tusiCouple3D` give the center, contact point, spin and marked point of a rolling circle or sphere. The smaller radius is half the outer radius, so the mark traverses a diameter.
+
+## Hyperbolic constructions
+
+Distances have curvature −1. `geodesicPoint(a,b,t)` interpolates by hyperbolic arc length. `hypercycle(a,b,h)` samples the curve at signed normal distance h. Both accept a final model name, `"disk"` or `"half-plane"`, before an optional subdivision count for the hypercycle. `horocycle` takes a boundary direction in the disk, or a real ideal point in the half-plane. The point at infinity gives a horizontal line. `diskToHalfPlane` and `halfPlaneToDisk` use the Cayley transform.
+
+```ts
+import { hyperbolicTessellation, mobiusWalk, model } from "lyranim"
+
+const disk = hyperbolicTessellation(7, 3, 3)
+const halfPlane = mobiusWalk(disk, [0.4, 0.12], 0.5, 0, "half-plane")
+const movingDisk = model({
+  type: "honeycomb", p: 7, q: 3, layers: 3, target: [0.4, 0.12],
+  center: [480, 270], scale: 205, timing: { start: 0, duration: 6 },
+})
+```
+
+For a [regular tiling](https://link.springer.com/content/pdf/10.1007/JHEP06%282016%29145.pdf#page=14) the initial p-gon has angle 2π/q. Reflecting in each side constructs adjacent tiles. Every edge is stored once. A neighbour index of −1 marks the finite patch boundary. Stop before 8,192 tiles, 65,536 vertices or a distance of 1e−9 from the ideal boundary. `Mobius.disk` maps its center to zero before rotation. `Mobius.halfPlane` accepts a real matrix of positive determinant.
+
+The live models `sphere` (with `construction` set to `medians`, `polar`, `triangle` or `lunes`), `stereographic`, `tusi` and `honeycomb` accept the usual timing, center, scale and optional slider. Set `spatial: true` for a rolling sphere. Drag empty space to orbit a spatial model. The timing function controls playback and the slider supplies a model value directly.

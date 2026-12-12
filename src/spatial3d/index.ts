@@ -289,3 +289,4 @@ export class ThreeDStage {
     return { radius, arcs, shade: arcs.flatMap((g) => g.points), wedges }
   }
 }
+export { sphericalPatch } from "./region.js"
