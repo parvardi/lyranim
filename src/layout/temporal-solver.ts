@@ -1,4 +1,4 @@
-import { type XY, angle, add, clamp, cis, dist, mix, seq, TAU } from "../math.js"
+import { type XY, angle, add, clamp, cis, dist, mix, seq, TAU, finite } from "../math.js"
 import { criticallyDampedSpring } from "../easing.js"
 import {
   type Box,
@@ -53,7 +53,8 @@ function curve(points: XY[], times: number[]) {
       if (!i || i === points.length - 1) return 0
       const a = (p[k] - points[i - 1][k]) / (times[i] - times[i - 1])
       const b = (points[i + 1][k] - p[k]) / (times[i + 1] - times[i])
-      return a * b > 0 ? (2 * a * b) / (a + b) : 0
+      const slope = a * b > 0 ? 2 / (1 / a + 1 / b) : 0
+      return Number.isFinite(slope) ? slope : 0
     }),
   )
   return (i: number, t: number) => {
@@ -95,13 +96,41 @@ export class TemporalLayoutSolver {
       Number.isFinite(duration + width + height + fps + gap + omega + maxOffset + (speedBound ?? 0))
     ))
       throw RangeError("Invalid layout parameters")
-    const n = Math.ceil(duration * fps)
-    if (n > 20000 || events.some((t) => !(t >= 0 && t <= duration)))
+    const n = Math.max(1, Math.ceil(duration * fps))
+    if (n > 20000 || events.some((t) => !(Number.isFinite(t) && t >= 0 && t <= duration)))
       throw RangeError("Invalid layout time grid")
     const times = [...new Set([...seq(n + 1, (i) => duration * (i / n)), ...events])].sort(
       (a, b) => a - b,
     )
-    const frames = times.map((t) => sample(t)),
+    if (times.length > 20001) throw RangeError("Invalid layout time grid")
+    const size = (...values: number[]) => {
+      if (values.some((x) => !(x >= 0 && Number.isFinite(x))))
+        throw RangeError("Invalid layout size")
+    }
+    const check = (t: number) => {
+      const frame = sample(t)
+      for (const {
+        anchor: [x, y],
+        w,
+        h,
+        gap = 0,
+        normal = [0, 0],
+      } of frame.labels) {
+        finite(x, y, normal[0], normal[1])
+        size(w, h, gap)
+      }
+      for (const { a, b, radius } of frame.ink ?? []) {
+        finite(a[0], a[1], b[0], b[1])
+        size(radius)
+      }
+      for (const { x, y, w, h } of frame.fixed ?? []) {
+        finite(x, y)
+        size(w, h)
+      }
+      return frame
+    }
+    // A sampler may update one scratch geometry in place on every call.
+    const frames = times.map((t) => structuredClone(check(t))),
       head = frames[0]
     if (
       frames.some(
@@ -119,11 +148,12 @@ export class TemporalLayoutSolver {
       const ink = (a.ink ?? []).map((q, j) => {
         const r = b.ink![j]
         const radius = Math.max(q.radius, r.radius)
-        if (speedBound != null) return { a: q.a, b: q.b, radius: radius + 2 * pad }
+        // Both samples lie in this tube. The nearest sample is at most
+        // half an interval away, so pad once for nonlinear travel.
         return {
           a: mix(q.a, r.a, 0.5),
           b: mix(q.b, r.b, 0.5),
-          radius: radius + 0.5 * Math.max(dist(q.a, r.a), dist(q.b, r.b)),
+          radius: radius + pad + 0.5 * Math.max(dist(q.a, r.a), dist(q.b, r.b)),
         }
       })
       return { fixed, ink, pad }
@@ -163,7 +193,7 @@ export class TemporalLayoutSolver {
             (label.gap ?? 9) +
             r +
             Math.min(label.w / (2 * Math.abs(u[0])), label.h / (2 * Math.abs(u[1])))
-          if (len > maxOffset) continue
+          if (!(len <= maxOffset)) continue
           candidates.push({
             p: [u[0] * len, u[1] * len],
             cost: 1 + (label.preserve ? len * len : r * r) + 210 * (1 - Math.cos(t)),
@@ -248,6 +278,7 @@ export class TemporalLayoutSolver {
       return curve(track, times)
     })
     const offsets = (seconds: number) => {
+      finite(seconds)
       const t = clamp(seconds, 0, duration)
       let l = 0,
         h = times.length - 1
@@ -259,8 +290,9 @@ export class TemporalLayoutSolver {
       return tracks.map((fn) => fn(l, t))
     }
     const at = (t: number) => {
-      const f = sample(clamp(t, 0, duration))
-      return offsets(t).map((v, i) => placement(f.labels[i], v))
+      const delta = offsets(t)
+      const f = check(clamp(t, 0, duration))
+      return delta.map((v, i) => placement(f.labels[i], v))
     }
     return { times, offsets, at, unresolved, clear: !unresolved.length }
   }

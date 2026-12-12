@@ -210,3 +210,69 @@ for (const [number, names] of [
     }
   })
 }
+
+for (const [name, frame] of [
+  ["unknown anchor", { labels: [{ ...label, anchor: [NaN, 270] }] }],
+  ["missing coordinate", { labels: [{ ...label, anchor: [480] }] }],
+  ["normal", { labels: [{ ...label, normal: [1, Infinity] }] }],
+  ["gap", { labels: [{ ...label, gap: -1 }] }],
+  ["negative label width", { labels: [{ ...label, w: -8 }] }],
+  ["fixed corner", { labels: [label], fixed: [{ x: NaN, y: 240, w: 80, h: 5 }] }],
+  ["fixed size", { labels: [label], fixed: [{ x: 455, y: 240, w: NaN, h: 5 }] }],
+  ["unknown stroke end", { labels: [label], ink: [{ a: anchor, b: [440, NaN], radius: 3 }] }],
+  ["negative radius", { labels: [label], ink: [{ a: anchor, b: anchor, radius: -60 }] }],
+]) {
+  test("kinetic • reject invalid " + name + " at a single event", () => {
+    assert.throws(
+      () => new L.TemporalLayoutSolver().solve(1, (t) => (t === 0.42 ? frame : sweep(t)), [0.42]),
+      RangeError,
+    )
+  })
+}
+test("kinetic • snapshots a mutable trajectory before the next call", () => {
+  const frame = sweep(0)
+  const reuse = (t) => {
+    frame.ink[0].a[0] = frame.ink[0].b[0] = 144 + 800 * t
+    return frame
+  }
+  const m = new L.TemporalLayoutSolver({ fps: 24 }).solve(1, reuse)
+  verify(m, sweep)
+  assert.deepEqual(m.offsets(0.42), plan.offsets(0.42))
+})
+test("kinetic • an underestimated speed cannot hide the final observation", () => {
+  const m = new L.TemporalLayoutSolver({ fps: 2, speedBound: 0, maxOffset: 2 }).solve(1, (t) => {
+    const point = [100 + 380 * t, 270]
+    return { labels: [label], ink: [{ a: point, b: point, radius: 1 }] }
+  })
+  assert.deepEqual(m.unresolved, [{ label: 0, start: 0.5, end: 1 }])
+  assert.equal(m.clear, false)
+})
+test("kinetic • invalid query times never reach the sampler", () => {
+  let reads = 0
+  const m = new L.TemporalLayoutSolver({ fps: 1 }).solve(1, (t) => {
+    reads++
+    return sweep(t)
+  })
+  assert.throws(() => m.offsets(NaN), RangeError)
+  assert.throws(() => m.at(-Infinity), RangeError)
+  assert.equal(reads, 2)
+})
+test("kinetic • a subnormal grid rate still includes both ends", () => {
+  const m = new L.TemporalLayoutSolver({ fps: Number.MIN_VALUE }).solve(0.25, () => ({
+    labels: [label],
+  }))
+  assert.deepEqual(m.times, [0, 0.25])
+  assert.deepEqual(m.at(0.125), [L.boxAt(anchor, 50, 24)])
+})
+test("kinetic • reject an overfull cue grid before sampling", () => {
+  const many = Array.from({ length: 20000 }, (_, i) => (i + 1) / 20002)
+  assert.throws(
+    () => new L.TemporalLayoutSolver().solve(1, () => assert.fail("sampler ran"), many),
+    /time grid/,
+  )
+})
+test("kinetic • keep coincident arithmetic cues and a usable Hermite interpolant", () => {
+  const m = new L.TemporalLayoutSolver({ fps: 10 }).solve(1, sweep, [0.3, 0.1 + 0.2])
+  assert.ok(m.times.includes(0.3) && m.times.includes(0.1 + 0.2))
+  verify(m, sweep)
+})

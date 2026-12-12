@@ -5,10 +5,12 @@ import {
   type Path,
   type TextItem,
   atTime,
+  arcMix,
   progress,
   redrawFrame,
   type Timing,
 } from "../tape.js"
+import { ease } from "../easing.js"
 import { measured } from "../geometry/arc-length.js"
 import { boxAt, barriers, type Barrier, type Box, type Placement } from "./index.js"
 import { TemporalLayoutSolver } from "./temporal-solver.js"
@@ -109,11 +111,11 @@ export function kineticLayout(block: Block, end: number, labels: Map<TextItem, X
       if (e.kind === "along") {
         const lut = measured(e.route)
         speed = Math.max(speed, lut.length * rate(e))
-        prev = lut.pointAt(1)
+        prev = lut.pointAt(ease(e.ease, 1))
       } else {
         const a = Math.abs(e.pathArc ?? 0) / 2
         speed = Math.max(speed, dist(prev, e.to) * (a ? a / Math.sin(a) : 1) * rate(e))
-        prev = e.to
+        prev = arcMix(prev, e.to, ease(e.ease, 1), e.pathArc)
       }
     }
   }
