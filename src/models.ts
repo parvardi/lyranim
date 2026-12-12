@@ -1,3 +1,5 @@
+import { type ProbabilityModel, probabilityFrame } from "./science/probability.js"
+import { type AttentionModel, type TensorModel, routingFrame } from "./science/attention.js"
 import { type SignalModel, signalFrame } from "./science/visuals.js"
 import { type FourierModel, epicycleFrame } from "./science/fourier.js"
 import { type ODEModel, phasePortrait } from "./science/phase.js"
@@ -54,6 +56,9 @@ import { riemann, type SumMode } from "./graphing/index.js"
 export type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
 export type Model = Reactive &
   (
+    | ProbabilityModel
+    | AttentionModel
+    | TensorModel
     | SignalModel
     | FourierModel
     | ODEModel
@@ -136,6 +141,12 @@ export function expandModel(
   const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
   const out: Primitive[] = []
   switch (m.type) {
+    case "attention":
+    case "tensor":
+      return routingFrame(m, k)
+    case "density":
+    case "markov":
+      return probabilityFrame(m, k)
     case "signal":
       return signalFrame(m, k)
     case "fourier":

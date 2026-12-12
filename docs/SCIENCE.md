@@ -71,3 +71,41 @@ The [periodic Fourier expansion](https://ocw.mit.edu/courses/18-311-principles-o
 For an unbounded domain use `quantumPacket` or `quantumPacket2D`. Each [free Gaussian](https://www2.oberlin.edu/physics/dstyer/ThePhysicsOfQM/PhysicsQM.pdf#page=254) spreads from an initial probability standard deviation σ to σ√(1+(ℏt/(2mσ²))²). The 2D packet uses independent axes. These models assume zero potential.
 
 Scalar colors interpolate between hex palette stops and clamp at the specified limits. The player updates one pixel buffer per moving field and the vector exporters interpolate the same samples with horizontal gradients. Displays repeat the first samples at the far edges. Signals interpolate to at least 512 points by padding the spectrum, splitting an even Nyquist coefficient equally between positive and negative frequencies. Keep portable grids within 256×256 and signals within 8,192 samples.
+
+## Probability and Markov chains
+
+`probabilityDensity(x, law)` takes a normal (default), Laplace, uniform or exponential law, or a Gaussian kernel estimate from samples and a positive bandwidth. A normal scale is its standard deviation. `densityCurve(law, [left, right])` samples a plotting window. `probabilityMass(k, law)` accepts binomial and Poisson laws, with log factorials to avoid intermediate overflow.
+
+```ts
+const transition = [[0.75,0.25],[0.5,0.5]]
+const pi = stationaryDistribution(transition) // [2/3, 1/3]
+const after = markovDistribution([1,0], transition, 8)
+const bars = model({
+  type: "markov", initial: [1,0], transition, steps: 8, labels: ["A", "B"],
+  span: 300, center: [240,420], scale: 300, timing,
+})
+const estimate = model({
+  type: "density", law: { type: "samples", data: [-2,-1,0,0.7,1.2], bandwidth: 0.58 },
+  domain: [-4,4], span: 345, center: [700,420], scale: 700, timing,
+})
+```
+
+Rows hold probabilities leaving one state. Input mass must sum to one within 1e−10. An integer step uses matrix powers, so periodic chains remain periodic. The animation interpolates bar heights between those steps. Dots illustrate the transported mass. Equilibrium uses a pivoted linear solve and rejects non-unique or poorly conditioned systems at a pivot tolerance of 1e−13. A unique stationary law need not be a limiting law.
+
+## Attention and tensor routing
+
+```ts
+const queries = [[1,0], [0,1]]
+const keys = [[2,0], [0,2]]
+const values = [[1,-1,0], [0,1,1]]
+const { weights, output } = scaledDotProductAttention(queries, keys, values)
+const attention = model({
+  type: "attention", queries, keys, values, center: [480,270], scale: 60, timing,
+})
+const stages = [{ label: "V", values }, { label: "AV", values: output }]
+const still = tensorFlow(stages, { routes: [weights], progress: 0.5 })
+```
+
+`attentionMatrix(Q,K,options)` returns the row-wise weights of [scaled dot-product attention](https://arxiv.org/pdf/1706.03762#page=4). Each logit is a dot product divided by √d. A stable softmax subtracts the row maximum. A positive temperature divides the shifted scores. An optional boolean mask allows true entries, and `causal` blocks later columns. A fully masked row is invalid. `scaledDotProductAttention` also returns raw scores and AV. The display rounds small weights and uses dashes for masked entries.
+
+A tensor stage accepts a matrix or equal-size stacked slices. Specify routes in destination-by-source order between successive stages. Cyan and red cells represent positive and negative values on one common magnitude scale. A single arrowhead marks each connected destination. `model({type:"tensor", stages, routes, center, scale, timing})` sends pulses through successive transitions. The stages contain author-supplied values. The attention model computes its output from Q, K and V.

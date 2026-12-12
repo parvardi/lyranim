@@ -1,3 +1,5 @@
+import { validateProbability } from "./science/probability.js"
+import { validateRouting } from "./science/attention.js"
 import { odeSystems } from "./science/ode.js"
 import { unit3, dot3, cross3 } from "./geometry/index.js"
 import type { ArrowTip } from "./geometry/ink.js"
@@ -494,6 +496,14 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid 3D camera")
     }
     switch (m.type) {
+      case "markov":
+      case "density":
+        validateProbability(m)
+        break
+      case "attention":
+      case "tensor":
+        validateRouting(m)
+        break
       case "signal":
         validateField(m)
         if (m.initial.length !== 1 || !Number.isFinite(m.span) || m.span <= 0)
