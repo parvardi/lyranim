@@ -349,3 +349,108 @@ function tangentContinuity(c) {
   c.forEach(([a, b], i) => xy(L.unit(L.sub(b, a)), L.unit(L.sub(a, c.at(i - 1)[2]))))
 }
 for (const [name, fn] of Object.entries(cases)) test("motion • " + name, fn)
+
+for (const a of [0.000019, 0.004, 0.4999, 0.998, 0.999995]) {
+  test("motion • sub-panel reversal at u=" + a, () => {
+    // r(u)=(u-a)^2 times a constant vector. The exact total variation
+    // includes both legs, even when the shorter one is sub-pixel.
+    const v = [576, 768]
+    const controls = [
+      a * a,
+      a * a - (2 * a) / 3,
+      (1 - a) ** 2 - (2 * (1 - a)) / 3,
+      (1 - a) ** 2,
+    ].map((t) => L.scale(v, t))
+    const before = 960 * a * a,
+      after = 960 * (1 - a) ** 2
+    const lut = new L.ArcLengthLUT([controls])
+    near(lut.length, before + after, 1e-10)
+    for (const s of [0, before * 0.9, before, before + 0.1 * after, before + after]) {
+      const fraction = s / (before + after)
+      xy(lut.pointAt(fraction), L.scale(v, Math.abs(s - before) / 960), 1e-9)
+      near(new L.ArcLengthLUT(lut.prefix(fraction)).length, s, 1e-9)
+    }
+  })
+}
+test("motion • two reversals in the first quadrature gap", () => {
+  const a = 0.001,
+    b = 0.004,
+    k = 2700
+  const x = (u) => k * u * ((u * u) / 3 - ((a + b) * u) / 2 + a * b)
+  const c = [0, (k * a * b) / 3, (k * (2 * a * b - (a + b) / 2)) / 3, x(1)].map((u) => [u, 0])
+  const lut = new L.ArcLengthLUT([c])
+  near(lut.length, x(1) + 2 * (x(a) - x(b)), 1e-10)
+  xy(lut.pointAt((2 * x(a) - x(b)) / lut.length), [x(b), 0])
+})
+
+test("motion • cyclic phase distinguishes all 260 tips despite sampling aliases", () => {
+  const n = 520,
+    k = 7
+  const p = L.seq(n, (i) => L.cis((L.TAU * i) / n, i % 2 ? 200 : 10))
+  const q = p.slice(k).concat(p.slice(0, k))
+  const plan = L.opticalMorph(p, q, { closed: true })
+  near(plan.shift, 1 - k / n, 1e-12)
+  near(plan.cost, 0, 1e-16)
+  assert.equal(plan.strategy, "direct")
+  for (const t of [0.15, 0.5, 0.9]) near(L.signedArea(plan.at(t).points), L.signedArea(p), 1e-7)
+})
+test("motion • repeated knots and a translated, differently split outline", () => {
+  const a = [[0, 0], [0, 0], ...square, [0, 0], [0, 0]]
+  const b = [[37, 0], [37, 0], ...square.slice(1), square[0]].map(([x, y]) => [1e6 + x, -1e6 + y])
+  const { shift, cost } = L.cyclicAlignment(a, b)
+  near(shift, 1 - 37 / 400, 1e-13)
+  near(cost / 1e12, 2)
+})
+test("motion • minimum for a point and a square is independent of the phase", () => {
+  const x = L.cyclicAlignment([[50, 50]], square)
+  near(x.cost, 10000 / 3)
+  near(
+    L.cyclicAlignment(square, [
+      [50, 50],
+      [50, 50],
+    ]).cost,
+    x.cost,
+  )
+  near(L.cyclicAlignment([[1, 2]], [[4, 6]]).cost, 25)
+})
+test("motion • phase near a short side of a non-convex polygon", () => {
+  const a = [
+    [0, 0],
+    [232, 0],
+    [232, 72],
+    [5, 10],
+    [0, 75],
+  ]
+  const b = [
+    [-8, 6],
+    [57, 0],
+    [100, 1],
+    [100, 1.01],
+    [6, 4],
+    [1, 83],
+  ]
+  const p = new L.ArcLengthLUT(a, true),
+    q = new L.ArcLengthLUT(b, true)
+  // Two-point Gauss integration on every joint span is independent
+  // of the integrated endpoint formula in the solver.
+  const cost = (s) => {
+    const cuts = [
+      ...p.knots.map((x) => x / p.length),
+      ...q.knots.map((x) => L.mod(x / q.length - s, 1)),
+    ].sort((x, y) => x - y)
+    let y = 0
+    for (let i = 1; i < cuts.length; i++) {
+      const h = (cuts[i] - cuts[i - 1]) / 2
+      for (const sign of [-1, 1]) {
+        const r = cuts[i - 1] + h * (1 + sign / Math.sqrt(3))
+        y += h * L.dist(p.pointAt(r), q.pointAt(L.mod(r + s, 1))) ** 2
+      }
+    }
+    return y
+  }
+  const opt = L.cyclicAlignment(a, b)
+  near(cost(opt.shift), opt.cost, 1e-8)
+  for (let i = 0; i < 1024; i++) assert.ok(cost(i / 1024) >= opt.cost - 1e-8)
+  near(cost(opt.shift + 1e-6), cost(opt.shift - 1e-6), 1e-8)
+  near(L.cyclicAlignment(b, a).shift, 1 - opt.shift, 1e-10)
+})

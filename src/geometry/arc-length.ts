@@ -1,4 +1,5 @@
 import { type XY, clamp, dist, finite, mix, round } from "../math.js"
+import { quadratic } from "./polynomial.js"
 
 export type Cubic = [XY, XY, XY, XY]
 export type Curve = XY[] | Cubic[]
@@ -99,6 +100,22 @@ function integrate(c: Cubic, a: number, b: number) {
   }
   return h * s
 }
+// A turn close to an endpoint can fall outside all the quadrature nodes
+// of a panel *and* its two halves. Partition at component turning points
+// first so an entire reversal cannot go unsampled.
+function panels(c: Cubic) {
+  const cuts = [0, 1]
+  for (let j = 0; j < 2; j++) {
+    const a = c[1][j] - c[0][j],
+      b = c[2][j] - c[1][j],
+      d = c[3][j] - c[2][j]
+    const u = b - a,
+      v = d - b - u
+    for (const t of [...quadratic(a, 2 * u, v), -u / v]) if (t > 0 && t < 1) cuts.push(t)
+  }
+  return cuts.sort((a, b) => a - b)
+}
+
 type Interval = { i: number; a: number; b: number; start: number; end: number }
 
 /** Distance is in physical coordinates. Fractions passed to pointAt/draw are in [0,1]. */
@@ -119,7 +136,7 @@ export class ArcLengthLUT {
     let total = 0
     const push = (i: number, a: number, b: number, s: number) => {
       if (!Number.isFinite(s + total)) throw RangeError("Invalid length")
-      if (s > 0) this.cells.push({ i, a, b, start: total, end: (total += s) })
+      if (total + s > total) this.cells.push({ i, a, b, start: total, end: (total += s) })
     }
     if (isCubicChain(curve)) {
       const chain = curve.slice()
@@ -144,7 +161,12 @@ export class ArcLengthLUT {
             push(i, m, b, r)
           }
         }
-        visit(0, 1, integrate(c, 0, 1), 0)
+        const cuts = panels(c)
+        for (let j = 1; j < cuts.length; j++) {
+          const a = cuts[j - 1],
+            b = cuts[j]
+          if (b > a) visit(a, b, integrate(c, a, b), 0)
+        }
         this.knots.push(total)
       })
     } else {

@@ -18,7 +18,7 @@ import {
   roots,
   derivative,
   evalPoly,
-} from "./polynomial.js"
+} from "../geometry/polynomial.js"
 
 export type TorusOccluder = {
   kind: "torus"

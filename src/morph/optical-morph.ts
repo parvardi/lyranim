@@ -1,4 +1,5 @@
-import { type XY, sub, dot, mix, dist, cross, mod, clamp, seq } from "../math.js"
+import { type XY, sub, mix, dist, cross, mod, clamp, seq } from "../math.js"
+import { quadratic } from "../geometry/polynomial.js"
 import {
   type Curve,
   type PathGeometry,
@@ -44,89 +45,126 @@ function merge(a: number[], b: number[], phase: number) {
   out.push(1)
   return out
 }
-function roots(a: number, b: number, c: number) {
-  if (Math.abs(a) < 1e-13) return b ? [-c / b] : []
-  const d = b * b - 4 * a * c
-  if (d < 0) return []
-  const q = -0.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(d))
-  return q ? [q / a, c / q] : [0]
+type Knot = [s: number, x: number, y: number]
+function outline(l: ArcLengthLUT, normalize: boolean) {
+  // Positive scaling and translation only multiply the phase-dependent
+  // cross term by a positive constant. Normalize to two unit-speed curves.
+  const p: Knot[] = []
+  const origin = normalize ? l.points[0] : ([0, 0] as XY)
+  const scale = (normalize && l.length) || 1
+  for (let i = 0; i < l.points.length; i++) {
+    const s = l.knots[i] / (l.length || 1)
+    if (i && p.at(-1)![0] === s) continue
+    const [x, y] = sub(l.points[i], origin)
+    p.push([s, x / scale, y / scale])
+  }
+  if (p.length === 1) p.push([1, p[0][1], p[0][2]])
+  return p
+}
+function coord(p: Knot[], i: number, s: number, k: 1 | 2) {
+  const a = p[i],
+    b = p[i + 1]
+  return a[k] + ((s - a[0]) / (b[0] - a[0])) * (b[k] - a[k])
 }
 
-/** The two linear splines between consecutive joint arc knots have affine
- * displacement. Integrating its square is exact there. The result is piecewise
- * cubic as a function of a continuous cyclic phase. */
+// Merge the two sorted partitions in one pass. The difference (u,v)
+// varies affinely over each common interval. Its squared norm integrates
+// exactly. next is the shift until a B knot crosses the preceding A knot.
+function energy(a: Knot[], b: Knot[], phase: number) {
+  let i = 0,
+    j = 0,
+    offset = -phase,
+    time = 0,
+    value = 0,
+    slope = 0,
+    next = 1,
+    curvature = 0
+  while (b[j + 1][0] <= phase && j + 2 < b.length) j++
+  let x = coord(b, j, phase, 1),
+    y = coord(b, j, phase, 2)
+  let u = a[0][1] - x,
+    v = a[0][2] - y
+  while (time < 1) {
+    const l = a[i + 1][0],
+      r = b[j + 1][0] + offset,
+      t = Math.min(l, r)
+    const X = coord(b, j, t - offset, 1),
+      Y = coord(b, j, t - offset, 2)
+    const U = coord(a, i, t, 1) - X,
+      V = coord(a, i, t, 2) - Y
+    value += ((t - time) * (u * u + v * v + u * U + v * V + U * U + V * V)) / 3
+    slope -= (u + U) * (X - x) + (v + V) * (Y - y)
+    if (t > time)
+      curvature += (2 * ((U - u + X - x) * (X - x) + (V - v + Y - y) * (Y - y))) / (t - time)
+    x = X
+    y = Y
+    u = U
+    v = V
+    time = t
+    if (r <= l) {
+      next = Math.min(next, r - a[i][0])
+      if (++j + 1 === b.length) {
+        j = 0
+        offset++
+      }
+    }
+    if (l <= r) i++
+  }
+  return { phase, value, slope, next, curvature }
+}
+
+/** Minimize integrated squared displacement over the full cyclic phase. */
 export function cyclicAlignment(from: XY[], to: XY[]) {
-  const a = new ArcLengthLUT(from, true),
-    b = new ArcLengthLUT(to, true)
-  const u = fractions(a),
-    v = fractions(b)
-  const energy = (phase: number) => {
-    const knots = merge(u, v, phase)
-    let e = 0,
-      last = sub(a.pointAt(0), b.pointAt(mod(phase, 1)))
-    for (let i = 1; i < knots.length; i++) {
-      const t = knots[i],
-        q = sub(a.pointAt(t), b.pointAt(mod(t + phase, 1)))
-      e += ((t - knots[i - 1]) * (dot(last, last) + dot(q, last) + dot(q, q))) / 3
-      last = q
-    }
-    return e
+  const A = new ArcLengthLUT(from, true),
+    B = new ArcLengthLUT(to, true)
+  const a = outline(A, true),
+    b = outline(B, true)
+  let visits = 0,
+    best = energy(a, b, 0)
+  const consider = (phase: number) => {
+    if ((visits += a.length + b.length) > 64000000) throw RangeError("Alignment budget exceeded")
+    const f = energy(a, b, phase)
+    if (f.value < best.value) best = f
+    return f
   }
-  let shift = 0,
-    cost = energy(0)
-  const consider = (phase: number, y = energy(phase)) => {
-    if (y < cost) {
-      shift = mod(phase, 1)
-      cost = y
-    }
-    return y
-  }
-  if (!a.length || !b.length || !cost) return { shift, cost }
-  if (u.length * v.length <= 4096) {
-    const cuts = [0, ...u.flatMap((x) => v.map((y) => mod(y - x, 1))), 1].sort((x, y) => x - y)
-    let start = 0,
-      y0 = cost
-    for (const stop of cuts) {
-      const h = (stop - start) / 3
-      if (h < 1e-11) continue
-      const y1 = energy(start + h),
-        y2 = energy(stop - h),
-        y3 = consider(stop)
-      const q = (y3 - 3 * y2 + 3 * y1 - y0) / 6,
-        r = (y2 - 2 * y1 + y0) / 2 - 3 * q
-      for (const z of roots(3 * q, 2 * r, y1 - y0 - q - r))
-        if (z > 0 && z < 3) consider(start + h * z)
-      start = stop
-      y0 = y3
-    }
-  } else {
-    // For dense outlines shortlist minima with a uniform cyclic correlation,
-    // then optimize the actual integral, not vertex-to-vertex distances.
-    const n = 256,
-      p = seq(n, (i) => a.pointAt(i / n)),
-      q = seq(n, (i) => b.pointAt(i / n))
-    const scores = seq(n, (i) =>
-      p.reduce((e, x, j) => {
-        const d = sub(x, q[(i + j) % n])
-        return e + dot(d, d)
-      }, 0),
-    )
-    const best = seq(n, (i) => i)
-      .filter((i) => scores[i] <= scores[(i + n - 1) % n] && scores[i] <= scores[(i + 1) % n])
-      .sort((i, j) => scores[i] - scores[j])
-    for (const i of best.slice(0, 4)) {
-      let l = (i - 1) / n,
-        r = (i + 1) / n
-      consider(i / n)
-      for (let j = 0; j < 44 && cost > 1e-20; j++) {
-        const x = (2 * l + r) / 3,
-          y = (l + 2 * r) / 3
-        if (consider(x) < consider(y)) r = y
-        else l = x
+  const solve = (p: typeof best, q: typeof best) => {
+    // E''=2 integral A'(s).B'(s+phase) ds by periodic integration by
+    // parts. |E''|<=2, so a parabola below the secant bounds the whole
+    // interval, even if it contains many local minima.
+    const h = q.phase - p.phase
+    const r = clamp(0.5 + (p.value - q.value) / (2 * h * h))
+    const lower = (1 - r) * p.value + r * q.value - r * (1 - r) * h * h
+    if (lower >= best.value) return
+    if (h <= p.next || h <= 3e-8) {
+      // Between knot events E is cubic. Solve its Hermite derivative.
+      // At the width limit the maximum secant error is 2.25e-16.
+      const d = (q.value - p.value) / h
+      for (const t of quadratic(
+        p.slope,
+        6 * d - 4 * p.slope - 2 * q.slope,
+        3 * (p.slope + q.slope - 2 * d),
+      ))
+        if (t > 0 && t < 1) consider(p.phase + t * h)
+    } else {
+      const m = consider(p.phase + h / 2)
+      if (p.value < q.value) {
+        solve(p, m)
+        solve(m, q)
+      } else {
+        solve(m, q)
+        solve(p, m)
       }
     }
   }
-  return { shift, cost }
+  if (A.length && B.length && best.value) {
+    solve(best, { ...best, phase: 1 })
+    // Recover the last bits at a minimum located right at a knot.
+    if (best.curvature > 0) {
+      const q = energy(a, b, mod(best.phase - best.slope / best.curvature, 1))
+      if (Math.abs(q.slope) < Math.abs(best.slope) && q.value <= best.value + 4e-16) best = q
+    }
+  }
+  return { shift: best.phase, cost: energy(outline(A, false), outline(B, false), best.phase).value }
 }
 
 function piece(l: ArcLengthLUT, start: number, end: number): Cubic {
@@ -156,7 +194,7 @@ function unsafe(a: XY[], b: XY[]) {
     const A = cross(dx, dy),
       B = cross(dx, y) + cross(x, dy),
       C = cross(x, y)
-    return { eval: (t: number) => (A * t + B) * t + C, roots: roots(A, B, C) }
+    return { eval: (t: number) => (A * t + B) * t + C, roots: quadratic(C, B, A) }
   }
   const bounds = seq(n, (i) => {
     const u = [a[i], a[i + 1], b[i], b[i + 1]]
@@ -196,7 +234,7 @@ function unsafe(a: XY[], b: XY[]) {
     ym = signedArea(a.map((p, i) => mix(p, b[i], 0.5))),
     y1 = signedArea(b)
   const A = 2 * (y0 - 2 * ym + y1)
-  return roots(A, y1 - y0 - A, y0).some((t) => t > 0 && t < 1)
+  return quadratic(y0, y1 - y0 - A, A).some((t) => t > 0 && t < 1)
 }
 function center(p: XY[]): XY {
   let x = 0,

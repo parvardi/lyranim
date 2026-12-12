@@ -17,7 +17,7 @@ import {
   tol,
 } from "./visibility.js"
 import { type TorusOccluder, torusBlocker } from "./torus.js"
-import { quadratic } from "./polynomial.js"
+import { quadratic } from "../geometry/polynomial.js"
 export { viewDirection, type VisibilitySpan } from "./visibility.js"
 export { torusFlux, type TorusOccluder } from "./torus.js"
 
