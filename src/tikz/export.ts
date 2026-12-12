@@ -1,3 +1,4 @@
+import { evolvedField } from "../science/visuals.js"
 import { type XY, add, hexMix, round, pathData } from "../math.js"
 import {
   type LyranimTapeV1,
@@ -549,7 +550,8 @@ class Picture {
       this.lines.push(
         "  \\begin{scope}[shift={" + coord([x, y]) + "},scale=" + Number(zoom.toFixed(7)) + "]",
       )
-    for (const p of block.items) if (p.kind === "field") this.field(p)
+    for (const p of block.items)
+      if (p.kind === "field") this.field(evolvedField(p, t, this.frame.state.params))
     if (f) this.measured(f)
     else this.unmeasured()
     if (!worksheet)

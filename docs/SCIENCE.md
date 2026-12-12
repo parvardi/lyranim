@@ -46,3 +46,28 @@ An XY pair represents x + iy. A plain array supplies uniform time samples, omitt
 `fourierTransform(points)` uses forward normalization by N. Pass `true` as the second argument for the unscaled inverse. The radix-two FFT and a chirp convolution handle arbitrary lengths up to 65,536. `harmonics` counts non-DC coefficients in descending amplitude. The center is the DC term. `rmsError` is the root mean square residual on the signal samples by Parseval's identity. It is independent of the display limit on `circles`.
 
 Use `fourierContours` for multiple paths. `glyphContours` traces a trusted KaTeX rendering at 384 pixels by default. This samples visible ink, including inner loops, with marching squares. It normalizes the longer side to 2, y up. Increase `resolution` up to 1024 for finer strokes. Check tiny details, font availability and complex stretchy accents when capturing new symbols. Serialize the resulting arrays into the scene to keep playback deterministic.
+
+## Wave, heat and quantum fields
+
+```ts
+import { seq, pdeField, model, quantumPacket } from "lyranim"
+
+const timing = { start: 0, duration: 10, ease: "linear" } as const
+const initial = seq(64, y => seq(64, x => Math.exp(-((x-24)**2 + (y-32)**2)/14)))
+const field = pdeField({
+  initial, equation: "wave", speed: 1, horizon: 2.5, limits: [-0.4, 0.4], timing,
+}, [60, 70], 400, 400)
+const signal = model({
+  type: "signal", equation: "heat", initial: [initial[32]], diffusivity: 0.1,
+  center: [720, 382], scale: 225, span: 375, shade: true, horizon: 2.5, timing,
+})
+const { psi, density, deviation } = quantumPacket(0.5, 2, { sigma: 0.5, waveNumber: 3 })
+```
+
+`waveField1D`, `waveField2D`, `heatDiffusion1D`, `heatDiffusion2D`, `schrodinger1D` and `schrodinger2D` take initial samples, physical time, and optional coefficients. Schrödinger samples are complex pairs. For repeated queries, `periodicField(complexGrid, options)` caches the initial transform and returns a sampler. Rows advance in y and columns in x. The first sample represents the start of each interval. Omit repeated endpoints. Default physical lengths are 2π. Use `size: [lx,ly]` for grids and `length` for 1D convenience functions. The live model takes a one-row grid for a signal and an optional imaginary grid. Its horizon is the simulated duration, independent of playback. A slider may address the normalized interval [0,1].
+
+The [periodic Fourier expansion](https://ocw.mit.edu/courses/18-311-principles-of-applied-mathematics-spring-2014/4767efbf0b7409f65b7bd12a6db09233_MIT18_311S14_Lecture33.pdf#page=1) evolves each retained mode directly. Wave modes oscillate at c|k| with optional initial velocity. The constant mode follows its initial velocity. Heat modes decay by exp(−D|k|²t). Free Schrödinger modes rotate by −ℏ|k|²t/(2m). All three use periodic boundaries. For nearest-neighbor diffusion choose `laplacian: "lattice"` to preserve nonnegative data up to roundoff. Spectral truncation can ring around sharp features. The sampler rejects negative diffusion time. Reverse scrubbing always samples from the original state.
+
+For an unbounded domain use `quantumPacket` or `quantumPacket2D`. Each [free Gaussian](https://www2.oberlin.edu/physics/dstyer/ThePhysicsOfQM/PhysicsQM.pdf#page=254) spreads from an initial probability standard deviation σ to σ√(1+(ℏt/(2mσ²))²). The 2D packet uses independent axes. These models assume zero potential.
+
+Scalar colors interpolate between hex palette stops and clamp at the specified limits. The player updates one pixel buffer per moving field and the vector exporters interpolate the same samples with horizontal gradients. Displays repeat the first samples at the far edges. Signals interpolate to at least 512 points by padding the spectrum, splitting an even Nyquist coefficient equally between positive and negative frequencies. Keep portable grids within 256×256 and signals within 8,192 samples.

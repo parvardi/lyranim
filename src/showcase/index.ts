@@ -1124,7 +1124,14 @@ export function classroomShowcase(): LyranimTapeV1 {
     sliders.push(...(t.sliders ?? []).map((x) => ({ ...x, name: prefix + x.name, blockId: b.id })))
     for (const item of b.items) {
       if (item.effects) item.effects = item.effects.map((e) => ({ ...e, start: e.start + offset }))
-      const m = item.kind === "model" ? item.model : item.kind === "redraw" ? item : null
+      const m =
+        item.kind === "model"
+          ? item.model
+          : item.kind === "redraw"
+            ? item
+            : item.kind === "field"
+              ? item.evolution
+              : null
       if (m) {
         // Several models can share one timing. Never mutate it through an alias.
         m.timing = { ...m.timing, start: m.timing.start + offset }

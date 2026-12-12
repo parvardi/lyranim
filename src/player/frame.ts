@@ -1,3 +1,5 @@
+import { fieldProgress } from "../science/visuals.js"
+import { fieldColors } from "../science/fields.js"
 import { rawItems, positionedPath, strokeAt } from "./snapshot.js"
 import { type Dock, arrowShapes } from "../geometry/ink.js"
 import { kineticLayout } from "../layout/kinetic.js"
@@ -122,11 +124,16 @@ export class Frame {
   private barriersEnabled = false
   private fills: { points: XY[]; fill: string; alpha: number }[] = []
   private auditing = false
+  private fields = new Map<
+    ColorField,
+    { rows: string[][]; update?: (t: number, state: State) => void }
+  >()
   constructor(
     parent: HTMLElement,
     public tape: LyranimTapeV1,
     public block: Block,
     public theme: Theme,
+    vectorFields = false,
   ) {
     this.root = html("article", "ly-frame", parent)
     this.root.dataset.block = block.id
@@ -152,7 +159,7 @@ export class Frame {
     this.layer = html("div", "ly-layer", this.root)
     this.notes = svg("svg", this.root, { width: 960, height: block.height, class: "ly-notes" })
     block.items.forEach((item, i) => {
-      if (item.kind === "field") this.field(item, i)
+      if (item.kind === "field") this.mountField(item, i, vectorFields)
     })
     const prepare = () => {
       this.sizes.clear()
@@ -199,16 +206,75 @@ export class Frame {
     const legacy = block.items.find((i) => i.kind === "legacy")
     if (legacy?.kind === "legacy") this.legacy = this.prose(legacy.block)
   }
-  private field(field: ColorField, index: number) {
+  private mountField(field: ColorField, index: number, vector: boolean) {
+    const {
+      at: [x, y],
+      width,
+      height,
+      rows,
+      evolution,
+    } = field
+    const g = svg("g", this.stage, { opacity: field.opacity ?? 1 })
+    g.dataset.item = String(index)
+    const surface: { rows: string[][]; update?: (t: number, state: State) => void } = { rows }
+    this.fields.set(field, surface)
+    if (!evolution) return this.field(field, index, g)
+    let last = NaN
+    let paint: (colors: string[][]) => void
+    if (vector)
+      paint = (colors) => {
+        g.replaceChildren()
+        this.field({ ...field, rows: colors }, index, g)
+      }
+    else {
+      const n = rows[0].length,
+        m = rows.length,
+        holder = svg("foreignObject", g, { x, y, width, height, overflow: "hidden" })
+      const canvas = html("canvas", "", holder)
+      canvas.width = n
+      canvas.height = m
+      // The end samples are centered on the two edges of the domain.
+      canvas.style.cssText =
+        "display:block;position:relative;width:" +
+        (n * 100) / (n - 1) +
+        "%;height:" +
+        (m * 100) / (m - 1) +
+        "%;left:" +
+        -50 / (n - 1) +
+        "%;top:" +
+        -50 / (m - 1) +
+        "%"
+      const context = canvas.getContext("2d", { alpha: false })!,
+        buffer = context.createImageData(n, m)
+      paint = (colors) => {
+        let i = 0
+        for (const row of colors)
+          for (const c of row) {
+            const rgb = parseInt(c.slice(1), 16)
+            buffer.data[i++] = rgb >> 16
+            buffer.data[i++] = (rgb >> 8) & 255
+            buffer.data[i++] = rgb & 255
+            buffer.data[i++] = 255
+          }
+        context.putImageData(buffer, 0, 0)
+      }
+    }
+    surface.update = (t, state) => {
+      const k = fieldProgress(evolution, t, state.params)
+      if (k !== last) {
+        paint((surface.rows = fieldColors(evolution, k)))
+        last = k
+      }
+    }
+  }
+  private field(field: ColorField, index: number, g: SVGGElement) {
     const {
       at: [x, y],
       width,
       height,
       rows,
     } = field
-    const n = Math.min(256, Math.ceil(height / 2)),
-      g = svg("g", this.stage, { opacity: field.opacity ?? 1 })
-    g.dataset.item = String(index)
+    const n = Math.min(256, Math.ceil(height / 2))
     const defs = svg("defs", g)
     for (let i = 0; i < n; i++) {
       const v = ((i + 0.5) / n) * (rows.length - 1),
@@ -395,6 +461,7 @@ export class Frame {
       raw = rawItems(this.tape, block, t, state, indices)
     for (const item of block.items) {
       if (item.kind === "field") {
+        this.fields.get(item)?.update?.(t, state)
         if (
           clipped(
             { x: item.at[0], y: item.at[1], w: item.width, h: item.height },
@@ -702,7 +769,7 @@ export class Frame {
           const u = (x - field.at[0]) / field.width,
             v = (y - field.at[1]) / field.height
           if (u >= 0 && v >= 0 && u <= 1 && v <= 1) {
-            const row = field.rows[Math.round(v * (field.rows.length - 1))]
+            const row = this.fields.get(field)!.rows[Math.round(v * (field.rows.length - 1))]
             paper = hexMix(paper, row[Math.round(u * (row.length - 1))], field.opacity ?? 1)
           }
         }

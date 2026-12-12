@@ -12,6 +12,7 @@ import {
 } from "./geometry/arc-length.js"
 import { morphComponents } from "./morph/optical-morph.js"
 import { ease, type Ease, rates } from "./easing.js"
+import { type FieldMotion, validateField, validatePalette } from "./science/fields.js"
 import type { Model } from "./models.js"
 import type { LegacyBlock, LegacyCue, LegacyStroke } from "./adapters/lyran-ai-v6.js"
 export const themes = {
@@ -126,6 +127,7 @@ export type ColorField = Base & {
   width: number
   height: number
   rows: string[][]
+  evolution?: FieldMotion
 }
 export type Item =
   | ColorField
@@ -445,17 +447,30 @@ function validate(item: Item, nested = false) {
     (!(item.width > 0 && item.height > 0 && Number.isFinite(item.width + item.height)) ||
       !Array.isArray(item.rows) ||
       item.rows.length < 2 ||
-      item.rows.length > 256 ||
+      item.rows.length > (item.evolution ? 257 : 256) ||
       item.rows.some(
         (row) =>
           !Array.isArray(row) ||
           row.length !== item.rows[0].length ||
           row.length < 2 ||
-          row.length > 256 ||
+          row.length > (item.evolution ? 257 : 256) ||
           row.some((c) => typeof c !== "string" || !/^#[a-f0-9]{6}$/i.test(c)),
       ))
   )
     throw Error("Invalid field")
+  if (item.kind === "field" && item.evolution !== undefined) {
+    const m = item.evolution
+    timing(m.timing)
+    validateField(m)
+    if (
+      !validPoint(m.limits) ||
+      m.initial.length + 1 !== item.rows.length ||
+      m.initial[0].length + 1 !== item.rows[0].length ||
+      (m.slider !== undefined && !validId(m.slider))
+    )
+      throw Error("Incompatible evolution")
+    validatePalette(m)
+  }
   if (item.kind === "model") {
     const m = item.model
     timing(m.timing)
@@ -479,6 +494,12 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid 3D camera")
     }
     switch (m.type) {
+      case "signal":
+        validateField(m)
+        if (m.initial.length !== 1 || !Number.isFinite(m.span) || m.span <= 0)
+          throw Error("Invalid signal")
+        resolve("obsidian-cinema", m.color)
+        break
       case "fourier": {
         const n = m.samples ?? 512
         if (

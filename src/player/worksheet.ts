@@ -114,7 +114,7 @@ export async function worksheet(
   const page = html("div", "ly-paper", document.body)
   page.style.setProperty("--paper", "#FAF8F3")
   try {
-    const frames = t.blocks.map((b) => new Frame(page, t, b, "warm-monograph"))
+    const frames = t.blocks.map((b) => new Frame(page, t, b, "warm-monograph", true))
     const render = () =>
       frames.forEach((f, i) => f.render(t.blocks[i + 1]?.start ?? t.duration, state, notes))
     render()

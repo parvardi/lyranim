@@ -137,6 +137,7 @@ if ((command === "export" || command === "to-tikz") && file) {
             for (const frame of x.frames) for (const primitive of frame) inspect(primitive)
           }
           if (x.kind === "model") checkpoints(x.model.timing)
+          if (x.kind === "field" && x.evolution) checkpoints(x.evolution.timing)
           if (x.kind === "legacy" && x.block.tex) formulas.add(x.block.tex)
         }
         for (const [i, b] of t.blocks.entries()) {
@@ -155,7 +156,9 @@ if ((command === "export" || command === "to-tikz") && file) {
                   ? [x.model.slider]
                   : x.kind === "redraw"
                     ? [x.slider]
-                    : [],
+                    : x.kind === "field"
+                      ? [x.evolution?.slider]
+                      : [],
             ),
           )
           for (const x of t.sliders ?? []) {

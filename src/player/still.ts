@@ -31,7 +31,7 @@ export function renderStill(s: Snapshot) {
   const paper = html("div", "ly-paper", document.body)
   paper.style.setProperty("--paper", themes[s.theme].paper)
   try {
-    const frame = new Frame(paper, s.tape, s.block, s.theme)
+    const frame = new Frame(paper, s.tape, s.block, s.theme, true)
     const render = () => {
       frame.render(s.t, s.state, s.notes)
       if (paper.querySelector("[data-broken]")) throw Error("Cannot export invalid math")
