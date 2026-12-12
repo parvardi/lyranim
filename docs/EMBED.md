@@ -14,7 +14,7 @@ npx lyranim bundle-html lesson.json -o lesson.html --mode scroll
 npx lyranim export lesson.tex -o lesson.html --time 1.5 --theme warm-monograph
 ```
 
-Use `mode="cinema"` for a responsive 16:9 aperture and `mode="scroll"` for a classroom replay at fixed logical scale. `classroom` is an alias. The player shows controls by default. Use `controls="false"` to drive it externally. Other attributes include `autoplay`, `loop`, `captions`, initial `time` in seconds, and a positive `rate`. Prefer opt-in playback for readers sensitive to motion. An inline `<script type="application/json">` child can carry a tape instead of a URL. Encode literal less-than signs as JSON Unicode escapes inside HTML. The CLI handles this automatically.
+Use `mode="cinema"` for a responsive 16:9 aperture and `mode="scroll"` for a classroom replay at fixed logical scale. `classroom` is an alias. The player shows controls by default. Use `controls="false"` to drive it externally. Other attributes include `autoplay`, `loop`, `captions`, initial `time` in seconds, and a positive `rate`. Changing controls or captions keeps the same player, classroom annotations, slider values and playhead. Use `player.setControls(visible, showCaptions)` for the same change on a plain player. Hiding the toolbar exits pen mode. Captions appear below the stage while the controls are visible. Prefer opt-in playback for readers sensitive to motion. An inline `<script type="application/json">` child can carry a tape instead of a URL. Encode literal less-than signs as JSON Unicode escapes inside HTML. The CLI handles this automatically.
 
 ```js
 await customElements.whenDefined("lyranim-player")

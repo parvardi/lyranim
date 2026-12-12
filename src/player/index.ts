@@ -46,7 +46,9 @@ export function player(
     page = html("div", "ly-page", viewport)
   viewport.tabIndex = 0
   viewport.setAttribute("aria-label", tape.title)
-  const controls = options.controls !== false
+  let controls = options.controls !== false,
+    captions = options.captions
+  let currentCaption: NonNullable<LyranimTapeV1["cues"]>[number] | undefined
   const caption = html("div", "ly-caption", root)
   const sliders = html("div", "ly-sliders", root),
     bar = html("div", "ly-controls", root)
@@ -370,10 +372,14 @@ export function player(
         }
       }
       const cue = cues.find((c) => c.subtitleTex || c.narrationText)
-      caption.hidden = !controls || !options.captions || !cue
-      if (!caption.hidden && cue) {
-        if (cue.subtitleTex) typeset(caption, cue.subtitleTex, frames.get(index)?.macros, false)
+      caption.hidden = !controls || !captions || !cue
+      // A selection in a subtitle must survive both replay and a pause.
+      if (!caption.hidden && cue && currentCaption !== cue) {
+        caption.replaceChildren()
+        if (cue.subtitleTex)
+          typeset(html("span", "", caption), cue.subtitleTex, frames.get(index)?.macros, false)
         else caption.textContent = cue.narrationText!
+        currentCaption = cue
       }
     }
     scrub.value = String(time)
@@ -597,6 +603,13 @@ export function player(
     seek,
     setMode,
     setSlider,
+    setControls(visible: boolean, showCaptions = captions) {
+      controls = visible
+      captions = showCaptions
+      bar.hidden = !controls
+      if (!controls) penMode(false)
+      seek(time)
+    },
     exportPage,
     audit,
     destroy,

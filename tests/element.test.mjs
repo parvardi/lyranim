@@ -353,3 +353,145 @@ test("React • real root, imperative ref, reactive properties and cleanup", asy
   assert.deepEqual(r, [["Element", "Another"], null, false, "#FAF8F3"])
   await p.close()
 })
+
+test("Embed • toggling controls keeps ink, live edits and manual classroom detachment", async () => {
+  const p = await page('<lyranim-player mode="scroll"></lyranim-player>')
+  await p.evaluate(async (t) => {
+    const el = document.querySelector("lyranim-player")
+    el.tape = {
+      ...t,
+      sliders: [{ name: "scale", min: 1, max: 4, step: 0.1, value: 1 }],
+    }
+    window.first = await el.ready
+    first.seek(1.2)
+    first.setSlider("scale", 3)
+  }, data)
+  await p.getByText("Pen", { exact: true }).click()
+  await p.mouse.move(125, 174)
+  await p.mouse.down()
+  await p.mouse.move(194, 208, { steps: 6 })
+  await p.mouse.up()
+  const result = await p.evaluate(async () => {
+    const el = document.querySelector("lyranim-player")
+    const notes = first.notes
+    el.setAttribute("controls", "false")
+    const hidden = [".ly-controls", ".ly-sliders"].every((s) => first.root.querySelector(s).hidden)
+    const pen = first.root.classList.contains("ly-pen")
+    el.removeAttribute("controls")
+    const second = await el.ready
+    const visible = [".ly-controls", ".ly-sliders", ".ly-live"].every(
+      (s) => !second.root.querySelector(s).hidden,
+    )
+    return [
+      hidden,
+      pen,
+      visible,
+      second === first,
+      second.time,
+      second.state.params.scale,
+      second.notes.length,
+      notes.length,
+      JSON.stringify(second.notes) === JSON.stringify(notes),
+      second.root.querySelectorAll(".ly-notes path").length,
+    ]
+  })
+  assert.deepEqual(result, [true, false, true, true, 1.2, 3, 1, 1, true, 1])
+  await p.close()
+})
+
+test("Embed • captions retain selected math until the next cue", async () => {
+  const p = await page()
+  const result = await p.evaluate(async (t) => {
+    const el = document.querySelector("lyranim-player")
+    el.tape = {
+      ...t,
+      cues: [
+        { blockId: "scene", action: "read", tStartMs: 0, tEndMs: 2000, subtitleTex: "y=x^2" },
+        {
+          blockId: "scene",
+          action: "read",
+          tStartMs: 2000,
+          tEndMs: 3900,
+          narrationText: "The square of x",
+        },
+      ],
+    }
+    const first = await el.ready
+    await el.play()
+    el.toggleAttribute("captions", true)
+    const isPlaying = first.playing
+    first.pause()
+    const line = first.root.querySelector(".ly-caption")
+    const token = line.querySelector(".katex-html .mord")
+    const range = document.createRange()
+    range.selectNodeContents(token)
+    const selection = window.getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+    for (let i = 0; i < 60; i++) first.seek(i / 30)
+    const selected = selection.toString()
+    el.toggleAttribute("captions", false)
+    const hidden = line.hidden
+    el.toggleAttribute("captions", true)
+    const kept = token.isConnected
+    first.seek(2)
+    const plain = line.textContent
+    const stale = !!line.querySelector("[data-latex]")
+    first.seek(0.5)
+    return [
+      el.player === first,
+      isPlaying,
+      selected,
+      hidden,
+      kept,
+      plain,
+      stale,
+      line.querySelector("[data-latex]")?.dataset.latex,
+    ]
+  }, data)
+  assert.deepEqual(result, [true, true, "y", true, true, "The square of x", false, "y=x^2"])
+  await p.close()
+})
+
+test("Embed • pending requests survive configuration changes without a second fetch", async () => {
+  const p = await page()
+  let requests = 0
+  let release
+  const pending = new Promise((resolve) => {
+    release = resolve
+  })
+  await p.route("https://scene.test/config.json", async (route) => {
+    requests++
+    await pending
+    return route.fulfill({
+      body: JSON.stringify(data),
+      headers: { "Access-Control-Allow-Origin": "*" },
+    })
+  })
+  const started = p.waitForRequest("https://scene.test/config.json")
+  await p.evaluate(() => {
+    window.el = document.querySelector("lyranim-player")
+    el.src = "https://scene.test/config.json"
+    window.loading = el.ready
+  })
+  await started
+  await p.evaluate(() => {
+    el.setAttribute("controls", "false")
+    el.toggleAttribute("captions", true)
+    el.theme = "warm-monograph"
+    el.currentTime = 2.5
+  })
+  release()
+  const r = await p.evaluate(async () => {
+    const player = await el.ready
+    return [
+      el.ready === loading,
+      player.time,
+      player.root.querySelector(".ly-controls").hidden,
+      player.root.style.getPropertyValue("--paper"),
+    ]
+  })
+  assert.deepEqual(r, [true, 2.5, true, "#FAF8F3"])
+  assert.equal(requests, 1)
+  await p.close()
+})

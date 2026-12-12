@@ -199,10 +199,9 @@ export function defineLyranim(styles?: PlayerStyles) {
       )
         p.playbackRate = Number(value ?? 1)
       else if (p && name === "autoplay") value === null ? p.pause() : p.play()
-      else if (name === "controls" || name === "captions") {
-        this.resume = p?.time
-        this.load()
-      } else if (name === "src" || (p && name !== "loop")) this.load()
+      else if (name === "controls" || name === "captions")
+        p?.setControls(this.getAttribute("controls") !== "false", this.hasAttribute("captions"))
+      else if (name === "src" || (p && name !== "loop")) this.load()
     }
     private cleanup() {
       this.inline?.disconnect()
