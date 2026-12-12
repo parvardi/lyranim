@@ -213,8 +213,26 @@ class Picture {
     this.lines.push("  \\end{scope}")
   }
   label({ item, at, value, size, alpha, width, height, draw = 1 }: Label) {
-    if (alpha < 0.0005 || !value.trim()) return
+    if (alpha < 0.0005 || size <= 0.001 || !value.trim()) return
     const math = item.kind === "tex"
+    const cue = item.effects?.findLast(
+      (e) => e.kind === "match" && e.start + e.duration <= this.frame.t,
+    )
+    if (math && cue?.kind === "match" && cue.highlight?.length && value === cue.tex) {
+      const tree = texTree(value, this.macros)
+      const accent = this.paint("emerald")
+      for (const token of tree.tokens.sort((a, b) => b.start - a.start))
+        if (cue.highlight.includes(token.id)) {
+          value =
+            value.slice(0, token.start) +
+            "{\\textcolor{" +
+            accent +
+            "}{" +
+            value.slice(token.start, token.end) +
+            "}}" +
+            value.slice(token.end)
+        }
+    }
     const text = math
       ? "$\\displaystyle " + mathSource(value, this.macros) + "$"
       : (item.family === "mono"
@@ -331,7 +349,12 @@ class Picture {
         const rect = range.getBoundingClientRect(),
           origin = root.getBoundingClientRect()
         this.label({
-          item: { ...item, align: "center" },
+          item: {
+            ...item,
+            align: "center",
+            effects: undefined,
+            color: node.style.color === "var(--ly-rewrite)" ? "emerald" : item.color,
+          },
           at: [rect.left + rect.width / 2 - origin.left, rect.top + rect.height / 2 - origin.top],
           size: parseFloat(getComputedStyle(node).fontSize) * k,
           value,

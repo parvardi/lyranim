@@ -35,6 +35,7 @@ import {
 } from "../layout/index.js"
 import { typeset, formula, logicalBox, terms } from "../tex/index.js"
 import { type LegacyBlock } from "../adapters/lyran-ai-v6.js"
+export const reasons = new WeakMap<HTMLElement, NonNullable<TextItem["reason"]>>()
 export function html<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   cls = "",
@@ -140,6 +141,7 @@ export class Frame {
     this.root.style.height = block.height + "px"
     this.root.style.background = themes[theme].paper
     this.root.style.color = themes[theme].ink
+    this.root.style.setProperty("--ly-rewrite", themes[theme].emerald)
     this.macros = (tape.metadata?.continuity as { macros: Record<string, string> })?.macros ?? {}
     this.stage = svg("svg", this.root, { width: 960, height: block.height, "aria-hidden": "true" })
     const filter = svg("filter", svg("defs", this.stage), {
@@ -575,7 +577,22 @@ export class Frame {
           this.texts.set(i, record)
         }
         const el = record.el
+        for (const e of item.effects ?? [])
+          if (e.kind === "match" && e.sourceSpan && e.start <= t) this.span = e.sourceSpan
         this.source(el)
+        if (reasons.has(el) && !item.reason) {
+          reasons.delete(el)
+          delete el.dataset.reason
+          el.removeAttribute("tabindex")
+          el.removeAttribute("aria-haspopup")
+          if (item.kind === "text") {
+            el.removeAttribute("role")
+            el.removeAttribute("aria-label")
+          } else {
+            el.setAttribute("role", "math")
+            el.setAttribute("aria-label", el.dataset.latex ?? item.value)
+          }
+        }
         let flip: ReturnType<typeof formula>
         if (record.signature !== sig) {
           record.signature = sig
@@ -606,6 +623,17 @@ export class Frame {
             ")",
         })
         flip?.(root)
+        if (item.reason) {
+          reasons.set(el, item.reason)
+          el.dataset.reason = ""
+          el.tabIndex = 0
+          el.setAttribute("role", "button")
+          el.setAttribute("aria-haspopup", "dialog")
+          el.setAttribute(
+            "aria-label",
+            (el.dataset.latex ?? item.value) + " — " + item.reason.title,
+          )
+        }
         this.entries.push({ el, item, box: boxAt(at, 0, 0), key: sig, scale: 1 + 0.09 * pulse })
       }
     }

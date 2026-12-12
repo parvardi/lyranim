@@ -75,6 +75,8 @@ export type Effect = Timing &
         tex: string
         pathArc?: number
         trail?: boolean
+        highlight?: string[]
+        sourceSpan?: SourceSpan
         substitutions?: Record<string, string>
       }
     | { kind: "cancel"; ids: string[] }
@@ -103,7 +105,15 @@ export type Path = Base & {
   tip?: ArrowTip
   dock?: { from?: string; to?: string; pad?: number }
 }
+export type ProofReason = {
+  title: string
+  body?: string
+  tex?: string
+  lean?: string
+  lines?: { start: number; end: number }
+}
 export type TextItem = Base & {
+  reason?: ProofReason
   kind: "text" | "tex"
   value: string
   at: XY
@@ -402,6 +412,23 @@ function validate(item: Item, nested = false) {
     throw Error("Invalid position")
   if (item.opacity !== undefined && !unitInterval(item.opacity)) throw Error("Invalid opacity")
   if (item.kind === "tex" || item.kind === "text") {
+    const r = item.reason
+    if (
+      r !== undefined &&
+      (!r ||
+        typeof r.title !== "string" ||
+        !r.title.trim() ||
+        r.title.length > 512 ||
+        [r.body, r.tex, r.lean].some(
+          (v) => v !== undefined && (typeof v !== "string" || v.length > 8192),
+        ) ||
+        (r.lines !== undefined &&
+          (!Number.isSafeInteger(r.lines.start) ||
+            r.lines.start < 1 ||
+            !Number.isSafeInteger(r.lines.end) ||
+            r.lines.end < r.lines.start)))
+    )
+      throw Error("Invalid justification")
     if (
       typeof item.value !== "string" ||
       item.value.length > 8192 ||
@@ -774,6 +801,15 @@ function validate(item: Item, nested = false) {
     if (
       e.kind === "match" &&
       ((e.trail != null && typeof e.trail !== "boolean") ||
+        (e.highlight !== undefined &&
+          (!Array.isArray(e.highlight) ||
+            e.highlight.length > 1024 ||
+            !e.highlight.every(validId))) ||
+        (e.sourceSpan !== undefined &&
+          (!Number.isSafeInteger(e.sourceSpan.start) ||
+            e.sourceSpan.start < 0 ||
+            !Number.isSafeInteger(e.sourceSpan.end) ||
+            e.sourceSpan.end < e.sourceSpan.start)) ||
         (e.substitutions != null &&
           (typeof e.substitutions !== "object" ||
             Array.isArray(e.substitutions) ||

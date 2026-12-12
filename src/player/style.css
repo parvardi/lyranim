@@ -307,3 +307,50 @@
     margin: 0 auto;
   }
 }
+.ly-frame .ly-type[data-reason] {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.23em;
+}
+.ly-frame [data-reason]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
+}
+.ly-player .ly-reason {
+  width: min(480px, 90vw);
+  max-height: 80vh;
+  overflow: auto;
+  line-height: 1.55;
+  font: 16px/1.5 var(--sans);
+  padding: 28px 32px;
+  border: 1px solid #8594a965;
+  border-radius: 14px;
+  box-shadow: 0 24px 90px #060b1460;
+}
+.ly-reason::backdrop {
+  background: #060b1499;
+}
+.ly-reason button {
+  float: right;
+  margin-left: 18px;
+}
+.ly-reason h3 {
+  font-size: 21px;
+  margin: 0.18em 0 0.6em;
+}
+.ly-reason p {
+  clear: both;
+}
+.ly-reason pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 14px/1.5 var(--mono);
+  margin: 4px 0;
+}
+.ly-reason .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.ly-reason .katex * {
+  user-select: text;
+}

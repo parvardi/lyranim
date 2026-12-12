@@ -131,7 +131,12 @@ export function picture(
     if (!body) return
     const isMath = body.startsWith("$") && body.endsWith("$")
     const value = isMath
-      ? body.slice(1, -1).replace(/^\\displaystyle\s+/, "")
+      ? body
+          .slice(1, -1)
+          .replace(/^\\displaystyle\s+/, "")
+          .replace(/\\textcolor\{([\w-]+)\}/g, (s, key) =>
+            colors.has(key) ? "\\textcolor{" + colors.get(key) + "}" : s,
+          )
       : body
           .replace(/^(?:\\(?:rmfamily|ttfamily|sffamily|bfseries)\s*)+/, "")
           .replace(/\\textbackslash\{\}/g, "\\")

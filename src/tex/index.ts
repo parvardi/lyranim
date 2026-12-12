@@ -1,7 +1,7 @@
 import { clamp } from "../math.js"
 import { type TextItem, progress } from "../tape.js"
 import { typeset } from "./typeset.js"
-import { animateTex } from "./morph-v2.js"
+import { animateTex, paintTerms } from "./morph-v2.js"
 export { instrument, copyTex, markup, typeset, logicalBox, terms, matches } from "./typeset.js"
 export { texTree, diffTex } from "./morph-v2.js"
 export function formula(
@@ -10,18 +10,31 @@ export function formula(
   t: number,
   macros?: Record<string, string>,
 ) {
-  let value = item.value
+  let value = item.value,
+    highlight: string[] | undefined
   const effects = item.effects ?? []
   for (const e of effects) {
     if (e.kind !== "match" || t < e.start) continue
     if (t >= e.start + e.duration) {
       value = e.tex
+      highlight = e.highlight
       continue
     }
     return animateTex(el, item, value, e, progress(t, e), macros)
   }
-  if (el.dataset.transition || el.dataset.formula !== value) {
-    typeset(el, value, macros)
+  const active = highlight?.join(" ") ?? ""
+  if (
+    el.dataset.transition ||
+    el.dataset.formula !== value ||
+    (el.dataset.highlight ?? "") !== active
+  ) {
+    if (active) {
+      paintTerms(el, value, macros ?? {}, highlight)
+      el.dataset.highlight = active
+    } else {
+      delete el.dataset.highlight
+      typeset(el, value, macros)
+    }
     delete el.dataset.transition
     el.dataset.formula = value
   }

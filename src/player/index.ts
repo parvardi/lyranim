@@ -13,7 +13,7 @@ import {
 } from "../tape.js"
 import { adaptTape, type LyranVectorTapeV6 } from "../adapters/lyran-ai-v6.js"
 import { state, modelValue, canOrbit } from "../models.js"
-import { Frame, html, svg, arrowHead } from "./frame.js"
+import { Frame, html, svg, arrowHead, reasons } from "./frame.js"
 import { download, worksheet } from "./worksheet.js"
 import { typeset, terms } from "../tex/index.js"
 export type { FrameOptions } from "./still.js"
@@ -47,7 +47,7 @@ export function player(
   const caption = html("div", "ly-caption", root)
   const sliders = html("div", "ly-sliders", root),
     bar = html("div", "ly-controls", root)
-  const button = (name: string, fn: () => void, parent = bar) => {
+  const button = (name: string, fn: () => void, parent: HTMLElement = bar) => {
     const el = html("button", "", parent, name)
     el.type = "button"
     el.onclick = fn
@@ -365,7 +365,8 @@ export function player(
       const p = tape.blocks[index].items.find(
         (p) =>
           (p.kind === "model" && p.model.slider === x.name) ||
-          (p.kind === "redraw" && p.slider === x.name),
+          (p.kind === "redraw" && p.slider === x.name) ||
+          (p.kind === "field" && p.evolution?.slider === x.name),
       )
       const v =
         store.params[x.name] ??
@@ -373,7 +374,9 @@ export function player(
           ? modelValue(p.model, time, store.params)
           : p?.kind === "redraw"
             ? lerp(p.range[0], p.range[1], progress(time, p.timing))
-            : x.value)
+            : p?.kind === "field" && p.evolution
+              ? progress(time, p.evolution.timing)
+              : x.value)
       range.value = String(sliding.get(x.name)?.target ?? v)
       output.value = range.value
     }
@@ -479,7 +482,56 @@ export function player(
   viewport.onlostpointercapture = () => {
     drag = undefined
   }
+  function explain(target: EventTarget | null) {
+    const el = (target as Element)?.closest<HTMLElement>("[data-reason]")
+    const note = el && reasons.get(el)
+    if (!note) return false
+    pause()
+    copy.hidden = true
+    const dialog = html("dialog", "ly-reason", root)
+    dialog.setAttribute("aria-label", note.title)
+    dialog.style.color = themes[theme].ink
+    dialog.style.backgroundColor = themes[theme].paper
+    const close = button("Close", () => dialog.close(), dialog)
+    close.style.color = "#f3f6fc"
+    html("h3", "", dialog, note.title)
+    if (note.body) html("p", "", dialog, note.body)
+    if (note.tex) {
+      const macros = (tape.metadata?.continuity as { macros?: Record<string, string> })?.macros
+      typeset(html("div", "", dialog), note.tex, macros)
+    }
+    const r = note.lines,
+      source = (tape.metadata?.lean as { source?: string })?.source
+    if (r)
+      html(
+        "small",
+        "",
+        dialog,
+        "Lean · " + (r.start === r.end ? "line " + r.start : "lines " + r.start + "–" + r.end),
+      )
+    const code =
+      note.lean ??
+      (r && typeof source === "string"
+        ? source
+            .split("\n")
+            .slice(r.start - 1, r.end)
+            .join("\n")
+        : undefined)
+    if (code) html("pre", "", dialog, code)
+    dialog.onclose = () => dialog.remove()
+    dialog.showModal()
+    return true
+  }
+  viewport.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && explain(e.target)) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  })
   viewport.onclick = (e) => {
+    const range = root.ownerDocument.getSelection()
+    if ((!range || range.isCollapsed || !root.contains(range.anchorNode)) && explain(e.target))
+      return
     const math = (e.target as Element).closest<HTMLElement>("[data-latex]")
     copy.hidden = !math
     if (math) {

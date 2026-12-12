@@ -146,7 +146,12 @@ export function diffTex(
   return { from: a, to: b, indices: pair(a, b, substitutions) }
 }
 
-function paint(el: HTMLElement, value: string, macros: Record<string, string>) {
+export function paintTerms(
+  el: HTMLElement,
+  value: string,
+  macros: Record<string, string>,
+  highlight?: string[],
+) {
   let tree: Tree
   try {
     tree = texTree(value, macros)
@@ -158,6 +163,9 @@ function paint(el: HTMLElement, value: string, macros: Record<string, string>) {
     typeset(el, value, macros)
     tree = { marked: value, tokens: [], groups: [] }
   }
+  if (highlight?.length)
+    for (const node of el.querySelectorAll<HTMLElement>("[data-term]"))
+      if (highlight.includes(node.dataset.term!)) node.style.color = "var(--ly-rewrite)"
   el.dataset.latex = copyTex(value)
   el.setAttribute("aria-label", el.dataset.latex)
   return tree
@@ -199,8 +207,8 @@ function plan(
     left: "0px",
     top: "0px",
   })
-  const a = paint(old, value, macros),
-    b = paint(shell, e.tex, macros)
+  const a = paintTerms(old, value, macros),
+    b = paintTerms(shell, e.tex, macros, e.highlight)
   if (item.align === "left") Object.assign(old.style, { left: "0", transform: "translateY(-50%)" })
   if (item.align === "right")
     Object.assign(old.style, { left: "100%", transform: "translate(-100%,-50%)" })
@@ -274,11 +282,15 @@ function plan(
   }
   // Fade the maximal unmatched subtrees (fraction bars, delimiters, new
   // operators). Ancestors of matched terms must never hide their descendants.
-  const fade: HTMLElement[] = []
+  const fade: HTMLElement[] = [],
+    grow: HTMLElement[] = []
   function collect(el: HTMLElement) {
     if (stay.has(el)) return
     if (!el.querySelector("[data-flip]")) {
-      fade.push(el)
+      if (e.highlight?.length && (el.style.color || el.querySelector("[style*=color]"))) {
+        el.style.transformOrigin = "center"
+        grow.push(el)
+      } else fade.push(el)
       return
     }
     for (const c of el.children) collect(c as HTMLElement)
@@ -291,6 +303,8 @@ function plan(
     update(f) {
       old.style.opacity = String(clamp(1 - 1.65 * f))
       for (const node of fade) node.style.opacity = String(clamp((f - 0.32) / 0.68))
+      // Keep the new, colored proof term readable as it springs into place.
+      for (const node of grow) node.style.transform = matrix(0, 0, clamp((f - 0.28) / 0.72))
       for (const { theta, node, start, end, ratio, cross, trail } of flights) {
         const location = (t: number) => arcMix(start, end, t, theta)
         const [x, y] = location(f),

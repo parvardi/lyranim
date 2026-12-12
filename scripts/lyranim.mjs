@@ -131,6 +131,7 @@ if ((command === "export" || command === "to-tikz") && file) {
         }
         function inspect(x) {
           if (x.kind === "tex") formulas.add(x.value)
+          if (x.reason?.tex) formulas.add(x.reason.tex)
           for (const e of x.effects ?? []) checkpoints(e)
           if (x.kind === "redraw") {
             checkpoints(x.timing)
