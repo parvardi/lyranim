@@ -1073,12 +1073,12 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
   )
 }
 {
-  const eq = tex("{{x}}({{y}}+{{z}})", [480, 154], {
+  const eq = tex("x(y+z)", [480, 154], {
     size: 61,
     color: "cyan",
     effects: [
       { kind: "write", start: 0, duration: 1.1 },
-      { kind: "match", start: 1.9, duration: 3.1, tex: "{{x}}{{y}}+{{x}}{{z}}", pathArc: 1.55 },
+      { kind: "match", start: 1.9, duration: 3.1, tex: "xy+xz" },
     ],
   })
   plate("Algebra", "The distributive law", [
@@ -1248,13 +1248,12 @@ plate(
     size: 64,
     effects: [
       { kind: "write", start: 0, duration: 1 },
-      { kind: "match", start: 1.6, duration: 2.8, tex: "a+b=c\\cdot d", pathArc: 1.5, trail: true },
+      { kind: "match", start: 1.6, duration: 2.8, tex: "a+b=c\\cdot d", trail: true },
       {
         kind: "match",
         start: 5.45,
         duration: 2.8,
         tex: "a=c\\cdot d-b",
-        pathArc: -1.28,
         trail: true,
       },
     ],
@@ -1275,21 +1274,26 @@ plate(
       ["01", "Multiply both sides by c."],
       ["02", "Subtract b from both sides."],
     ].flatMap(([n, line], i) => [
-      { ...mono(n, 168, 414 + i * 51, "cyan", 16), ...write(0.7 + i * 4.2) },
+      { ...mono(n, 168, 414 + i * 51, "cyan", 16), ...write(0.18 + i * 4.1, 0.61) },
       text(line, [220, 414 + i * 51], {
         family: "serif",
         align: "left",
         size: 25,
-        ...write(0.7 + i * 4.2),
+        ...write(0.18 + i * 4.1, 0.61),
       }),
     ]),
     tex("\\frac{a+b}{c}\\cdot c=dc", [785, 414], {
       align: "right",
       size: 22,
       color: "cyan",
-      ...write(1.2),
+      ...write(0.32, 0.63),
     }),
-    tex("a+b-b=cd-b", [785, 465], { align: "right", size: 22, color: "cyan", ...write(5.25) }),
+    tex("a+b-b=cd-b", [785, 465], {
+      align: "right",
+      size: 22,
+      color: "cyan",
+      ...write(4.42, 0.54),
+    }),
   ])
 }
 
@@ -1462,7 +1466,7 @@ plate(
     lean: "have hab := mul_pos ha hb",
   }
   const hypotheses = ["a,b : \\mathbb R", "h_a : 0<a,\\quad h_b : 0<b"]
-  const goal = "2\\le\\tfrac ab+\\tfrac ba"
+  const goal = "2\\le\\frac ab+\\frac ba"
   const withProduct = [...hypotheses, "h_{ab} : 0<ab"]
   const square = { title: "Complete the square", tex: "a^2+b^2-2ab=(a-b)^2" }
   plate(
@@ -1518,7 +1522,7 @@ plate(
             summary: "(a-b)^2=0\\iff a=b",
           },
         ],
-        { at: [540, 123], width: 362, size: 20, lineHeight: 44, duration: 0.65 },
+        { at: [540, 123], width: 362, size: 22, lineHeight: 52, duration: 0.65 },
       ),
       mono("ILLUSTRATIVE TACTIC STATES", 540, 492, "muted", 12),
     ],

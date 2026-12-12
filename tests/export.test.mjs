@@ -296,3 +296,14 @@ test("Frame • parameterized continuity macros survive TeX export", () => {
   assert.equal(r.metadata.continuity.macros["\\sq"], "{#1}^2")
   L.markup(r.blocks[0].items[0].value, r.metadata.continuity.macros)
 })
+
+test("Measured export • bare operators preserve their own AST IDs", async () => {
+  const tex = await page.evaluate(async () => {
+    const scene = L.scene("Rearrange", function* () {
+      yield L.TransformMatchingTex(L.tex("x+y"), "y+x", { duration: 2 })
+    })
+    return L.toTikzTexMeasured(scene, 1000)
+  })
+  for (const term of ["x", "y", "+"])
+    assert.equal(tex.split("\\displaystyle " + term + "$").length - 1, 1, tex)
+})

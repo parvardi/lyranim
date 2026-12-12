@@ -169,7 +169,7 @@ export function ProofGoalCard(
         family: "mono",
         color: "amber",
         align: "right",
-        effects,
+        effects: reveal(s.at, 0, next),
         ...anchor(s),
       }),
     )

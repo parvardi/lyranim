@@ -1,5 +1,6 @@
 import katex, { type KatexOptions } from "katex"
-import { type XY, clamp, lerp } from "../math.js"
+import { type XY, clamp, lerp, dist } from "../math.js"
+import { smooth } from "../easing.js"
 import { type Effect, type TextItem, arcMix } from "../tape.js"
 import { checkedOptions, instrument, typeset, copyTex, terms } from "./typeset.js"
 
@@ -173,12 +174,78 @@ export function paintTerms(
 
 type Flight = {
   theta: number
+  detour?: boolean
+  lift: number
+  clone: boolean
+  width: number
+  height: number
   node: HTMLElement
   start: XY
   end: XY
   ratio: number
   cross?: HTMLElement
   trail: HTMLElement[]
+}
+function offsetWeight(t: number) {
+  return 1 - (1 - 2 * t) ** 4
+}
+function alongPath(a: Flight, t: number) {
+  const p: XY = a.detour
+    ? [
+        lerp(a.start[0], a.end[0], a.clone ? lerp(smooth(t), t, 0.18) : smooth(t)),
+        lerp(a.start[1], a.end[1], t),
+      ]
+    : arcMix(a.start, a.end, t, a.theta)
+  p[1] += offsetWeight(t) * a.lift
+  return p
+}
+function scaleAt(a: Flight, t: number) {
+  return lerp(a.ratio, 1, t) * (a.clone ? smooth(clamp((t - 0.058) / 0.235)) : 1)
+}
+/** Short moves claim their lanes first. At fixed time f the horizontal
+ * positions are known. An overlap there excludes an interval of vertical
+ * offsets. Merge these exclusions to find the shortest clear detour. */
+function lanes(flights: Flight[], em: number) {
+  if (flights.length > 48) return
+  const ordered = [...flights].sort(
+    (a, b) => Number(a.clone) - Number(b.clone) || dist(a.start, a.end) - dist(b.start, b.end),
+  )
+  const tracks: { at: XY; w: number; h: number }[][] = []
+  for (const a of ordered) {
+    a.detour = a.clone || (tracks.length > 0 && Math.abs(a.start[0] - a.end[0]) > 1.3 * em)
+    const excluded: [number, number][] = []
+    const path = []
+    for (let i = 1; i < 128; i++) {
+      const t = i / 128,
+        u = offsetWeight(t),
+        s = scaleAt(a, t)
+      const at = alongPath(a, t),
+        w = (a.width * s) / 2,
+        h = (a.height * s) / 2
+      path.push({ at, w, h })
+      if (!s) continue
+      for (const track of tracks) {
+        const b = track[i - 1]
+        if (!b.w || Math.abs(at[0] - b.at[0]) >= w + b.w + 0.45 * u) continue
+        const y = b.at[1] - at[1],
+          d = h + b.h + em * 0.05 * u
+        excluded.push([(y - d) / u, (y + d) / u])
+      }
+    }
+    let l = 0,
+      r = 0
+    // Walk down from zero in descending end order, then up in start order.
+    for (const [a, b] of excluded.sort((p, q) => q[1] - p[1])) if (a < l && l < b) l = a
+    for (const [a, b] of excluded.sort((p, q) => p[0] - q[0])) if (a < r && r < b) r = b
+    const lift = -l < r * 0.92 ? l : r
+    // Keep native kerning and glued scripts if their original boxes touch.
+    if (Math.abs(lift) < 2.25 * em) a.lift = lift
+    path.forEach(({ at }, i) => {
+      const f = (i + 1) / 128
+      at[1] += a.lift * offsetWeight(f)
+    })
+    tracks.push(path)
+  }
 }
 type Plan = { children: ChildNode[]; broken?: string; update: (f: number) => void }
 const caches = new WeakMap<HTMLElement, WeakMap<TextItem, Map<Match, Plan>>>()
@@ -229,7 +296,7 @@ function plan(
       (bounds.top + bounds.height / 2 - rect.top) / scale,
     ]
     const origin = at[0] - token.box.x + "px " + (at[1] - token.box.y) + "px"
-    return { ...token, origin, at, width: bounds.width / scale }
+    return { ...token, origin, at, width: bounds.width / scale, height: bounds.height / scale }
   }
   const previous = terms(old, root).map(glyph),
     current = terms(shell, root)
@@ -245,7 +312,9 @@ function plan(
     dest = byId(current, b)
   const ids = pair(source, dest, e.substitutions),
     flights: Flight[] = []
-  const stay = new Set<HTMLElement>()
+  const stay = new Set<HTMLElement>(),
+    used = new Set<HTMLElement>()
+  const em = item.size ?? 32
   for (const [j, i] of ids.entries()) {
     const x = previous.find((v) => v.id === source.tokens[i]?.id),
       y = current.find((v) => v.id === dest.tokens[j]?.id)
@@ -253,10 +322,19 @@ function plan(
     const node = y.node,
       trail: HTMLElement[] = []
     const dx = y.at[0] - x.at[0],
-      dy = y.at[1] - x.at[1],
-      em = item.size ?? 32
+      dy = y.at[1] - x.at[1]
+    // A proof card has one reserved line for a goal. Hold unchanged
+    // prefixes in place and replace the rewritten subtree in that line.
+    if (e.highlight && (Math.hypot(dx, dy) > em * 0.25 || used.has(x.node))) continue
+    const clone = used.has(x.node)
+    used.add(x.node)
     const theta =
-      e.pathArc ?? (Math.abs(dx) > em && Math.abs(dy) > em * 0.4 ? Math.sign(dx * dy) * 2.55 : 0.45)
+      e.pathArc ??
+      (Math.abs(dx) > em && Math.abs(dy) > em * 0.4
+        ? Math.sign(dx * dy) * 1.9
+        : clone || Math.abs(dx) > 2 * em
+          ? -Math.sign(dx) * 1.45
+          : 0.45)
     if (e.trail && Math.hypot(dx, dy) > em) {
       for (let k = 0; k < 5; k++) {
         const dot = document.createElement("i")
@@ -278,7 +356,57 @@ function plan(
       cross.style.visibility = ""
       cross.style.transformOrigin = x.origin
     }
-    flights.push({ theta, node, start: x.at, end: y.at, ratio: x.width / y.width, cross, trail })
+    flights.push({
+      theta,
+      node,
+      start: x.at,
+      end: y.at,
+      ratio: x.width / y.width,
+      cross,
+      trail,
+      clone,
+      lift: 0,
+      width: y.width,
+      height: y.height,
+    })
+  }
+  if (e.pathArc === undefined) lanes(flights, em)
+  const rules = [...old.querySelectorAll<HTMLElement>(".frac-line")].filter(
+    (v) => !v.closest("[data-term]"),
+  )
+  const delimiters = [...old.querySelectorAll<HTMLElement>(".mopen,.mclose")].some((n) => {
+    const token =
+      n.closest<HTMLElement>("[data-term]") ?? n.querySelector<HTMLElement>("[data-term]")
+    return n.textContent && (!token || !used.has(token))
+  })
+  const hold = delimiters && !e.highlight?.length ? 0.075 : 0
+  const finish = e.highlight?.length ? 0.4 : rules.length ? 0.54 : hold || 0.48
+  const distance = Math.max(0, ...flights.map((v) => dist(v.start, v.end)))
+  if (e.trail)
+    for (const a of flights) {
+      if (!a.cross && !a.clone && dist(a.start, a.end) < distance - 1e-3)
+        for (const dot of a.trail.splice(0)) dot.remove()
+    }
+  // A new operator cannot be painted before the last travelling term
+  // clears its slot. All dimensions here were captured in the preflight.
+  let enter = e.highlight?.length ? 0.4 : 0.48
+  if (!e.highlight && flights.length < 49 && current.length < 128) {
+    for (const q of current)
+      if (!stay.has(q.node))
+        for (const a of flights) {
+          for (let i = 127; i > 128 * enter; i--) {
+            const t = i / 128
+            const [x, y] = alongPath(a, t),
+              s = scaleAt(a, t)
+            if (
+              2 * Math.abs(x - q.at[0]) < q.width + a.width * s &&
+              2 * Math.abs(y - q.at[1]) < q.height + a.height * s
+            ) {
+              enter = Math.min(0.99, (i + 2) / 128)
+              break
+            }
+          }
+        }
   }
   // Fade the maximal unmatched subtrees (fraction bars, delimiters, new
   // operators). Ancestors of matched terms must never hide their descendants.
@@ -301,21 +429,29 @@ function plan(
     children: [...shell.childNodes],
     broken: shell.dataset.broken,
     update(f) {
-      old.style.opacity = String(clamp(1 - 1.65 * f))
-      for (const node of fade) node.style.opacity = String(clamp((f - 0.32) / 0.68))
+      old.style.opacity = String(1 - smooth(clamp(f / finish)))
+      if (!e.highlight)
+        for (const line of rules) line.style.transform = matrix(0, f * 0.72 * em, 1 - 0.85 * f)
+      if (hold) {
+        f = clamp((f - hold) / (1 - hold))
+        // Join the initial pause with zero velocity and recover the requested rate.
+        if (f < 0.15) f *= (f / 0.15) * (2 - f / 0.15)
+      }
+      const arrival = smooth(clamp((f - enter) / Math.min(1 - enter, e.highlight ? 0.26 : 0.36)))
+      for (const node of fade) node.style.opacity = String(arrival)
       // Keep the new, colored proof term readable as it springs into place.
-      for (const node of grow) node.style.transform = matrix(0, 0, clamp((f - 0.28) / 0.72))
-      for (const { theta, node, start, end, ratio, cross, trail } of flights) {
-        const location = (t: number) => arcMix(start, end, t, theta)
-        const [x, y] = location(f),
-          k = lerp(ratio, 1, f)
+      for (const node of grow) node.style.transform = matrix(0, 0, arrival)
+      for (const flight of flights) {
+        const { node, start, end, ratio, cross, trail } = flight
+        const [x, y] = alongPath(flight, f),
+          k = scaleAt(flight, f)
         node.style.transform = matrix(x - end[0], y - end[1], k)
         if (cross) {
           cross.style.transform = matrix(x - start[0], y - start[1], k / ratio)
           node.style.opacity = String(clamp(f * 1.8))
         }
         trail.forEach((dot, j) => {
-          const [u, v] = location(clamp(f - (j + 1) * 0.023))
+          const [u, v] = alongPath(flight, clamp(f - (j + 1) * 0.023))
           dot.style.transform = matrix(u - end[0], v - end[1], 1 - j * 0.14)
           dot.style.opacity = String(0.55 * Math.sin(Math.PI * f) * (1 - j / 6))
         })

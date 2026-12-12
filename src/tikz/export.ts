@@ -280,6 +280,7 @@ class Picture {
     const markedTokens = (v: string) => {
       const tree = texTree(v, this.macros)
       const map = new Map(tree.tokens.map((p) => [p.id, v.slice(p.start, p.end)]))
+      if (map.size) return map
       const code = instrument(v)
       for (const m of code.matchAll(/\\htmlId\{([\w-]+)\}\{/g)) {
         const start = m.index! + m[0].length
@@ -317,7 +318,7 @@ class Picture {
         opacity *= +style.opacity
         if (style.transform !== "none") k *= Math.abs(new DOMMatrix(style.transform).a)
       }
-      if (opacity < 0.0005) continue
+      if (opacity < 0.0005 || k < 1e-6) continue
       const box = logicalBox(node, root)
       if (node.classList.contains("frac-line")) {
         const y = box.y + box.h / 2

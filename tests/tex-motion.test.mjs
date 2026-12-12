@@ -169,3 +169,68 @@ test("GPU • live substitutions crossfade unlike terms", async () => {
     }),
   )
 })
+
+import { showcase } from "lyranim/showcase"
+
+// The formula's outer box catches a moving term clipping the next row.
+// Its internal geometry is a second test, including retiring operators
+// and rules. A zero-width clone at birth has not painted any ink yet.
+for (const n of [24, 28, 34])
+  for (const theme of ["obsidian-cinema", "warm-monograph"]) {
+    test(
+      "GPU • " + showcase[n - 1].title + " clears glyphs and other rows at 60 Hz • " + theme,
+      async () => {
+        const result = await page.evaluate(
+          async (tape) => {
+            await load(tape)
+            let moving = 0,
+              rules = 0
+            const failures = []
+            for (let frame = 0; frame <= 600; frame++) {
+              p.seek(frame / 60)
+              const r = p.audit()
+              if (r.overlaps.length || r.clipped.length || r.contrast.length || r.broken.length)
+                failures.push({ frame, r })
+              for (const el of document.querySelectorAll("[data-transition]")) {
+                const previous = []
+                for (const node of el.querySelectorAll(
+                  "[data-term],.frac-line,.mbin,.mrel,.mopen,.mclose,.mpunct,.mord,.mop",
+                )) {
+                  if (
+                    node.parentElement.closest("[data-term]") ||
+                    (!node.dataset.term && node.childElementCount)
+                  )
+                    continue
+                  let opacity = 1
+                  for (let v = node; v !== el; v = v.parentElement) {
+                    const style = getComputedStyle(v)
+                    opacity *= style.visibility === "hidden" ? 0 : +style.opacity
+                  }
+                  if (!opacity) continue
+                  const range = document.createRange()
+                  range.selectNodeContents(node)
+                  const rule = node.classList.contains("frac-line")
+                  const a = rule ? node.getBoundingClientRect() : range.getBoundingClientRect()
+                  if (!a.width || !a.height) continue
+                  if (rule) rules++
+                  if (node.dataset.flip) moving++
+                  const term = node.textContent || "fraction bar"
+                  for (const [name, b] of previous) {
+                    const dx = Math.min(b.right, a.right) - Math.max(b.left, a.left)
+                    const dy = Math.min(b.bottom, a.bottom) - Math.max(b.top, a.top)
+                    if (dx > 0.01 && dy > 0.01) failures.push({ frame, name, term, dx, dy })
+                  }
+                  previous.push([term, a])
+                }
+              }
+            }
+            return { failures: failures.slice(0, 2), moving, rules }
+          },
+          { ...showcase[n - 1], theme },
+        )
+        assert.deepEqual(result.failures, [])
+        assert.ok(result.moving > 30)
+        if (n !== 24) assert.ok(result.rules > 10)
+      },
+    )
+  }
