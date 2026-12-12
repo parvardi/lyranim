@@ -161,7 +161,7 @@ function note(
       1.2,
     ),
     { ...mono(key.toUpperCase(), 590, 419, "amber", 13), ...write(3.05, 0.58) },
-    tex(detail, [590, 472], { size: 24, align: "left", ...write(3.46, 0.8) }),
+    tex(detail, [590, 472], { size: 24, align: "left", ...write(3.32, 0.63) }),
   ]
 }
 const map =
@@ -210,8 +210,8 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
         return [
           pen([f([l, fn(x) + (l - x) * slope]), f([r, fn(x) + (r - x) * slope])], "amber", 2.7),
           pen([p, [q[0], p[1]], q], "emerald", 2, { dash: "6 6" }),
-          pin(p, "coral"),
-          pin(q),
+          dotAt(p, { color: "coral", radius: 9 }),
+          pin(q, "amber", 4.25),
         ]
       },
       { duration: 9, steps: 48 },
@@ -297,7 +297,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
   )
 }
 {
-  const c: XY = [279, 297],
+  const c: XY = [279, 291],
     f = map(c, 86),
     bounds: Bounds = [-2.7, 2.7, -2.25, 2.25],
     branches = plot((x) => 1 / (x * x - 1), [-2.7, 2.7], { bounds, tolerance: 0.0008 })
@@ -305,7 +305,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
     ...axes(c, 86, bounds),
     ...[-1, 1].flatMap((x) => [
       pen([f([x, -2.25]), f([x, 2.25])], "coral", 2, { dash: "7 7" }),
-      tex(String(x), [f([x, 0])[0], 512], { color: "coral", size: 20 }),
+      tex(String(x), [f([x, 0])[0], 505], { color: "coral", size: 20 }),
     ]),
     ...branches.flatMap((p, i) => [
       pen(p.map(f), "cyan", 3.6, { ...draw(0.05 + i * 0.22, 3.1) }),
@@ -320,7 +320,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
   ])
 }
 {
-  const c: XY = [233, 299],
+  const c: XY = [233, 291],
     f = map(c, 92),
     bounds: Bounds = [-1.8, 3, -2.12, 2.12]
   const curves = implicit((x, y) => y * y - x ** 3 + x - 1, bounds, 84, 0, "cubic")
@@ -330,13 +330,16 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
     [
       ...axes(c, 92, bounds),
       ...curves.map((p) => pen(p.map(f), "cyan", 3.5)),
-      pen([f([-1.8, 1]), f([3, 1])], "coral", 2.5, draw(0.6, 4)),
-      ...[-1, 0, 1].map((x, i) =>
-        dotAt(f([x, 1]), { color: "amber", radius: 6, glow: true, ...draw(2.3 + i * 0.55, 0.6) }),
-      ),
-      ...[-1, 0, 1].map((x, i) =>
-        tex(String(x), [f([x, 0])[0], 516], { size: 19, color: "amber", ...write(4.6 + i * 0.66) }),
-      ),
+      pen([f([-1.8, 1]), f([3, 1])], "coral", 2.5, {
+        effects: [{ kind: "create", start: 0.6, duration: 5.76, ease: "linear" }],
+      }),
+      ...[-1, 0, 1].flatMap((x) => {
+        const hit = 0.6 + (x + 1.8) * 1.2
+        return [
+          dotAt(f([x, 1]), { color: "amber", radius: 6, glow: true, ...draw(hit, 0.38) }),
+          tex(String(x), [f([x, 0])[0], 506], { size: 20, color: "amber", ...write(hit, 0.42) }),
+        ]
+      }),
       ...note(
         "y^2=x^3-x+1",
         ["Set the height to one.", "The cubic factors, revealing", "all three intersections."],
@@ -350,8 +353,8 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
   )
 }
 {
-  const c: XY = [277, 298],
-    f = map(c, 194),
+  const c: XY = [277, 292],
+    f = map(c, 190),
     r = polarAxes(1, 4, 12)
   const points = polar((t) => Math.cos(5 * t), [0, Math.PI], { tolerance: 0.00065 })[0].map(f)
   plate("Polar coordinates", "The five-petal rose", [
@@ -360,7 +363,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
     pen(points, "violet", 1.8, { fill: "violet", fillOpacity: 0.09 }),
     walk(points, "amber", true),
     ...[0, 2, 4, 6, 8, 10].map((i) =>
-      tex(r.spokes[i].tex, map(c, 224)(r.spokes[i].end), { color: "muted", size: 17 }),
+      tex(r.spokes[i].tex, map(c, 220)(r.spokes[i].end), { color: "muted", size: 17 }),
     ),
     ...note(
       "r=\\cos(5\\theta)",
@@ -394,7 +397,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
     0.046,
   )
   plate("Dynamical systems", "Spiralling to equilibrium", [
-    ...vectorField(field, bounds, 15, 13).map((v) =>
+    ...vectorField(field, bounds, 13, 11).map((v) =>
       pen(
         [f(v.a), f(v.b)],
         {
@@ -411,7 +414,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
     ]),
     pin(c, "coral", 4),
     ...note(
-      "\\dot{\\mathbf x}=\\begin{bmatrix}-.13&1\\\\-1&-.13\\end{bmatrix}\\mathbf x",
+      "\\dot{\\mathbf x}=\\begin{bmatrix}-0.13&1\\\\-1&-0.13\\end{bmatrix}\\mathbf x",
       ["Rotation carries each path", "clockwise. Weak damping", "pulls it toward the origin."],
       "Eigenvalues",
       "\\lambda=-0.13\\pm i",
@@ -436,7 +439,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
       potential,
       bounds,
       [-0.75, -0.55, -0.35, -0.15, 0, 0.15, 0.35, 0.55, 0.75],
-      54,
+      104,
     ).flatMap(({ level, curves }, i) =>
       curves.map((p) =>
         pen(
@@ -456,9 +459,15 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
         "positive and negative regions.",
       ],
       "Gaussian sources",
-      "\\mathbf c_+=(-0.9,\\,0.6)",
+      "",
       25,
-    ),
+    ).slice(0, -1),
+    tex("\\mathbf c_+=(-0.9,\\,0.6)", [590, 457], { align: "left", size: 21, ...write(3.5, 0.52) }),
+    tex("\\mathbf c_-=(0.85,\\,-0.58)", [590, 492], {
+      align: "left",
+      size: 21,
+      ...write(3.75, 0.52),
+    }),
   ])
 }
 for (const inverse of [false, true]) {
@@ -598,10 +607,44 @@ for (const inverse of [false, true]) {
 {
   const f = map([50, 441], 459)
   const disks = fordCircles(9).filter((x) => x.q > 1)
+  const a: XY = [115, 206],
+    b: XY = [176.2, 238.64]
   plate(
     "Number theory",
     "Neighbours in the Farey sequence",
     [
+      mono("2× DETAIL", 65, 124),
+      ring(a, 51, {
+        color: "cyan",
+        width: 2.5,
+        fill: "cyan",
+        fillOpacity: 0.08,
+        ...draw(0.12, 1.72),
+      }),
+      ring(b, 18.36, {
+        color: "amber",
+        width: 2.5,
+        fill: "amber",
+        fillOpacity: 0.12,
+        ...draw(0.85, 1.15),
+      }),
+      pen(
+        [
+          [55, 257],
+          [206, 257],
+        ],
+        "muted",
+        1.25,
+      ),
+      ...[a, b].map(([x], i) =>
+        tex(i ? "2/5" : "1/3", [x, 280], { size: 19, color: i ? "amber" : "cyan" }),
+      ),
+      dotAt(mix(a, b, 51 / (51 + 18.36)), { color: "ink", radius: 4.2, ...draw(1.95, 0.38) }),
+      mono("DETERMINANT", 359, 124),
+      tex("\\begin{vmatrix}1&2\\\\3&5\\end{vmatrix}=-1", [413, 200], {
+        size: 25,
+        ...write(1.99, 0.9),
+      }),
       pen(
         [
           [49, 441],
@@ -716,8 +759,9 @@ for (const inverse of [false, true]) {
         width: 3,
         fill: "amber",
         fillOpacity: 0.08,
-        ...draw(0.12, 3.9),
       }),
+      tex("P\\in C", [662, 114], { color: "cyan", size: 22 }),
+      tex("P'\\in C'", [822, 114], { color: "amber", size: 22 }),
       ...data.blocks[0].items,
       pin(c, "emerald"),
       label(c, "O", { normal: [-1, 0], gap: 12 }),
@@ -909,7 +953,8 @@ for (const inverse of [false, true]) {
     ] as XY[],
   }
   const pts = tree(g).map(map([282, 298], 202, -163)),
-    result = bfs(g)
+    result = bfs(g),
+    colors: Color[] = ["coral", "amber", "cyan", "emerald"]
   plate("Graph algorithms", "Breadth-first search", [
     ...g.edges.map(([a, b]) => pen([pts[a], pts[b]], "muted", 2.6, { opacity: 0.7 })),
     ...result.tree.map(([a, b], i) =>
@@ -919,7 +964,7 @@ for (const inverse of [false, true]) {
       dotAt(p, { color: "muted", radius: 11 }),
       dotAt(p, { color: "paper", radius: 8.5 }),
       dotAt(p, {
-        color: (["coral", "amber", "cyan", "emerald"] as Color[])[result.distance[i]],
+        color: colors[result.distance[i]],
         radius: 9,
         glow: true,
         ...draw(i === 0 ? 0 : i * 0.63 + 0.37, 0.75),
@@ -929,9 +974,18 @@ for (const inverse of [false, true]) {
       "d(v)=d(u)+1",
       ["Visit neighbours in layers.", "Every new edge records a", "shortest path from the root."],
       "Vertices by distance",
-      "1\\;\\to\\;3\\;\\to\\;5\\;\\to\\;3",
+      "",
       30,
-    ),
+    ).slice(0, -1),
+    ...colors.flatMap((color, i) => {
+      const count = result.distance.filter((v) => v === i).length
+      const x = 603 + 83 * i,
+        opts = write(3.35 + i * 0.28, 0.34)
+      return [
+        ...(i ? [tex("\\to", [x - 42, 472], { size: 23, color: "muted", ...opts })] : []),
+        tex(String(count), [x, 472], { color, size: 29, ...opts }),
+      ]
+    }),
   ])
 }
 {
@@ -968,16 +1022,35 @@ for (const inverse of [false, true]) {
         }),
       ]
     }),
+    ...flow.steps.flatMap(({ path: p }, i) => {
+      const route = p.map((j) => pts[j])
+      const total = route.slice(1).reduce((s, b, j) => s + dist(route[j], b), 0)
+      let start = 0.5 + 3 * i
+      const pulse = walk(route, "amber", false, start, 3.1)
+      const trails = route.slice(1).flatMap((b, j) => {
+        const a = route[j],
+          dir = unit(sub(b, a)),
+          s = 3.1 / total
+        const edge = pen([add(a, scale(dir, 13)), sub(b, scale(dir, 13))], "amber", 3.4, {
+          effects: [
+            {
+              kind: "create",
+              start: start + 13 * s,
+              duration: (dist(a, b) - 26) * s,
+              ease: "linear",
+            },
+          ],
+        })
+        start += dist(a, b) * s
+        const head = pen([sub(b, scale(dir, 25)), sub(b, scale(dir, 13))], "amber", 3.4, {
+          arrow: true,
+          ...draw(start - 13 * s, 0),
+        })
+        return [edge, head]
+      })
+      return [...trails, pulse]
+    }),
     ...pts.map((p, i) => pin(p, i === 0 ? "coral" : i === 5 ? "emerald" : "cyan", 10)),
-    ...flow.steps.map(({ path: p }, i) =>
-      walk(
-        p.map((j) => pts[j]),
-        "amber",
-        true,
-        0.5 + i * 3,
-        3.1,
-      ),
-    ),
     ...note(
       "0\\leq f_e\\leq c_e",
       [
@@ -1071,9 +1144,9 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
           : note(
               "\\mathbf r=a(i,j,k)",
               [
-                "Repeat a unit cell along three",
-                "orthogonal directions. Each",
-                "interior site has six neighbours.",
+                "Six gold bonds connect the",
+                "central site to its nearest",
+                "neighbours, each a step away.",
               ],
               "Two cells per axis",
               "3^3=27\\ \\text{sites}",
@@ -1088,27 +1161,27 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
     size: 61,
     color: "cyan",
     effects: [
-      { kind: "write", start: 0, duration: 1.1 },
+      { kind: "write", start: 0, duration: 0.84 },
       { kind: "match", start: 1.9, duration: 3.1, tex: "xy+xz" },
     ],
   })
   plate("Algebra", "The distributive law", [
     eq,
-    tex("\\htmlId{lhs}{x}(y+z)-xy", [480, 281], { size: 34, ...write(5.7, 0.95) }),
+    tex("\\htmlId{lhs}{x}(y+z)-xy", [480, 281], { size: 34, ...write(5.37, 0.86) }),
     tex("\\htmlId{rhs}{xy}+\\htmlId{keep}{xz}-\\htmlId{remove}{xy}", [480, 390], {
       size: 34,
       effects: [
-        { kind: "write", start: 6.65, duration: 0.8 },
-        { kind: "cancel", start: 7.9, duration: 1.4, ids: ["rhs", "remove"] },
+        { kind: "write", start: 6.25, duration: 0.7 },
+        { kind: "cancel", start: 7.35, duration: 1.05, ids: ["rhs", "remove"] },
       ],
     }),
-    connect("lhs", "rhs", { color: "amber", ...draw(7.6, 1.4) }),
+    connect("lhs", "rhs", { color: "amber", ...draw(7.05, 1.25) }),
     ...[0, 1].map((j) =>
       tex(j ? "x\\cdot z" : "x\\cdot y", [360 + j * 240, 314], {
         size: 38,
         color: j ? "amber" : "emerald",
         effects: [
-          { kind: "write", start: 0.45 + j * 0.35, duration: 0.65 },
+          { kind: "write", start: 0.2 + j * 0.24, duration: 0.5 },
           { kind: "fade", start: 4.3, duration: 0.65 },
         ],
       }),
@@ -1124,7 +1197,7 @@ for (const shape of ["saddle", "torus", "crystal"] as const) {
     tex("\\underbrace{xy-xy}_{0}+xz=xz", [480, 485], {
       size: 23,
       color: "emerald",
-      ...write(9, 0.82),
+      ...write(8.41, 0.55),
     }),
   ])
 }
@@ -1144,7 +1217,7 @@ plate(
       ],
       center: [284, 294],
       scale: 209,
-      camera: { phi: 0.12, theta: -1.38 },
+      camera: { phi: 0.4, theta: -0.66 },
       end: { theta: 0.42, phi: 0.54 },
       timing,
       slider: "orbit",
@@ -1399,7 +1472,7 @@ plate(
       center: [286, 292],
       scale: 51.5,
       camera: { theta: -0.5, phi: 0.34, focal: 14, projection: "perspective" },
-      end: { theta: 2.13, phi: 0.65 },
+      end: { theta: 3.48, phi: 0.49 },
       timing,
       slider: "orbit",
     }),
@@ -1532,7 +1605,7 @@ plate(
             reason: square,
           },
           {
-            at: 8.5,
+            at: 8.25,
             tactic: "exact sq_nonneg _",
             hypotheses: [],
             goal: null,

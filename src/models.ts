@@ -7,7 +7,7 @@ import { type ODEModel, phasePortrait } from "./science/phase.js"
 import { type WorldModel, expandWorld } from "./spatial3d/constructions.js"
 import { compileTikz } from "./tikz/index.js"
 import { measured } from "./geometry/arc-length.js"
-import { type XY, type Bounds, add, sub, scale, clamp, lerp, dist, hexMix } from "./math.js"
+import { type XY, type Bounds, sub, scale, clamp, lerp, dist, hexMix, arc } from "./math.js"
 import {
   type Primitive,
   type Timing,
@@ -267,20 +267,26 @@ export function expandModel(
       const stage = new ThreeDStage(view, c, s).orbit(...orbit)
       if (m.shape === "crystal") {
         const cell = crystalLattice(undefined, 2)
-        for (const bond of cell.bonds)
+        for (const bond of cell.bonds) {
+          const near = bond.some((v) => v.every((x) => !x))
           out.push(
             path(
               bond.map((v) => stage.project(v).p),
-              { color: "cyan", opacity: 0.62, width: 1.8 },
+              { color: near ? "amber" : "cyan", opacity: near ? 1 : 0.52, width: near ? 3.5 : 1.6 },
             ),
           )
+        }
         for (const { p, depth } of cell.atoms
           .map((p) => stage.project(p))
           .sort((a, b) => a.depth - b.depth)) {
           const r = 9 + depth * 2
           out.push(
-            dotAt(p, { radius: r, color: depth > 0 ? "amber" : "cyan", glow: depth > 0 }),
-            dotAt(add(p, [-r * 0.25, -r * 0.28]), { radius: r * 0.33, color: "ink", opacity: 0.8 }),
+            path(arc(p, r, 0, Math.PI * 2, 32), {
+              ball: true,
+              closed: true,
+              width: 0,
+              fill: "cyan",
+            }),
           )
         }
         break
@@ -433,8 +439,9 @@ export function expandModel(
         out.push(
           path([pts[i - 1], pts[i]], {
             color: i % 2 ? "amber" : "cyan",
-            width: 2,
-            arrow: dist(pts[i - 1], pts[i]) > 17,
+            width: i <= 8 ? 2.1 : 1.45,
+            opacity: i <= 8 ? 1 : 0.68,
+            arrow: dist(pts[i - 1], pts[i]) > 40,
           }),
         )
       out.push(dotAt(pts.at(-1)!, { color: "coral", radius: 6, glow: true }))

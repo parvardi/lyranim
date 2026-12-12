@@ -265,3 +265,48 @@ test("Fields • one canvas during motion and native gradients in SVG", async ()
     await s.close()
   }
 })
+
+test("Vector strips have no paper seams on fractional and resized viewports", async () => {
+  const session = await browserSession()
+  try {
+    const { page } = session
+    await page.evaluate(async () => {
+      const field = {
+        kind: "field",
+        at: [49.6, 103.2],
+        width: 460.8,
+        height: 393.6,
+        rows: Array(2).fill(["#102035", "#102035"]),
+      }
+      await load({
+        version: 1,
+        title: "Seams",
+        duration: 1,
+        theme: "warm-monograph",
+        blocks: [{ id: "s", height: 540, start: 0, items: [field] }],
+      })
+    })
+    for (const width of [960, 600, 817, 1200]) {
+      await page.setViewportSize({ width, height: Math.ceil((width * 9) / 16) })
+      await page.evaluate(async (w) => {
+        document.getElementById("mount").style.width = w + "px"
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+      }, width)
+      const shot = await page.screenshot()
+      const leak = await page.evaluate(async (s) => {
+        const bitmap = await createImageBitmap(
+          new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))], { type: "image/png" }),
+        )
+        const k = bitmap.width / 960
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")
+        ctx.drawImage(bitmap, 0, 0)
+        const pixels = ctx.getImageData(188 * k, 108 * k, 2, 380 * k).data
+        return Math.max(...pixels.map((c, i) => Math.abs(c - [16, 32, 53, 255][i % 4])))
+      }, shot.toString("base64"))
+      assert.ok(leak <= 1, "field color changed by " + leak + " at " + width + "px")
+    }
+  } finally {
+    await session.close()
+  }
+})

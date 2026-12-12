@@ -305,7 +305,8 @@ export class Frame {
         x,
         y: y + (i * height) / n,
         width,
-        height: height / n + (i === n - 1 ? 0 : 0.65),
+        height: height / n,
+        "shape-rendering": "crispEdges",
         fill: "url(#" + id + ")",
       })
     }
