@@ -1,3 +1,4 @@
+import type { ArrowTip } from "./geometry/ink.js"
 import { type XY, clamp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
 import {
   type Curve,
@@ -72,7 +73,9 @@ export type Effect = Timing &
       }
     | { kind: "cancel"; ids: string[] }
   )
+export type SourceSpan = { start: number; end: number }
 export type Base = {
+  sourceSpan?: SourceSpan
   id?: string
   color?: Color
   opacity?: number
@@ -90,6 +93,8 @@ export type Path = Base & {
   fillOpacity?: number
   dash?: string
   arrow?: boolean | "both"
+  tip?: ArrowTip
+  dock?: { from?: string; to?: string; pad?: number }
 }
 export type TextItem = Base & {
   kind: "text" | "tex"
@@ -373,6 +378,14 @@ function validate(item: Item, nested = false) {
   const known = ["path", "tex", "text", "arrow", "dot"]
   if (!(nested ? known : [...known, "redraw", "model", "legacy", "field"]).includes(item.kind))
     throw Error("Unknown item")
+  if (
+    item.sourceSpan &&
+    (!Number.isInteger(item.sourceSpan.start) ||
+      !Number.isInteger(item.sourceSpan.end) ||
+      item.sourceSpan.start < 0 ||
+      item.sourceSpan.end < item.sourceSpan.start)
+  )
+    throw Error("Invalid source range")
   if (item.color !== undefined) resolve("obsidian-cinema", item.color)
   if (
     (item.kind === "dot" || item.kind === "text" || item.kind === "tex" || item.kind === "field") &&
@@ -404,6 +417,15 @@ function validate(item: Item, nested = false) {
       (item.fillOpacity !== undefined && !unitInterval(item.fillOpacity))
     )
       throw Error("Invalid path")
+    if (item.tip != null && !["stealth", "latex", "mapsto", "hook", "twohead"].includes(item.tip))
+      throw Error("Invalid arrow tip")
+    if (
+      item.dock &&
+      ((item.dock.from != null && !validId(item.dock.from)) ||
+        (item.dock.to != null && !validId(item.dock.to)) ||
+        (item.dock.pad != null && !(Number.isFinite(item.dock.pad) && item.dock.pad >= 0)))
+    )
+      throw Error("Invalid docking")
     if (item.fill !== undefined) resolve("obsidian-cinema", item.fill)
     if (item.dash && !/^[0-9., ]{1,100}$/.test(item.dash)) throw Error("Invalid dash pattern")
   }
@@ -442,6 +464,16 @@ function validate(item: Item, nested = false) {
     )
       throw Error("Invalid model coordinates")
     switch (m.type) {
+      case "tikz":
+        if (
+          typeof m.source !== "string" ||
+          !m.source.trim() ||
+          m.source.length > 250000 ||
+          !(m.timing.duration > 0) ||
+          (m.defaults && !Object.values(m.defaults).every(Number.isFinite))
+        )
+          throw Error("Invalid TikZ model")
+        break
       case "walk":
         if (m.color !== undefined) resolve("obsidian-cinema", m.color)
         if (!m.points.length || m.points.length > 200000 || !m.points.every(validPoint))

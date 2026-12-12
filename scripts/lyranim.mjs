@@ -3,11 +3,21 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
-import { parseTape, adaptTape, markup, sliders } from "../dist/index.js"
+import { parseTape, adaptTape, markup, sliders, fromTikz } from "../dist/index.js"
 import { browserSession } from "./browser.mjs"
 const [command, file, ...flags] = process.argv.slice(2)
 const flag = (name) => flags[flags.indexOf(name) + 1]
-if (command === "from-manim" && file) {
+if (command === "from-tikz" && file) {
+  const tape = fromTikz(readFileSync(file, "utf8"), {
+    title: flags.includes("--title") ? flag("--title") : undefined,
+    draggable: !flags.includes("--static"),
+    animate: !flags.includes("--still"),
+    duration: flags.includes("--duration") ? Number(flag("--duration")) : undefined,
+  })
+  const json = JSON.stringify(tape, null, 2) + "\n"
+  if (flags.includes("-o")) writeFileSync(flag("-o"), json)
+  else process.stdout.write(json)
+} else if (command === "from-manim" && file) {
   const result = spawnSync(
     "python3",
     [
@@ -195,7 +205,7 @@ if (command === "from-manim" && file) {
   }
 } else {
   console.log(
-    "lyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
+    "lyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
   )
   if (command && command !== "--help") process.exitCode = 1
 }

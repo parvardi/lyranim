@@ -1,0 +1,316 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import * as L from "lyranim"
+import { browserSession } from "../scripts/browser.mjs"
+const r = String.raw,
+  coords = { A: [1, 2], B: [5, 2], P: [3, 4] },
+  near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + " ≠ " + b)
+const equal = (a, b) => near(L.dist(a, b), 0)
+const fixed = { draggable: false, origin: [0, 0], scale: 1, animate: false }
+const compile = (source, cfg = fixed) => L.compileTikz(source, cfg)
+const items = (s) => compile(s).items
+const example = (name) => readFileSync("examples/" + name + ".tex", "utf8")
+const cases = {
+  "expression precedence": () => near(L.pgfMath("8/2+3*4"), 16),
+  "degrees and postfix radians": () => near(L.pgfMath("sin(30)+cos(pi r)"), -0.5),
+  "nested functions": () => near(L.pgfMath("ln(exp(sqrt(16)))"), 4),
+  "right associative exponent": () => near(L.pgfMath("2^3^2"), 512),
+  "unary minus": () => near(L.pgfMath("-x^2", { x: 4 }), -16),
+  "unit conversion": () => near(L.pgfMath("1in+20mm"), 4.54),
+  "arbitrary call rejected": () => assert.throws(() => L.pgfMath("window.alert(4)")),
+  "division by zero": () => assert.throws(() => L.pgfMath("1/0")),
+  "projection outside side": () =>
+    equal(L.tikzCoordinate("($(A)!(P)!(B)$)", { ...coords, P: [-2, 4] }), [-2, 2]),
+  "rotated interpolation": () =>
+    equal(L.tikzCoordinate("($(A)!t!90:(B)$)", coords, { t: 0.35 }), [1, 3.4]),
+  "calc distance dimension": () => equal(L.tikzCoordinate("($(A)!10mm!(B)$)", coords), [2, 2]),
+  "projection then midpoint": () =>
+    equal(L.tikzCoordinate("($(A)!(P)!(B)!.5!(P)$)", coords), [3, 3]),
+  "vector sum": () => equal(L.tikzCoordinate("($(A)+2*(P)-(B)$)", coords), [2, 8]),
+  polar: () => equal(L.tikzCoordinate("(120:2)"), [-1, Math.sqrt(3)]),
+  "orthogonal -|": () => equal(L.tikzCoordinate("(A -| P)", coords), [3, 2]),
+  "orthogonal |-": () => equal(L.tikzCoordinate("(A |- P)", coords), [1, 4]),
+  "unknown name": () => assert.throws(() => L.tikzCoordinate("(unknown)")),
+  "simple relative versus incremental": () =>
+    assert.deepEqual(items(r`\draw (1,1)--+(2,1)--+(0,1)--++(4,0)--++(1,1);`)[0].points, [
+      [1, -1],
+      [3, -2],
+      [1, -2],
+      [5, -1],
+      [6, -2],
+    ]),
+  "scope shift and rotation": () =>
+    equal(
+      items(r`\begin{scope}[shift={(1,2)},rotate=90]\draw(0,0)--(2,0);\end{scope}`)[0].points[1],
+      [1, -4],
+    ),
+  "scope style localization": () => {
+    const x = items(
+      r`\tikzset{wave/.style={dashed,blue}}\begin{scope}[wave/.style={red}]\draw[wave] (0,0)--(1,0);\end{scope}\draw[wave](2,0)--(3,0);`,
+    )
+    assert.equal(x[0].color, "coral")
+    assert.equal(x[1].color, "cyan")
+    assert.equal(x[1].dash, "7 6")
+  },
+  "style nesting": () =>
+    assert.equal(
+      items(
+        r`\begin{tikzpicture}[a/.style={thick},b/.style={a,red}]\draw[b] (0,0)--(1,1);\end{tikzpicture}`,
+      )[0].width,
+      2.8,
+    ),
+  "multibind foreach": () =>
+    assert.deepEqual(
+      items(r`\foreach \i/\j/\k in {1/3/x,2/4/y}{\node at (\i,\j) {$\k$};}`).map((p) => [
+        p.at,
+        p.value,
+      ]),
+      [
+        [[1, -3], "x"],
+        [[2, -4], "y"],
+      ],
+    ),
+  "decreasing range": () =>
+    assert.equal(items(r`\foreach \n in {6,4,...,0}\draw (\n,0)--(\n,1);`).length, 4),
+  "bounded range": () =>
+    assert.throws(() => compile(r`\foreach \n in {0,...,999999}\draw(0,0)--(1,1);`)),
+  "bounded styles": () =>
+    assert.throws(() => compile(r`\tikzset{a/.style={a}}\draw[a](0,0)--(1,1);`)),
+  "no file inclusion": () => assert.throws(() => compile(r`\input{foreign.tex};`)),
+  "no unknown commands": () => assert.throws(() => compile(r`\unknown (0,0);`)),
+  "path intersection": () =>
+    equal(
+      compile(
+        r`\path[name path=u](0,0)--(4,2);\path[name path=v](2,0)--(2,4);\path[name intersections={of=u and v,by=X}];`,
+      ).coordinates.X,
+      [2, 1],
+    ),
+  "circle–circle intersections": () => {
+    const p = compile(
+      r`\path[name path=a](0,0) circle(5);\path[name path=b](6,0)circle[radius=5];\path[name intersections={of=a and b,by={X,Y}}];`,
+    ).coordinates
+    near(p.X[0], 3)
+    near(Math.abs(p.Y[1]), 4)
+    near(p.X[1] + p.Y[1], 0)
+  },
+  "circle–segment intersection": () => {
+    const p = compile(
+      r`\path[name path=l](-3,0)--(3,0);\path[name path=c](0,0) circle (2);\path[name intersections={of=l and c}];`,
+    ).coordinates
+    equal(p["intersection-1"], [-2, 0])
+    equal(p["intersection-2"], [2, 0])
+  },
+  "tangent intersection counted once": () =>
+    assert.equal(
+      L.pathIntersections([L.Segment([-5, 1], [5, 1])], [L.Circle([0, 0], 1)]).length,
+      1,
+    ),
+  "missing intersection": () =>
+    assert.throws(() => compile(r`\path[name intersections={of=a and b,by=Q}];`)),
+  "curves retain genuine cubic handles": () =>
+    assert.deepEqual(items(r`\draw (1,1) .. controls (2,4) and (5,4) .. (6,1);`)[0].cubics[0], [
+      [1, -1],
+      [2, -4],
+      [5, -4],
+      [6, -1],
+    ]),
+  "computed arc endpoint": () =>
+    equal(items(r`\draw (1,0) arc (0:90:1);`)[0].points.at(-1), [0, -1]),
+  "filldraw rectangle": () =>
+    assert.ok(items(r`\filldraw[red,fill=teal](1,1)rectangle(4,5);`)[0].closed),
+  "dashed arrows from styles": () =>
+    assert.equal(items(r`\draw[<->,dashed] (1,1)--(0,0);`)[0].arrow, "both"),
+  "backward arrow starts at destination": () =>
+    equal(items(r`\draw[<-] (1,1)--(2,2);`)[0].points[0], [2, -2]),
+  "cubic bend": () =>
+    assert.ok(items(r`\draw[->](0,0)to[bend left=25](3,0);`)[0].cubics[0][1][1] < 0),
+  "mapsto bar": () =>
+    assert.equal(
+      L.arrowShapes(
+        [
+          [0, 0],
+          [90, 0],
+        ],
+        2,
+        "mapsto",
+      ).length,
+      2,
+    ),
+  "hooked stem": () =>
+    assert.ok(
+      L.arrowShapes(
+        [
+          [0, 0],
+          [90, 0],
+        ],
+        2,
+        "hook",
+      )[1].points.length > 5,
+    ),
+  "double head": () =>
+    assert.ok(
+      L.arrowShapes(
+        [
+          [0, 0],
+          [90, 0],
+        ],
+        2,
+        "twohead",
+      ).every((q) => q.filled),
+    ),
+  "stable arrowhead at dense curve tip": () => {
+    const head = L.arrowShapes(
+      L.samples(800, (t) => [t * 100, 0]),
+      3,
+    )[0]
+    near(head.points[0][0], 90)
+  },
+  "dot radius docking": () =>
+    equal(
+      L.dockPath(
+        {
+          points: [
+            [0, 0],
+            [100, 0],
+          ],
+        },
+        undefined,
+        { at: [100, 0], radius: 12, w: 0, h: 0 },
+        5,
+      ).points.at(-1),
+      [83, 0],
+    ),
+  "rectangular glyph docking": () =>
+    equal(
+      L.dockPath(
+        {
+          points: [
+            [0, 0],
+            [100, 0],
+          ],
+        },
+        { at: [0, 0], w: 46, h: 22 },
+        undefined,
+        5,
+      ).points[0],
+      [28, 0],
+    ),
+  "progressive imported paths": () => {
+    const t = L.fromTikz(r`\draw(0,0)--(1,1);\draw(0,0)--(-1,1);`)
+    assert.ok(t.blocks[0].items[1].effects[0].start > 0)
+  },
+  "reactive projection after drag": () => {
+    const t = L.fromTikz(example("projection"))
+    const m = t.blocks[0].items[0].model,
+      s = L.state()
+    s.points.P = [420, 130]
+    const [base, guide] = L.expandModel(m, 3, s)
+    near(L.dot(L.sub(base.points[0], base.points[1]), L.sub(guide.points[0], guide.points[1])), 0)
+    equal(guide.points[0], s.points.P)
+  },
+  "reactive scalar": () => {
+    const t = L.fromTikz("% @slider x 0 10 1 3\n" + r`\draw (0,0)--(x,2);`, fixed)
+    const s = L.state()
+    s.params.x = 7
+    equal(L.expandModel(t.blocks[0].items[0].model, 5, s)[0].points[1], [7, -2])
+  },
+  "cd quoted labels": () => assert.ok(items(example("chase")).some((p) => p.value === "\\delta")),
+  "cd dashed snake is an S curve": () =>
+    assert.equal(items(example("chase")).find((p) => p.dash).cubics.length, 2),
+  "cd bend left": () =>
+    assert.ok(
+      items(r`\begin{tikzcd}A\arrow[r,bend left,"f"] & B\end{tikzcd}`).find(
+        (p) => p.kind === "path",
+      ).cubics,
+    ),
+  "cd diagonal": () =>
+    assert.ok(
+      items(r`\begin{tikzcd}A\arrow[dr,dashed,"\exists! h"] & B \\ C & D\end{tikzcd}`).find(
+        (p) => p.dock?.to === "cd-2-2",
+      ),
+    ),
+  "cd out of bounds": () =>
+    assert.throws(() => compile(r`\begin{tikzcd}A\arrow[rr] & B\end{tikzcd}`)),
+  "addplot smooth bell": () =>
+    assert.ok(
+      items(example("bell")).find((p) => p.kind === "path" && p.color === "cyan").points.length >
+        32,
+    ),
+  "addplot discrete coordinates": () =>
+    assert.equal(items(example("bell")).filter((p) => p.kind === "dot").length, 3),
+  "addplot pole remains open": () => {
+    const s = items(
+      r`\begin{axis}[xmin=-1,xmax=1,ymin=-2,ymax=2]\addplot[blue,domain=-1:1]{1/x};\end{axis}`,
+    )
+    assert.equal(s.filter((x) => x.color === "cyan").length, 2)
+  },
+  "actual source ranges": () => {
+    const s = example("chase"),
+      mark = items(s).find((x) => x.value === "\\delta").sourceSpan
+    assert.match(s.slice(mark.start, mark.end), /^\\arrow\[dll/)
+  },
+  "CLI import": () => {
+    const data = execFileSync(process.execPath, [
+      "scripts/lyranim.mjs",
+      "from-tikz",
+      "examples/chase.tex",
+      "--duration",
+      "6",
+    ])
+    assert.equal(L.parseTape(String(data)).duration, 6)
+  },
+}
+for (const [key, fn] of Object.entries(cases)) test("TikZ • " + key, fn)
+for (const [input, output] of [
+  ["->,>=stealth", "stealth"],
+  ["-latex", "latex"],
+  ["|->", "mapsto"],
+  ["hookrightarrow", "hook"],
+  ["twoheadrightarrow", "twohead"],
+])
+  test("TikZ tip • " + input, () =>
+    assert.equal(items("\\draw[" + input + "] (0,0)--(2,2);")[0].tip, output),
+  )
+for (const kind of ["brace", "coil", "zigzag", "snake"])
+  test("TikZ decorator • " + kind, () => {
+    const p = compile("\\draw[decorate,decoration={" + kind + ",amplitude=6pt}](0,0)--(4,0);")
+      .items[0]
+    assert.ok(p.points.length > 4)
+    equal(p.points[0], [0, 0])
+    equal(p.points.at(-1), [4, 0])
+  })
+test("TikZ browser • exact docking, drags, declarations and both themes", async () => {
+  const session = await browserSession()
+  try {
+    for (const name of ["projection", "chase", "bell"]) {
+      const t = L.fromTikz(example(name))
+      const issues = await session.page.evaluate(async (t) => {
+        const errors = []
+        for (const theme of Object.keys(L.themes)) {
+          await load(t, { theme })
+          for (let i = 0; i <= 48; i++) {
+            p.seek((i * t.duration) / 48)
+            await document.fonts.ready
+            const r = p.audit()
+            errors.push(...r.broken, ...r.contrast, ...r.overlaps, ...r.clipped)
+          }
+        }
+        return errors
+      }, t)
+      assert.deepEqual(issues, [], name)
+      if (name === "projection") {
+        const dot = session.page.locator('[data-drag="P"]')
+        const p = await dot.boundingBox()
+        await session.page.mouse.move(p.x + p.width / 2, p.y + p.height / 2)
+        await session.page.mouse.down()
+        await session.page.mouse.move(455, 143)
+        await session.page.mouse.up()
+        assert.deepEqual(await session.page.evaluate(() => p.state.points.P), [455, 143])
+      }
+    }
+  } finally {
+    await session.close()
+  }
+})

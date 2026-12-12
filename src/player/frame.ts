@@ -1,3 +1,4 @@
+import { type Dock, dockPath, arrowShapes } from "../geometry/ink.js"
 import { kineticLayout } from "../layout/kinetic.js"
 import { prepareTex } from "../tex/morph-v2.js"
 import { cubicData, measured } from "../geometry/arc-length.js"
@@ -296,16 +297,21 @@ export class Frame {
         this.pathsClipped.push("path " + this.used)
     }
     if (item.arrow && visible.length > 1) {
-      const head = (a: XY, b: XY) =>
+      for (const head of arrowShapes(visible, width, item.tip, item.arrow === "both")) {
         this.paint(
-          arrowHead(a, b, Math.min(dist(a, b) * 0.8, 7 + width)),
-          { kind: "path", points: [], width: 1, closed: true, fill: item.color ?? "ink" },
+          head.points,
+          {
+            kind: "path",
+            points: head.points,
+            width: head.filled ? 1 : width,
+            closed: head.filled,
+            fill: head.filled ? (item.color ?? "ink") : undefined,
+          },
           1,
           alpha,
           color,
         )
-      head(visible.at(-2)!, visible.at(-1)!)
-      if (item.arrow === "both") head(visible[1], visible[0])
+      }
     }
     if (k < 1 && width > 0)
       this.disc(visible.at(-1)!, Math.max(2, width * 1.25), item.color ?? "ink", alpha, true)
@@ -319,6 +325,45 @@ export class Frame {
       resolve(this.theme, color),
       id,
     )
+  }
+  private dockBoxes(raw: Primitive[], t: number) {
+    const boxes = new Map<string, Dock>(),
+      pending: { el: HTMLElement; key: string }[] = []
+    const points: { item: TextItem; key: string }[] = []
+    for (const p of raw) {
+      if (!p.id) continue
+      if (p.kind === "dot")
+        boxes.set(p.id, { at: add(p.at, atTime(p, t).offset), w: 0, h: 0, radius: p.radius ?? 5 })
+      if (p.kind !== "tex" && p.kind !== "text") continue
+      const key = "dock" + JSON.stringify([p.kind, p.value, p.size, p.weight, p.tracking, p.family])
+      points.push({ item: p, key })
+      if (this.sizes.has(key)) continue
+      const el = html("span", "ly-type", this.layer)
+      Object.assign(el.style, {
+        visibility: "hidden",
+        fontSize: (p.size ?? (p.kind === "tex" ? 32 : 18)) + "px",
+        fontFamily: "var(--" + (p.family ?? "sans") + ")",
+        fontWeight: String(p.weight ?? 400),
+        letterSpacing: (p.tracking ?? 0) + "px",
+      })
+      if (p.kind === "tex") typeset(el, p.value, this.macros)
+      else el.textContent = p.value
+      pending.push({ el, key })
+    }
+    for (const { el, key } of pending) {
+      const box = logicalBox(el, this.root)
+      this.sizes.set(key, [box.w, box.h])
+    }
+    if (pending.length && document.fonts.status === "loading")
+      void document.fonts.ready.then(() => pending.forEach(({ key }) => this.sizes.delete(key)))
+    for (const { el } of pending) el.remove()
+    for (const { item, key } of points) {
+      const [w, h] = this.sizes.get(key)!,
+        at = add(item.at, atTime(item, t).offset)
+      at[0] += item.align === "left" ? w / 2 : item.align === "right" ? -w / 2 : 0
+      boxes.set(item.id!, { at, w, h })
+    }
+    return boxes
   }
   render(t: number, state: State, notes: Stroke[] = [], audit = false) {
     const { root, block, theme } = this
@@ -362,6 +407,9 @@ export class Frame {
     }
 
     this.barriersEnabled = audit || raw.some((p) => "prefer" in p && !!p.prefer)
+    const docks = raw.some((p) => p.kind === "path" && p.dock)
+      ? this.dockBoxes(raw, t)
+      : new Map<string, Dock>()
     const alive = new Set<number>()
     const links: { from: string; to: string; color: Color; k: number }[] = []
     // Vector subdivision changes the path count. Keep formula identity independent of that count.
@@ -384,7 +432,13 @@ export class Frame {
         )
       } else if (item.kind === "path") {
         for (const q of pathsAt(item, t)) {
-          const p = offset[0] || offset[1] ? { ...q, ...drawnPath(q, 1, offset) } : q
+          let p = offset[0] || offset[1] ? { ...q, ...drawnPath(q, 1, offset) } : q
+          if (p.dock)
+            p = {
+              ...p,
+              cubics: undefined,
+              ...dockPath(p, docks.get(p.dock.from ?? ""), docks.get(p.dock.to ?? ""), p.dock.pad),
+            }
           this.paint(
             p.points,
             pulse ? { ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse), glow: true } : p,

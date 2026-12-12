@@ -1,3 +1,4 @@
+import { compileTikz } from "./tikz/index.js"
 import { measured } from "./geometry/arc-length.js"
 import { type XY, type Bounds, add, sub, scale, mix, clamp, lerp, dist } from "./math.js"
 import {
@@ -86,6 +87,13 @@ export type Model = Reactive &
         trail?: boolean
         readout?: XY
       }
+    | {
+        type: "tikz"
+        source: string
+        draggable?: boolean
+        animate?: boolean
+        defaults?: Record<string, number>
+      }
     | { type: "walk"; points: XY[]; closed?: boolean; color?: Color; trail?: boolean }
   )
 export type State = {
@@ -106,6 +114,7 @@ export function modelValue(m: Model, t: number, params: Record<string, number>) 
     ? params[m.slider]
     : lerp(a, b, progress(t, m.timing))
 }
+const tikzCache = new WeakMap<Model, { params: string; items: Primitive[] }>()
 export function expandModel(
   m: Model,
   t: number,
@@ -118,6 +127,24 @@ export function expandModel(
   const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
   const out: Primitive[] = []
   switch (m.type) {
+    case "tikz": {
+      const params = JSON.stringify([state.params, state.points])
+      const cache = tikzCache.get(m)
+      if (cache?.params === params) return cache.items
+      const options = {
+        origin: m.center,
+        scale: m.scale,
+        params: { ...m.defaults, ...state.params },
+        points: state.points,
+        draggable: m.draggable,
+        animate: m.animate,
+        start: m.timing.start,
+        duration: m.timing.duration,
+      }
+      const { items } = compileTikz(m.source, options)
+      tikzCache.set(m, { params, items })
+      return items
+    }
     case "triangle": {
       const origin = block?.start ?? 0
       const handles = m.handles ?? ["A", "B", "C"]

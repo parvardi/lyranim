@@ -1,0 +1,11 @@
+\begin{tikzpicture}[side/.style={thick,blue}, guide/.style={dashed,teal}]
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (5,1);
+  \coordinate (P) at (2,3);
+  \coordinate (H) at ($(A)!(P)!(B)$);
+  \draw[side] (A) -- (B) -- (P) -- cycle;
+  \draw[guide] (P) -- (H);
+  \foreach \point/\where in {A/below,B/right,P/above,H/below} {
+    \node[\where] at (\point) {$\point$};
+  }
+\end{tikzpicture}
