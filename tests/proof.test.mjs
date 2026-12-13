@@ -249,3 +249,39 @@ test("Proof • browser inspection, clickable details and reverse seeking", asyn
     await b.close()
   }
 })
+
+test("Proof • direct seeks and a backwards theme switch reproduce the entire proof image", async () => {
+  const { showcase } = await import("lyranim/showcase")
+  const b = await browserSession(true)
+  try {
+    const { page } = b
+    const proof = showcase[33]
+    assert.equal(proof.title, "A sharp lower bound")
+    const capture = async (times) => {
+      const count = await page.evaluate(async (times) => {
+        for (const t of times) {
+          await at(t)
+          await new Promise(requestAnimationFrame)
+        }
+        return document.querySelectorAll(".ly-frame [data-reason]").length
+      }, times)
+      assert.equal(count, 4)
+      return page.screenshot({ animations: "disabled" })
+    }
+    for (const theme of ["obsidian-cinema", "warm-monograph"]) {
+      await page.evaluate(({ proof, theme }) => load(proof, { theme }), { proof, theme })
+      const end = await capture([1])
+      const forward = await capture([0, 0.1, 0.3, 0.5, 0.7, 0.9, 1])
+      assert.ok(end.equals(forward), "Direct vs forward seek in " + theme)
+      await page.evaluate((theme) => {
+        p.setTheme(theme === "warm-monograph" ? "obsidian-cinema" : "warm-monograph")
+        p.setTheme(theme)
+      }, theme)
+      assert.ok(end.equals(await capture([1])), "Changing themes at rest in " + theme)
+      assert.ok(end.equals(await capture([0.9, 0.3, 0.1, 1])), "Reverse seek in " + theme)
+    }
+    assert.deepEqual(b.errors, [])
+  } finally {
+    await b.close()
+  }
+})

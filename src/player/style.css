@@ -318,7 +318,7 @@
 }
 .ly-frame .ly-type[data-reason] {
   cursor: pointer;
-  text-decoration: underline dotted;
+  text-decoration: underline dashed;
   text-underline-offset: 0.23em;
 }
 .ly-frame [data-reason]:focus-visible {
