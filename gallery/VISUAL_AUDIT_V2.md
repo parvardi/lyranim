@@ -209,3 +209,20 @@ With Playwright's offline switch enabled, WebKit rejected even a plain `fetch` o
 I repeated `npm run audit -- --both-themes --fps 120 --all-sliders` on the release build. All 102,514 checks passed. The independent contrast scan evaluated 18,966 text fragments against 477,990 samples of their rendered backgrounds at the nine checkpoints in both themes. The smallest ratio was again 5.14977 to 1. This covers text and the tested positions. Deliberate crossings, transparency in the illustration and strokes on a plot have separate visual criteria.
 
 I also regenerated the 36-page book, its 36 editable SVG and LuaLaTeX pairs and the 41 standalone TikZ pictures. The two changes among 149 raster comparisons were the book page and SVG for 34. I inspected those alongside both compiled TeX versions. The new dashes clear the reasons. The printed TeX sets the reasons without link decoration. The two green rules still bracket the last line. All 36 LuaLaTeX study numbers start at 68.160315 PDF points, and the offline SVGs have 440 labels including 169 maths labels. The 41 standalone documents compiled with pdfLaTeX and reimported.
+
+## Pass 12 · The end of a stroke
+
+The label checks passed in 17, but when I enlarged the two basis vectors I could see a round end sticking out of each triangle. The same end was visible on the gold routes in 33. At 45% in 29 a moving dot covered the point of the connecting arrow. This made it hard to see where the arrow stopped.
+
+![Detail of the basis vectors in 17. Round caps project beyond the heads on the left. The points meet the corners of the parallelogram on the right.](../docs/arrows.png)
+
+The two crops show the same 395 × 248 device pixels at 100% in passes 11 and 12, enlarged twice. I kept the mathematical endpoint at the tip, inset the shaft and removed the outline that extended past the point. The player and the vector exporters share this calculation. For a curved shaft the head follows the chord from the circular cut to the tip. A moving head gets its own glow on dark paper. The [tests](../tests/arrows.test.mjs) measure how much room the cap has on all three sides, follow a double-headed curve through 600 positions and compare the live SVG, standalone SVG and reimported TikZ at four seeks.
+
+I ran `LYRANIM_PASS=pass-12 npm run render:gallery`. I opened all 14 changed review sheets and the individual contact sheets and motion strips for the seven affected studies.
+
+- In 06 the thin arrows near the centre remain distinct from the brighter spiral paths. In 11 the large alternating vectors meet tip to tail. The small final terms bunch together around the coral dot as the sum approaches zero.
+- In 17 the two points stay at the corners as the square shears. In 19 the two arrows approaching the green sink keep a gap between their points and the disk. The travelling gold pulse can cross a point as the flow reaches a vertex.
+- In 24 the connector starts to the left at 75%, turns around the expressions and ends above the first cancelled term. In 29 the tip of the dashed curve clears the letters of the cokernel. At 45% the following horizontal arrow has only just begun. I enlarged that position and checked both strokes on paper.
+- In 33 the highlighted inputs converge to a sharp point short of the output cells. The largest change in shape is particularly clear on the second row at 45%. The background routes still meet at the same destinations.
+
+The change affected 114 masters. The other 534 and the other ten review sheets matched the previous pass byte for byte. All 648 captures and 7,262 boxes passed with zero overlaps, clipping, broken formulas, low text contrast or browser errors. Minimum text contrast was 5.14977 to 1 and the largest compressed tape was 26,214 bytes. The report SHA-256 is `77130b67d78e6891c29295785d080daa1c2377c79e0d4c02834d114c0406d000`.
