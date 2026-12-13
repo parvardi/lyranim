@@ -110,3 +110,32 @@ export function verifyMovie(file, expected, samples, dir) {
   )
   return { ...v, maxError, measures, sha256 }
 }
+
+// Frame clocks are verified by ffprobe in verifyMovie. Index both inputs
+// here by frame number so millisecond WebM rounding can't pair
+// e.g. 16.6667 ms of the reference with frame zero of the VP9 stream.
+export function compareMovie(file, pattern) {
+  const stats = run("ffmpeg", [
+    "-v",
+    "error",
+    "-framerate",
+    "60",
+    "-i",
+    pattern,
+    "-i",
+    file,
+    "-filter_complex",
+    "[0:v]format=gbrp,settb=1/60,setpts=N[a];[1:v]scale=flags=accurate_rnd+full_chroma_int:out_range=full,format=rgb24,format=gbrp,settb=1/60,setpts=N[b];[a][b]ssim=stats_file=-",
+    "-f",
+    "null",
+    "-",
+  ])
+  const scores = [...stats.matchAll(/n:(\d+).*?All:([\d.]+)/g)].map(([, n, s], i) => {
+    assert.equal(Number(n), i + 1)
+    return Number(s)
+  })
+  assert.equal(scores.length, 600)
+  const minimum = Math.min(...scores)
+  const worst = scores.indexOf(minimum)
+  return { scores, minimum, worst }
+}

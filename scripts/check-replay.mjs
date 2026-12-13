@@ -1,6 +1,7 @@
 // Keep the lossless frame and lossy delivery requirements separate.
 // Every frame here comes from an independently installed npm CLI.
 import assert from "node:assert/strict"
+import { compareMovie } from "./movie-metrics.mjs"
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -63,35 +64,11 @@ try {
   }
   for (const { frame, sha256 } of reference.scenes) assert.equal(report.frames[frame], sha256)
   assert.equal(report.frames[492], reference.posterSHA256)
-  // Frame clocks are verified by ffprobe in check-demo. Index both inputs
-  // here by frame number so millisecond WebM rounding can't pair
-  // e.g. 16.6667 ms of the reference with frame zero of the VP9 stream.
   for (const ext of ["mp4", "webm"]) {
     const file = demo + "." + ext
     const digest = hash(file)
     assert.equal(digest, reference.video[ext].sha256)
-    const stats = run("ffmpeg", [
-      "-v",
-      "error",
-      "-framerate",
-      "60",
-      "-i",
-      join(dir, "one.frames", "frame-%06d.png"),
-      "-i",
-      file,
-      "-filter_complex",
-      "[0:v]format=gbrp,settb=1/60,setpts=N[a];[1:v]scale=flags=accurate_rnd+full_chroma_int:out_range=full,format=rgb24,format=gbrp,settb=1/60,setpts=N[b];[a][b]ssim=stats_file=-",
-      "-f",
-      "null",
-      "-",
-    ])
-    const scores = [...stats.matchAll(/n:(\d+).*?All:([\d.]+)/g)].map(([, n, s], i) => {
-      assert.equal(Number(n), i + 1)
-      return Number(s)
-    })
-    assert.equal(scores.length, 600)
-    const minimum = Math.min(...scores)
-    const worst = scores.indexOf(minimum)
+    const { scores, minimum, worst } = compareMovie(file, join(dir, "one.frames", "frame-%06d.png"))
     report.media[ext] = { sha256: digest, minimum, worst, scores }
     console.log(ext, scores.length, "decoded frames, minimum RGB SSIM", minimum, "at", worst)
   }
