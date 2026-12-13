@@ -57,7 +57,7 @@ export async function declarations(files) {
     if (symbols.has(name)) {
       // Keep short public notes adjacent to the exported declaration.
       const doc = ts.displayPartsToString(symbols.get(name).getDocumentationComment(check))
-      const summary = doc && !doc.includes("\n") && doc.length <= 88 ? "/** " + doc + " */" : ""
+      const summary = doc && !doc.includes("\n") && doc.length <= 63 ? "/** " + doc + " */" : ""
       line = summary + "export "
       emitted.add(name)
     }

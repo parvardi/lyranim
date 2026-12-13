@@ -435,3 +435,213 @@ test("Studio • hovering over a file replacement before its fonts are ready", (
     await p.locator("#preview [data-latex]").click()
     assert.equal(JSON.parse(await selected(p)).value, "e^{i\\theta}")
   }))
+
+test("Studio • long drafts keep gutter, syntax and selection aligned across viewport changes", () =>
+  visit(async (p) => {
+    const item = (value, x) => ({ kind: "tex", value, at: [x, 212] })
+    const points = Array.from({ length: 3300 }, (_, i) => [i / 4, 440])
+    const path = JSON.stringify({ kind: "path", points }).replaceAll("],[", "],\n\t\t[")
+    const targets = [item("u", 200), item("\\pi", 480), item("w", 740)]
+    const rows = targets.map((x) => "\t" + JSON.stringify(x)).join(",\n" + path + ",\n")
+    const source =
+      '{"version":1,"title":"π and λ","duration":2,"blocks":[{"id":"a","height":540,"start":0,"items":[\n' +
+      rows +
+      "\n]}]}"
+    // Chromium's synthetic insertText dispatches two events per line. Open the
+    // actual document, then use native keyboard input at the selected item.
+    await p.locator("#open").setInputFiles({
+      name: "draft.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(source),
+    })
+    await p.waitForSelector('[data-latex="w"]')
+    for (const [i, height] of [
+      [2, 720],
+      [1, 950],
+      [0, 820],
+      [1, 750],
+    ]) {
+      await p.setViewportSize({ width: 1300, height })
+      const target = targets[i]
+      await p.locator("[data-latex]").nth(i).click()
+      assert.deepEqual(JSON.parse(await selected(p)), target)
+      const line = source.slice(0, source.indexOf(JSON.stringify(target))).split("\n").length
+      const view = await p.evaluate(() => {
+        const code = document.getElementById("code"),
+          ink = document.getElementById("highlight")
+        const gutter = document.getElementById("numbers"),
+          mark = gutter.querySelector("mark")
+        let pos = code.selectionStart
+        const walk = document.createTreeWalker(ink, NodeFilter.SHOW_TEXT)
+        while (walk.nextNode()) {
+          const text = walk.currentNode
+          if (pos >= text.length) {
+            pos -= text.length
+            continue
+          }
+          const range = document.createRange()
+          range.setStart(text, pos)
+          range.setEnd(text, pos + 1)
+          const r = range.getBoundingClientRect()
+          const g = mark.getBoundingClientRect(),
+            editor = code.getBoundingClientRect()
+          return {
+            line: Number(mark.textContent),
+            mirror: ink.textContent === code.value + "\n",
+            offset: Math.abs(r.top + r.height / 2 - g.top - g.height / 2),
+            scroll: [ink.scrollTop - code.scrollTop, gutter.scrollTop - code.scrollTop],
+            shown: r.left > g.right && r.top >= editor.top && r.bottom <= editor.bottom,
+            tokens: ink.childElementCount,
+          }
+        }
+        throw Error("Missing character")
+      })
+      assert.equal(view.line, line)
+      assert.deepEqual(view.scroll, [0, 0])
+      assert.ok(view.mirror && view.shown && view.offset < 1.5, JSON.stringify(view))
+      assert.ok(view.tokens < 500)
+    }
+    await p.locator("#code").evaluate((el) => {
+      const value = el.value.indexOf('"value":', el.selectionStart) + 9
+      el.setSelectionRange(value, value + 4)
+    })
+    await p.keyboard.insertText("q")
+    await p.waitForSelector('[data-latex="q"]')
+    assert.deepEqual(JSON.parse(await p.inputValue("#code")).blocks[0].items[2], item("q", 480))
+  }, "json"))
+
+test("Studio • a comment retains its syntax when only the middle is visible", () =>
+  visit(async (p) => {
+    const rows = Array.from({ length: 360 }, (_, i) => "\tπ " + i + " const a = 2")
+    const source = "/*\n" + rows.join("\n") + "\n*/\nreturn L.scene('τ',function* () {})"
+    await p.fill("#code", source)
+    const result = await p.evaluate(async () => {
+      const code = document.getElementById("code"),
+        ink = document.getElementById("highlight")
+      code.scrollTop = code.scrollHeight / 2
+      code.dispatchEvent(new Event("scroll"))
+      await new Promise(requestAnimationFrame)
+      return [
+        ink.textContent === code.value + "\n",
+        ink.querySelectorAll("em,u,b").length,
+        ink.querySelector("small")?.textContent.includes("π 180 const"),
+        document.querySelector("#run").textContent,
+      ]
+    })
+    assert.deepEqual(result, [true, 0, true, "Run"])
+  }, "ts"))
+
+async function revise(p, tape) {
+  return p.locator("#code").evaluate(async (el, text) => {
+    const current = () => document.querySelector("#preview .ly-frame")
+    const oldFrame = current()
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(Error(document.querySelector("#status").textContent)),
+        5000,
+      )
+      document.addEventListener(
+        "lyranim-preview",
+        () => {
+          clearTimeout(timeout)
+          resolve()
+        },
+        { once: true },
+      )
+      el.value = text
+      el.dispatchEvent(new InputEvent("input", { bubbles: true }))
+    })
+    return {
+      retained: oldFrame === current(),
+      count: document.querySelectorAll("#preview .ly-frame").length,
+    }
+  }, JSON.stringify(tape))
+}
+const kept = { retained: true, count: 1 }
+const replaced = { retained: false, count: 1 }
+
+test("Studio • isolated formula edits keep time and refresh selection, copy and exported JSON", () =>
+  visit(async (p) => {
+    await p.waitForSelector('[data-latex="e^{i\\\\theta}"]')
+    const tape = JSON.parse(await p.inputValue("#code"))
+    const items = tape.blocks[0].items
+    await setTime(p, 1.375)
+    await p.locator("#preview [data-latex]").click()
+    assert.equal(await p.locator(".ly-copy").evaluate((e) => e.hidden), false)
+    items[1].value = "x^2+y^2"
+    assert.deepEqual(await revise(p, tape), kept)
+    assert.equal(await p.locator(".ly-copy").evaluate((e) => e.hidden), true)
+    assert.equal(await time(p), 1.375)
+    const math = p.locator('[data-latex="x^2+y^2"]')
+    assert.ok(await math.locator(".katex").count())
+    await math.click()
+    assert.deepEqual(JSON.parse(await selected(p)), items[1])
+    const saved = p.waitForEvent("download")
+    await p.locator("#exports button").filter({ hasText: "json" }).click()
+    const data = JSON.parse(readFileSync(await (await saved).path(), "utf8"))
+    assert.deepEqual(data.blocks, tape.blocks)
+    await p.fill("#code", JSON.stringify(tape).slice(0, -2))
+    await p.waitForSelector("#status.problem")
+    assert.equal(await math.count(), 1)
+    items[1].value = "z"
+    items[0].points[0][0] += 2
+    assert.deepEqual(await revise(p, tape), replaced)
+    assert.equal(await time(p), 1.375)
+    tape.duration = 4
+    items[1].value = "w"
+    assert.deepEqual(await revise(p, tape), replaced)
+    assert.equal(await p.locator("#scrub").getAttribute("max"), "4")
+    items[1].effects = [{ kind: "write", start: 0, duration: 1 }]
+    assert.deepEqual(await revise(p, tape), replaced)
+    items[1].value = "u"
+    assert.deepEqual(await revise(p, tape), replaced)
+  }, "json"))
+
+test("Studio • reuse a kinetic plan only for equal fixed metrics and compare placement with a fresh load", () =>
+  visit(async (p) => {
+    const items = [
+      { kind: "text", value: "21", family: "mono", size: 20, at: [488, 200] },
+      { kind: "tex", value: "x", prefer: "avoid", at: [546, 200] },
+      {
+        kind: "dot",
+        radius: 10,
+        at: [585, 160],
+        effects: [{ kind: "move", start: 0, duration: 2, to: [585, 250] }],
+      },
+    ]
+    const tape = {
+      version: 1,
+      title: "Moving obstacle",
+      duration: 2,
+      blocks: [{ id: "a", height: 540, start: 0, items }],
+    }
+    const sample = () =>
+      p.evaluate(() => {
+        const scrub = document.querySelector("#scrub")
+        return [0, 0.55, 1, 1.1, 1.5, 2, 1].map((t) => {
+          scrub.valueAsNumber = t
+          scrub.dispatchEvent(new Event("input"))
+          const label = document.querySelector("#preview [data-latex]")
+          return [label.style.left, label.style.top]
+        })
+      })
+    assert.deepEqual(await revise(p, tape), replaced)
+    const before = await sample()
+    items[0].value = "22"
+    assert.deepEqual(await revise(p, tape), kept)
+    assert.equal(await p.locator('.ly-type[data-item="0"]').textContent(), "22")
+    assert.deepEqual(await sample(), before)
+    items[0].value = "LONGER LABEL"
+    assert.deepEqual(await revise(p, tape), replaced)
+    const after = await sample()
+    assert.notDeepEqual(after, before)
+    tape.title = "From scratch"
+    assert.deepEqual(await revise(p, tape), replaced)
+    assert.deepEqual(await sample(), after)
+    items[1].value = "q"
+    assert.deepEqual(await revise(p, tape), replaced)
+    items[0].value = "SHORT"
+    items[1].value = "r"
+    assert.deepEqual(await revise(p, tape), replaced)
+    await p.waitForSelector('[data-latex="r"]')
+  }, "json"))

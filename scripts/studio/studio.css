@@ -210,6 +210,7 @@ main {
 }
 #editor {
   position: relative;
+  contain: strict;
   flex: 1;
   overflow: hidden;
   background: #10151d;
@@ -220,7 +221,7 @@ main {
   tab-size: 2;
   white-space: pre;
   overflow: hidden;
-  font: 13px/1.8 var(--mono);
+  font: 13px/23px var(--mono);
   margin: 0;
   padding: 19px 14px 22px 8px;
   border: 0;

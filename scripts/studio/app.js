@@ -112,33 +112,85 @@ function position() {
   $("position").textContent =
     "Ln " + s.split("\n").length + "  Col " + (s.length - s.lastIndexOf("\n"))
 }
-function scroll() {
-  ink.scrollTop = numbers.scrollTop = code.scrollTop
-  ink.scrollLeft = code.scrollLeft
+// Keep the complete text for the caret, copying and source ranges. Only
+// style a window around the visible lines. Fixed, integral row heights avoid
+// rounding drift when the skipped region is thousands of lines tall.
+const lineHeight = parseFloat(getComputedStyle(code).lineHeight)
+let section,
+  selectedLine,
+  windowStart = 0,
+  windowEnd = 0,
+  lineCount = 0
+function gutter() {
+  // Only integer row numbers and dimensions enter this markup.
+  const blank = (n) => '<div style="height:' + n * lineHeight + 'px"></div>'
+  let ids = blank(windowStart)
+  for (let i = windowStart + 1; i <= windowEnd; i++)
+    ids += (i === selectedLine ? "<mark>" + i + "</mark>" : i) + "\n"
+  numbers.innerHTML = ids + blank(lineCount - windowEnd)
+  numbers.scrollTop = code.scrollTop
 }
+function scroll(force) {
+  const x = code.scrollLeft,
+    y = code.scrollTop
+  const page = Math.floor(y / (20 * lineHeight))
+  if (force === true || page !== section) {
+    section = page
+    paint()
+  }
+  ink.scrollTop = numbers.scrollTop = y
+  ink.scrollLeft = x
+}
+new ResizeObserver(() => scroll(true)).observe(code)
 function colorize() {
+  selectedLine = 0
+  position()
+  scroll(true)
+}
+function paint() {
   const s = code.value
+  const lines = s.split("\n")
+  const head = Math.min(lines.length - 1, Math.max(0, section * 20 - 4))
+  const limit = Math.min(
+    lines.length,
+    section * 20 + Math.ceil(code.clientHeight / lineHeight) + 24,
+  )
+  const start = head ? lines.slice(0, head).join("\n").length + 1 : 0
+  const end = limit < lines.length ? lines.slice(0, limit).join("\n").length + 1 : s.length + 1
+
   const re =
     lang === "tikz"
       ? /(%[^\n]*)|(\\[a-zA-Z]+)|(\$[^$\n]*\$)|(-?\d+\.?\d*)/g
       : /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(\b(?:const|let|return|yield|function|number|true|false|export|default)\b)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(-?\b\d+\.?\d*)/g
   const out = document.createDocumentFragment()
-  let i = 0
-  for (const m of s.matchAll(re)) {
-    const span = document.createElement(m[1] ? "small" : m[2] ? "em" : m[3] ? "b" : "u")
-    span.textContent = m[0]
-    out.append(s.slice(i, m.index), span)
-    i = m.index + m[0].length
+  function reserve(text, n) {
+    const el = document.createElement("span")
+    el.textContent = text
+    el.style.cssText = "display:block;content-visibility:hidden;height:" + n * lineHeight + "px"
+    out.append(el)
   }
-  out.append(s.slice(i) + "\n")
+  if (head) reserve(s.slice(0, start), head)
+  let i = start
+  // Read from the start so a multiline comment keeps its color as its
+  // opening delimiter scrolls away. Avoid inserting invisible token nodes.
+  for (const m of s.matchAll(re)) {
+    if (m.index + m[0].length <= start) continue
+    if (m.index >= end) break
+    const a = Math.max(m.index, start),
+      b = Math.min(m.index + m[0].length, end)
+    const span = document.createElement(m[1] ? "small" : m[2] ? "em" : m[3] ? "b" : "u")
+    span.textContent = s.slice(a, b)
+    out.append(s.slice(i, a), span)
+    i = b
+  }
+  const all = s + "\n"
+  out.append(all.slice(i, end))
+  if (limit < lines.length) reserve(all.slice(end), lines.length - limit)
   ink.replaceChildren(out)
-  numbers.textContent =
-    s
-      .split("\n")
-      .map((_, j) => j + 1)
-      .join("\n") + "\n"
-  position()
-  scroll()
+  windowStart = head
+  windowEnd = limit
+  lineCount = lines.length
+  gutter()
 }
 
 // Match JSON ranges to object identity, including nested arrays and quoted braces.
@@ -180,19 +232,19 @@ function mark(el, select = false) {
   active = el
   active?.classList.add("origin")
   const pair = el && range(el)
-  numbers.querySelector("mark")?.replaceWith(numbers.querySelector("mark").textContent)
-  if (!pair || code.value !== source) return
+  selectedLine = 0
+  if (!pair || code.value !== source) return gutter()
   const [start, end] = pair
   const line = source.slice(0, start).split("\n").length
-  const list = numbers.textContent.split("\n")
-  list[line - 1] = "<mark>" + line + "</mark>"
-  numbers.innerHTML = list.join("\n")
+  selectedLine = line
+  gutter()
   if (select) {
     code.focus({ preventScroll: true })
     code.setSelectionRange(start, end)
-    code.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle(code).lineHeight))
+    code.scrollTop = Math.max(0, (line - 4) * lineHeight)
     // A compact JSON tape may have thousands of columns. Locate the actual
     // start glyph in the syntax layer so tabs and Unicode retain their width.
+    scroll()
     let at = start
     const cursor = document.createRange()
     for (const child of ink.childNodes) {
@@ -474,6 +526,56 @@ async function run(source, id) {
   })
 }
 
+// Reuse mounted fields, mesh data and the current playhead across a
+// single fixed-label edit. Effects still need the full KaTeX preflight.
+// Check the entire validated scene except for the new label value. Moving
+// obstacles require identical measured dimensions for every fixed label.
+function relabel(tape) {
+  if (
+    !player ||
+    lang !== "json" ||
+    tape.cues ||
+    tape.blocks.length !== 1 ||
+    document.fonts.status === "loading"
+  )
+    return false
+  const block = tape.blocks[0],
+    items = block.items,
+    previous = player.tape.blocks[0].items
+  const i = items.findIndex(
+    (p, j) => (p.kind === "text" || p.kind === "tex") && p.value !== previous[j]?.value,
+  )
+  const label = items[i],
+    old = previous[i]
+  if (!old || !label || label.prefer || label.effects?.length || label.reason) return false
+  const unchanged = { ...block, items: items.with(i, { ...label, value: old.value }) }
+  if (JSON.stringify({ ...tape, blocks: [unchanged] }) !== JSON.stringify(player.tape)) return false
+  if (items.some((p) => p.prefer)) {
+    const el = player.root.querySelector('.ly-type[data-item="' + i + '"]')
+    if (label.kind !== "text" || !el) return false
+    // Keep the old collision plan only on an exact match. Measure the
+    // candidate in the same CSS, font and transformed coordinate system.
+    const copy = el.cloneNode(false)
+    copy.textContent = label.value
+    el.after(copy)
+    const a = el.getBoundingClientRect(),
+      b = copy.getBoundingClientRect()
+    copy.remove()
+    if (a.width !== b.width || a.height !== b.height || document.fonts.status === "loading")
+      return false
+  }
+  previous[i] = label
+  try {
+    player.seek(player.time)
+    player.root.querySelector(".ly-copy").hidden = true
+  } catch (e) {
+    previous[i] = old
+    player.seek(player.time)
+    throw e
+  }
+  return true
+}
+
 let first = true
 async function refresh() {
   const start = performance.now(),
@@ -501,37 +603,42 @@ async function refresh() {
     if (first && tape.theme) theme.value = tape.theme
     const resume = !first && player?.playing
     const t = first ? tape.duration : Math.min(player.time, tape.duration)
-    // Mount in a connected, same-size container. A parse or layout failure
-    // leaves the last valid preview available for comparison.
-    const holder = document.createElement("div")
-    preview.append(holder)
-    let next
-    try {
-      next = L.player(holder, tape, {
-        theme: theme.value,
-        mode: "cinema",
-        time: t,
-        playbackRate: +rate.value,
-        onTimeUpdate: time,
-        onEnd: sync,
-      })
-      timeline(tape)
-      await next.ready
-    } catch (e) {
-      next?.destroy()
-      holder.remove()
-      throw e
+    if (relabel(tape)) {
+      await document.fonts.ready
+      if (id !== serial) return
+    } else {
+      // Mount in a connected, same-size container. A parse or layout failure
+      // leaves the last valid preview available for comparison.
+      const holder = document.createElement("div")
+      preview.append(holder)
+      let next
+      try {
+        next = L.player(holder, tape, {
+          theme: theme.value,
+          mode: "cinema",
+          time: t,
+          playbackRate: +rate.value,
+          onTimeUpdate: time,
+          onEnd: sync,
+        })
+        timeline(tape)
+        await next.ready
+      } catch (e) {
+        next?.destroy()
+        holder.remove()
+        throw e
+      }
+      if (id !== serial) {
+        next.destroy()
+        holder.remove()
+        return
+      }
+      const old = player?.root.parentElement
+      player?.destroy()
+      old?.remove()
+      player = next
+      first = false
     }
-    if (id !== serial) {
-      next.destroy()
-      holder.remove()
-      return
-    }
-    const old = player?.root.parentElement
-    player?.destroy()
-    old?.remove()
-    player = next
-    first = false
     ranges = spans
     source = s
     if (resume) player.play()
