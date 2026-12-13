@@ -2,7 +2,7 @@
 
 Animate a mathematical argument in code. Readers can select the equations, drag the geometry and replay a proof one line at a time. Use the same scene for the web, a TikZ figure or a video. The ESM package depends only on KaTeX.
 
-[Download v2.0.0](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) · [36 studies](https://github.com/parvardi/lyranim/blob/main/docs/GETTING_STARTED.md) · [Authoring guide](https://github.com/parvardi/lyranim/blob/main/SKILL.md) · [Visual audit](https://github.com/parvardi/lyranim/blob/main/gallery/VISUAL_AUDIT_V2.md)
+[Download v2.0.0](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) · [Offline gallery](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.html) · [36 studies](https://github.com/parvardi/lyranim/blob/main/docs/GETTING_STARTED.md) · [Authoring guide](https://github.com/parvardi/lyranim/blob/main/SKILL.md) · [Visual audit](https://github.com/parvardi/lyranim/blob/main/gallery/VISUAL_AUDIT_V2.md)
 
 [![Three spherical medians, epicycles tracing π and a hyperbolic tiling](https://raw.githubusercontent.com/parvardi/lyranim/main/docs/cover.png)](https://github.com/parvardi/lyranim/blob/main/examples/cover.mjs)
 

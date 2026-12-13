@@ -4,6 +4,7 @@ import { defineConfig } from "vite"
 // and keep the renderer cacheable across changes to the studies.
 export default defineConfig({
   base: "./",
+  define: { OFFLINE_WORKER: "undefined" },
   build: {
     rollupOptions: {
       output: { manualChunks: { katex: ["katex"] } },

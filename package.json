@@ -59,7 +59,7 @@
   "scripts": {
     "compile": "tsc && node scripts/compile.mjs",
     "dev": "vite gallery --host 127.0.0.1",
-    "build": "npm run compile && tsc -p gallery && vite build gallery",
+    "build": "npm run compile && tsc -p gallery && vite build gallery && node scripts/offline-gallery.mjs",
     "test": "npm run compile && node --test tests/*.test.mjs",
     "render:gallery": "npm run compile && node scripts/render-gallery.mjs && node scripts/previews.mjs",
     "audit": "node scripts/lyranim.mjs audit",

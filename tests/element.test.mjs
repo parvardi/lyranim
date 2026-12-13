@@ -612,3 +612,46 @@ test("Embed • v6 captions preserve inline mathematics and restore narration af
   assert.deepEqual(result, [n, s, s, n, s, n])
   await p.close()
 })
+
+test("Embed • a scrub at mount stays paused after fonts settle", async () => {
+  const tab = await page("<lyranim-player autoplay></lyranim-player>")
+  try {
+    const pose = await tab.evaluate(async (t) => {
+      const el = document.querySelector("lyranim-player")
+      el.tape = t
+      const input = el.shadowRoot.querySelector(".ly-controls input")
+      input.value = input.max
+      input.dispatchEvent(new Event("input"))
+      const p = await el.ready
+      await new Promise(requestAnimationFrame)
+      return [p.playing, p.time]
+    }, data)
+    assert.deepEqual(pose, [false, data.duration])
+  } finally {
+    await tab.close()
+  }
+})
+test("Embed • pausing during a request cancels pending autoplay and a queued play", async () => {
+  const tab = await page("<lyranim-player autoplay></lyranim-player>")
+  try {
+    const results = await tab.evaluate(async (t) => {
+      const el = document.querySelector("lyranim-player")
+      const observed = []
+      for (const action of ["auto", "play", "normal"]) {
+        const blob = new Blob([JSON.stringify(t)], { type: "application/json" })
+        const url = URL.createObjectURL(blob)
+        el.src = url
+        const pending = action === "play" ? el.play() : null
+        if (action !== "normal") el.pause()
+        const p = await el.ready
+        await pending
+        observed.push(p.playing)
+        URL.revokeObjectURL(url)
+      }
+      return observed
+    }, data)
+    assert.deepEqual(results, [false, false, true])
+  } finally {
+    await tab.close()
+  }
+})

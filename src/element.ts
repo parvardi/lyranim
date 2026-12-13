@@ -46,6 +46,7 @@ export function defineLyranim(styles?: PlayerStyles) {
       "captions",
     ]
     #connected = false
+    #paused = false
     #host?: HTMLDivElement
     #instance?: Player
     #input?: PlayerSource
@@ -134,9 +135,12 @@ export function defineLyranim(styles?: PlayerStyles) {
       this.setAttribute("rate", String(rate))
     }
     async play() {
-      ;(await this.ready).play()
+      this.#paused = false
+      const p = this.#instance ?? (await this.ready)
+      if (!this.#paused) p.play()
     }
     pause() {
+      this.#paused = true
       this.#instance?.pause()
     }
     seek(t: number) {
@@ -187,6 +191,7 @@ export function defineLyranim(styles?: PlayerStyles) {
         this.#resume = undefined
       }
       if (!this.#connected) return
+      if (name === "autoplay") this.#paused = value === null
       const p = this.#instance
       if (p && name === "mode") p.setMode(this.#readMode())
       else if (p && name === "theme") p.setTheme(this.theme ?? p.tape.theme ?? "obsidian-cinema")
@@ -218,6 +223,7 @@ export function defineLyranim(styles?: PlayerStyles) {
     #load() {
       if (!this.#connected) return
       this.#cleanup()
+      this.#paused = false
       const host = this.#mount()
       host.replaceChildren()
       const inline = this.querySelector('script[type="application/json"]')?.textContent?.trim()
@@ -251,6 +257,7 @@ export function defineLyranim(styles?: PlayerStyles) {
           time,
           playbackRate: rate,
           captions: this.hasAttribute("captions"),
+          autoplay: this.hasAttribute("autoplay") && !this.#paused,
           onTimeUpdate: (t) => this.#report("timeupdate", t),
           onEnd: () => {
             this.#report("ended", p)
@@ -263,7 +270,6 @@ export function defineLyranim(styles?: PlayerStyles) {
         await this.ownerDocument.fonts.ready
         task.signal.throwIfAborted()
         p.seek(p.time)
-        if (this.hasAttribute("autoplay")) p.play()
         this.#report("ready", p)
         return p
       }

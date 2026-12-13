@@ -28,7 +28,7 @@ player.setSlider("angle", 1)
 await el.play()
 ```
 
-Assigning a new `el.tape` accepts a v1 object, a Lyran.AI v6 tape, or a JSON string. Each load supplies a new `ready` promise. The underlying replay is available as `el.player`. Listen for `lyranim-ready`, `lyranim-timeupdate`, `lyranim-ended` and `lyranim-error`. Their detail values are respectively the player, time in seconds, the player and the error. Removing the element aborts an active fetch and stops playback. A source without JavaScript cannot register an element. Markdown hosts that strip custom HTML or scripts should link to the standalone HTML file.
+Assigning a new `el.tape` accepts a v1 object, a Lyran.AI v6 tape, or a JSON string. Each load supplies a new `ready` promise. Calling `pause()` while a request is pending cancels autoplay and any queued `play()` for that load. Scrubbing the timeline also pauses playback, including during font loading. The underlying replay is available as `el.player`. Listen for `lyranim-ready`, `lyranim-timeupdate`, `lyranim-ended` and `lyranim-error`. Their detail values are respectively the player, time in seconds, the player and the error. Removing the element aborts an active fetch and stops playback. A source without JavaScript cannot register an element. Markdown hosts that strip custom HTML or scripts should link to the standalone HTML file.
 
 ## ESM and React
 

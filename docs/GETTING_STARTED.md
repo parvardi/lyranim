@@ -10,7 +10,9 @@
 
 ## Run the 36 studies
 
-Use Node 22.13 or later and npm. Python 3.9 or later is only needed for the Manim importer and its tests.
+[Download the complete gallery as one HTML file](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.html) and open it directly in a browser. All 36 studies, fonts, thumbnails and the Playground are included. You can disconnect from the network before opening it.
+
+To work from source, use Node 22.13 or later and npm. Python 3.9 or later is only needed for the Manim importer and its tests.
 
 ```sh
 git clone https://github.com/parvardi/lyranim.git
@@ -30,7 +32,7 @@ Open **Playground** and run with ⌘/Ctrl + Enter. The editor keeps a draft per 
 - **TikZ** starts with [a projection](../examples/projection.tex). Run it, then drag the upper vertex and watch the foot of the perpendicular move. See [supported syntax](TIKZ.md).
 - **JSON** accepts v1 and portable Lyran.AI v6 input. After running a new scene, open a fresh JSON view to inspect its tape.
 
-For a static copy, [download the gallery ZIP](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.zip), extract it and run `python3 -m http.server 8000 --bind 127.0.0.1` from the directory containing `index.html`. Open [the local gallery](http://127.0.0.1:8000). The [36-page worksheet PDF](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.pdf) and [editable TeX and SVG sources](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.zip) can be used offline.
+For a site you can host, [download the gallery ZIP](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.zip), extract it and run `python3 -m http.server 8000 --bind 127.0.0.1` from the directory containing `index.html`. Open [the local gallery](http://127.0.0.1:8000). The [36-page worksheet PDF](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.pdf) and [editable TeX and SVG sources](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.zip) can be used offline.
 
 ## Embed a scene
 
@@ -105,6 +107,7 @@ The importer reads a [literal ManimCE subset](API.md#manimce-import) through Pyt
 ```sh
 npm run build
 npm run check:dev -- --built
+npm run check:dev -- --offline
 npm test
 npm run render:gallery
 npm run audit -- --both-themes
@@ -122,6 +125,8 @@ npm run benchmark:studio
 npm run check:package
 npm run bridge  # optional, requires ../lyran-ai with its dependencies installed
 ```
+
+The build writes a static site to `gallery/dist/` and the single HTML file to `dist/lyranim-gallery-2.0.0.html`. The offline check opens that file with network access disabled, selects and scrubs each study, runs editor examples and checks phone navigation.
 
 See the [v2 inspection log](../gallery/VISUAL_AUDIT_V2.md) for measured scope, visual revisions and limitations. Each full render captures 648 high-DPI frames across both themes. The [read-only bridge](BRIDGE.md) checks 44 chapters against the sibling's own v6 parser and TikZ compiler. No sibling files are distributed.
 

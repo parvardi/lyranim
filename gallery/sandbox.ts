@@ -1,6 +1,8 @@
 // No author program runs in the gallery's browsing context. The opaque iframe
 // owns a throwaway Blob worker and can terminate even a non-yielding loop.
-let bundle: Promise<string> | undefined
+declare const OFFLINE_WORKER: string | undefined
+let bundle: Promise<string> | undefined =
+  typeof OFFLINE_WORKER === "string" ? Promise.resolve(OFFLINE_WORKER) : undefined
 export async function evaluate(code: string, tape: unknown) {
   const kernel = await (bundle ??= fetch(new URL("./kernel.js", document.baseURI)).then((r) => {
     if (!r.ok) {

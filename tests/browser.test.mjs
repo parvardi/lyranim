@@ -575,3 +575,36 @@ test("v6 • narration is inert text with a narrow, trusted math surface", async
   assert.equal(await line.locator(".katex").count(), 1)
   assert.equal(await line.locator("[data-broken]").count(), 1)
 })
+
+test("player • pause and scrub before font readiness take precedence over autoplay", async () => {
+  const r = await page.evaluate(
+    async (t) => {
+      window.p?.destroy()
+      const cases = []
+      for (const kind of ["auto", "pause", "scrub", "manual play"]) {
+        const a = L.player(document.querySelector("#mount"), t, { time: 2, autoplay: true })
+        if (kind === "pause") a.pause()
+        if (kind === "scrub") {
+          const input = a.root.querySelector(".ly-controls input")
+          input.value = input.max
+          input.dispatchEvent(new Event("input"))
+        }
+        if (kind === "manual play") {
+          a.pause()
+          a.play()
+        }
+        await a.ready
+        cases.push([a.playing, a.time])
+        a.destroy()
+      }
+      return cases
+    },
+    tape(L.tex("q")),
+  )
+  assert.deepEqual(r, [
+    [true, 2],
+    [false, 2],
+    [false, 5],
+    [true, 2],
+  ])
+})

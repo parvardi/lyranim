@@ -60,6 +60,7 @@ export function player(
   }
   let time = options.time ?? 0,
     playing = false,
+    startOnReady = options.autoplay,
     follow = true,
     pen = false,
     raf = 0,
@@ -413,6 +414,8 @@ export function player(
     options.onTimeUpdate?.(time)
   }
   function pause() {
+    // A scrub or explicit pause may arrive before the first font layout.
+    startOnReady = false
     playing = false
     cancelAnimationFrame(raf)
     toggle.textContent = "Play"
@@ -596,7 +599,7 @@ export function player(
   mount()
   const ready = document.fonts.ready.then(() => {
     seek(time)
-    if (options.autoplay) play()
+    if (startOnReady) play()
   })
   return {
     root,
