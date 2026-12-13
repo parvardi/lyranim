@@ -687,6 +687,12 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.key === "," || e.key === ".") seek(currentTime() + (e.key === "," ? -1 : 1) / 60)
 })
+// Move keyboard focus without replacing a shared scene in the address bar.
+get("skip").onclick = (event) => {
+  event.preventDefault()
+  preview.focus({ preventScroll: true })
+  preview.scrollIntoView({ block: "nearest" })
+}
 function route() {
   if (location.hash.startsWith("#scene=")) return shared()
   if (location.hash === "#showcase") get("showcase").scrollIntoView()

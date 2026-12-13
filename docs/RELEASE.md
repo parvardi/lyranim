@@ -24,6 +24,8 @@ npm run pack:verified
 npm run check:package -- output/v2.1/release/lyranim-2.1.0.tgz
 python3 -m pip wheel --no-deps --wheel-dir output/v2.1/wheels ./python
 LYRANIM_PASS=current npm run render:gallery
+node scripts/check-embed.mjs
+node scripts/check-contrast.mjs
 npm run review:site -- local
 node scripts/check-responsive.mjs
 npm run worksheets -- output/v2.1/worksheets

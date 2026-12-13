@@ -107,6 +107,11 @@ async function openStudio(page, url) {
 }
 async function home(page, url, context, report) {
   await openStudio(page, url)
+  await page.keyboard.press("Tab")
+  assert.ok(await page.locator("#skip:focus-visible").count())
+  await page.keyboard.press("Enter")
+  assert.ok(await page.locator("#preview:focus").count())
+  assert.equal(page.url(), url)
   await page.waitForSelector(".tile")
   assert.equal(await page.locator(".tile").count(), 36)
   assert.equal(await page.locator("#domain option").count(), 7)
@@ -167,6 +172,14 @@ async function home(page, url, context, report) {
   const saved = page.url()
   await page.reload()
   await page.waitForSelector("#preview .ly-type")
+  await page.focus("#skip")
+  await page.keyboard.press("Enter")
+  assert.ok(await page.locator("#preview:focus").count())
+  assert.equal(page.url(), saved)
+  assert.equal(
+    await page.locator("#skip").evaluate((el) => getComputedStyle(el).pointerEvents),
+    "none",
+  )
   const after = await share(page)
   assert.deepEqual(after, first)
   assert.equal(page.url(), saved)

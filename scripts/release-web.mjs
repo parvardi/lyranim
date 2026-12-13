@@ -115,6 +115,19 @@ for (const key of ["overlaps", "clipped", "broken", "contrast", "errors"])
   assert.equal(summary[key], 0)
 assert.equal(Object.keys(hashes).length, 24)
 review["gallery/report.json"] = sheets + "report.json"
+review["gallery/embedded.json"] = "output/v2/embed.json"
+review["gallery/contrast.json"] = "output/contrast/report.json"
+const embedded = read(review["gallery/embedded.json"]).summary
+const contrast = read(review["gallery/contrast.json"]).summary
+assert.equal(embedded.bundleSHA256, sha("dist/lyranim-embed.global.js"))
+assert.equal(embedded.telemetrySHA256, sha("gallery/renders/telemetry.json"))
+for (const result of [embedded, contrast]) {
+  assert.equal(result.frames, summary.frames)
+  assert.equal(result.errors, 0)
+}
+assert.equal(embedded.different, 0)
+assert.equal(contrast.low, 0)
+assert.ok(contrast.samples > 0 && contrast.minContrast >= 4.5)
 for (const [id, hash] of Object.entries(hashes)) {
   const file = sheets + id + ".png"
   assert.equal(sha(file), hash)
