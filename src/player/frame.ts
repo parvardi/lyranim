@@ -403,7 +403,7 @@ export class Frame {
     const slot =
       this.#pool[this.#used] ??
       (this.#pool[this.#used] = {
-        el: svg("path", this.stage),
+        el: svg("path", this.stage, { "stroke-linecap": "round", "stroke-linejoin": "round" }),
         attrs: {},
       })
     this.#used++
@@ -427,8 +427,6 @@ export class Frame {
       "fill-opacity": (item.fillOpacity ?? 1) * k,
       stroke: width ? color : "none",
       "stroke-width": width,
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
       opacity: alpha,
       "stroke-dasharray": item.dash ?? "none",
       filter: item.glow && this.theme === "obsidian-cinema" ? "url(#" + this.uid + ")" : "none",
@@ -605,6 +603,13 @@ export class Frame {
     for (const [j, item] of raw.entries()) {
       this.#sourceIndex = indices[j]
       this.#span = item.sourceSpan ?? block.items[this.#sourceIndex].sourceSpan
+      // A generated facet already has its final geometry for this pose.
+      // Bypass effect and layer allocation only for a single complete path.
+      if (item.kind === "path" && !item.effects?.length && !item.dock && !item.arrow) {
+        const alpha = item.opacity ?? 1
+        if (alpha > 0) this.#paint(item.points, item, 1, alpha, resolve(theme, item.color))
+        continue
+      }
       if (item.kind === "tex" || item.kind === "text") textIndex++
       const i = textIndex
       const { alpha, draw, pulse, offset } = atTime(item, t)

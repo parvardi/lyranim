@@ -608,3 +608,69 @@ test("player • pause and scrub before font readiness take precedence over auto
     [true, 2],
   ])
 })
+
+for (const theme of ["obsidian-cinema", "warm-monograph"])
+  test(
+    "Complete paths match inactive effect layers, including hit and audit ink • " + theme,
+    async () => {
+      const items = [
+        L.path(
+          L.hobbySpline([
+            [100, 244],
+            [280, 120],
+            [400, 200],
+          ]),
+          {
+            opacity: 0.82,
+            width: 4,
+            dash: "6 3",
+            glow: true,
+            sourceSpan: { start: 5, end: 73 },
+          },
+        ),
+        L.path(
+          [
+            [410, 310],
+            [530, 210],
+            [620, 310],
+          ],
+          {
+            closed: true,
+            fill: { dark: "violet", light: "emerald" },
+            fillOpacity: 0.55,
+            width: 2,
+            effects: [],
+          },
+        ),
+        L.ring([790, 320], 32, { fill: "cyan", ball: true, width: 0 }),
+        L.ring([60, 150], 15, { opacity: 0 }),
+      ]
+      const render = async (paths) => {
+        await show({ ...tape(...paths, L.tex("x", [280, 120])), theme })
+        const observed = await page.evaluate(async () => {
+          const report = await at(0.1)
+          const paths = [...document.querySelectorAll(".ly-frame > svg > path")]
+          return {
+            report,
+            meta: paths.map((el) => [
+              ...["d", "stroke-linecap", "stroke-linejoin"].map((k) => el.getAttribute(k)),
+              { ...el.dataset },
+            ]),
+          }
+        })
+        return { observed, pixels: await page.screenshot() }
+      }
+      const direct = await render(items)
+      const layered = await render(
+        items.map((item) => ({
+          ...item,
+          effects: [{ kind: "indicate", start: 2, duration: 1 }],
+        })),
+      )
+      assert.equal(direct.observed.meta.length, 3)
+      assert.equal(direct.observed.meta[0][3].source, "5:73")
+      assert.ok(direct.observed.report.overlaps.length)
+      assert.deepEqual(direct.observed, layered.observed)
+      assert.ok(direct.pixels.equals(layered.pixels))
+    },
+  )

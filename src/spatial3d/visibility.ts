@@ -1,4 +1,4 @@
-import { type XY, type XYZ, add, scale, dist, finite } from "../math.js"
+import { type XY, type XYZ, finite } from "../math.js"
 import { add3, scale3, dot3 } from "../geometry/index.js"
 import type { ThreeDStage } from "./index.js"
 
@@ -68,7 +68,10 @@ export function curvedSpans(
     function subdivide(x: number, y: number, u: XY, v: XY, depth: number) {
       const center = (x + y) / 2,
         w = project(center)
-      if (depth < 18 && (y - x > step || dist(w, scale(add(u, v), 0.5)) > error)) {
+      if (
+        depth < 18 &&
+        (y - x > step || Math.hypot(w[0] - (u[0] + v[0]) / 2, w[1] - (u[1] + v[1]) / 2) > error)
+      ) {
         subdivide(x, center, u, w, depth + 1)
         subdivide(center, y, w, v, depth + 1)
       } else pts.push(v)
