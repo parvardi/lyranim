@@ -503,6 +503,10 @@ function plan(
   } else retire.push(old)
   const target = shell.firstElementChild as HTMLElement
   if (target && target !== old) collect(target)
+  // An inline KaTeX span loses its stacking context when opacity reaches
+  // one. Keep it for the whole cue, including reverse seeks, so the browser
+  // need not lay out the containing line at that interior time.
+  for (const el of [...retire, ...fade]) el.style.willChange = "opacity"
   return {
     metrics,
     children: [...shell.childNodes],

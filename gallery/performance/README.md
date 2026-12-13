@@ -35,6 +35,12 @@ I also compared the two builds in the same Chromium process, alternating which b
 
 With those changes in place I ran the same pass 13 renderer twice. The [first interaction run](pass-13-interactions.txt) and [first study sweep](pass-13-studies.txt) also passed. That sweep had a maximum p95 interval of 7.9 ms, a slowest average of 187.51 callbacks per second and a maximum p95 handler of 4.3 ms. The one-minute load average was 20.29 before those tests and 17.76 during the [first Studio run](pass-13-studio.txt). The second measurement at the top of this page used the same player bytes. The editor changed between runs.
 
+### Compositing selectable math
+
+The [layer check](../../scripts/check-compositor.mjs) uses a 960 × 540 page at device scale two, without visible controls. It runs a fraction, distribution, substitution, matrix row exchange, scripts, nested fractions, marked terms and a highlighted rewrite. The clock stays within the match during measurement. It samples 240 interior times in both directions per example. The check measures layout independently of the JavaScript geometry-read counters.
+
+The [previous bundle](compositor-before.txt) had all 39 moving terms on separate compositor layers. It still triggered 19 layouts and 217 paint events in 3,840 updates. The fraction trace showed a partial layout of the line containing the arriving operator when its opacity reached one. Keeping fading spans composited for the whole cue eliminated the layout. The [updated trace](compositor.txt) shows all 39 terms on layers, with zero layouts, zero paint events and only style mutations to the formula. Style recalculation still occurs.
+
 ## Editor
 
 The [400 measured editor changes](studio.txt) start at the input event and end after a font-ready mount and a forced geometry read. Each scenario gets 10 warm-up edits before the 100 timed edits. The reported latency excludes startup and display scan-out. Node prints a development notice when Studio first uses its built-in TypeScript transformer.

@@ -107,6 +107,12 @@ The player plans direct `MoveTo` and `MoveAlongPath` cues with preferred labels 
 
 For live placement the solver reserves the completed geometry, including the pen radius, even before a stroke is drawn. Dots can also reserve their full `MoveAlongPath` route. The audit always tests actual displayed ink. This keeps static labels steady during reveal and preserves error reporting for impossible layouts.
 
+## Layout during a formula cue
+
+Run `node scripts/check-compositor.mjs` after compilation. The check starts inside a prepared cue, matches the moving DOM nodes to Chromium's layer tree and seeks through 240 distinct interior times in each direction. It checks both the browser's cumulative layout counters and the individual layout events in its performance trace. It also checks that every moving term keeps its node and a 3D matrix, then seeks to the end and checks the native formula.
+
+When opacity crosses one, an ordinary inline span can lose its stacking context. A compositor hint keeps each fading span on its layer throughout the match. The hint belongs to the temporary markup and disappears when the cue ends. Font preflight, entering or leaving a cue, resizing, the player controls and explicit layout audits can still require layout. A layer assignment in headless Chromium does not identify a physical GPU.
+
 ## Timing protocol
 
 See the [v2.0.0 timing measurements](../gallery/performance/README.md) for all gallery runs, the interaction benchmarks, the three Studio editors and the effect of host load.

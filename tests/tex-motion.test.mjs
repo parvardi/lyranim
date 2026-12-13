@@ -100,6 +100,36 @@ test("GPU • no synchronous layout reads over 180 seeks from a cold cue", async
   })
   assert.equal(reads, 0)
 })
+test("GPU • Chromium keeps its layout count through a full opacity crossing in both directions", async () => {
+  await show(scene())
+  const cdp = await page.context().newCDPSession(page)
+  const count = async () =>
+    (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "LayoutCount").value
+  try {
+    await cdp.send("Performance.enable")
+    await page.evaluate(async () => {
+      p.seek(1.1)
+      await document.fonts.ready
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    })
+    const before = await count()
+    const trace = await page.evaluate(async () => {
+      const c = document.querySelector('[data-flip="ly3"]')
+      const poses = new Set()
+      for (let n = 0; n <= 60; n++) {
+        p.seek(1.1 + 2.8 * (1 - Math.abs(n - 30) / 30))
+        poses.add(c.style.transform)
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise(requestAnimationFrame)
+      return [poses.size, c.isConnected]
+    })
+    assert.equal(await count(), before)
+    assert.ok(trace[0] >= 30 && trace[1])
+  } finally {
+    await cdp.detach()
+  }
+})
 test("GPU • actual text selection follows a moving c on pause", async () => {
   await show(scene())
   await page.evaluate(() => p.seek(2.5))
