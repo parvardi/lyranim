@@ -19,6 +19,30 @@ A partial stroke on a filled path in the SVG player and in TikZ uses two layers.
 
 The pen light on an advancing stroke eases in and out over the first and last 1/32 of the length. This taper affects opacity alone. The tip centre and the drawn endpoint share one physical position. A path or point with `Indicate` uses a temporary shadow in the dark theme. Its intensity follows the pulse back to zero. An explicit `glow: true` keeps the persistent glow.
 
+## A ruler for the pen
+
+In [One speed, two corners](../examples/uniform.mjs), start the pen at the left tick and watch it reach each mark at intervals of one third of a second. The upright ticks are perpendicular to the horizontal straightaways. The ticks on the arch are perpendicular to its local tangent. Their projected spacing on the horizontal axis changes as the path turns.
+
+![A marker advancing along an arch with ticks at 90-pixel intervals](uniform.png)
+
+```sh
+node examples/uniform.mjs > uniform.json
+npx lyranim export uniform.json -o uniform.html
+npx lyranim render-video uniform.json -o uniform.mp4 --fps 120
+```
+
+The pen moves 270 CSS px per second. The two straight sections are each 252 px long. Both use repeated Bézier controls, so a linear change in the Bézier parameter would slow down at an endpoint.
+
+On the arch, use a parameter *u* from −1 to 1. The screen coordinates are *x* = 480 + 216*u* − 72*u*³ and *y* = 140 + 216*u*². The speed with respect to *u* is 216(1 + *u*²). Integrating gives distance along the entire path *s* = 540 + 216*u* + 72*u*³. The arch therefore starts at *s* = 252 and ends at *s* = 828. The direction changes abruptly at the two corners. The distance clock keeps running through both.
+
+At 120 fps the pen travels 2.25 CSS px per frame. The [raster check](../scripts/check-raster-ink.mjs) computes the expected position by bisecting the distance polynomial, then measures the centre of the coral dot directly in the exported PNGs. It also renders a fresh 60 fps sequence and compares every common image by SHA-256. See the [measurements](../gallery/performance/README.md#positions-in-the-exported-images).
+
+![Three consecutive frames at each corner and the summit, on dark and light paper](ink-detail.png)
+
+Each group shows the frame before, at and after a landmark. Read the first corner, the summit and the second corner from left to right. The groups are centred on frames 112, 240 and 368 respectively. Each frame covers the same 48 × 48 CSS px region within its group.
+
+## Splines and matching outlines
+
 For `hobbySpline`, choose `cyclic`, endpoint `curl`, a scalar `tension` or per-segment numbers or pairs of outgoing/incoming tensions (≥ 0.75). Endpoint angles are radians. The open and cyclic band systems match mock curvature as described in [MetaPost §339 onward](https://mirror.math.princeton.edu/pub/CTAN/info/knuth-pdf/mp/mp.pdf#page=145). The regression tests compare controls with MetaPost 2.10. `catmullRom` defaults to centripetal spacing.
 
 `opticalMorph` normalizes winding, solves a continuous start shift, splits each curve at both sets of arc knots and adaptively subdivides cubic spans. The search uses flattened outlines for curved input. `cyclicAlignment` returns a shift as a fraction of the perimeter and a mean squared displacement in px².

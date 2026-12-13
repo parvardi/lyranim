@@ -89,6 +89,7 @@ node scripts/check-inspector.mjs output/v2/release --benchmark
 node scripts/check-inspector.mjs output/v2/release --formatted
 node scripts/check-demo.mjs output/v2/release --chrome
 node scripts/check-replay.mjs output/v2/release
+node scripts/check-raster-ink.mjs output/v2/release
 node scripts/check-films.mjs output/v2/release
 node scripts/check-playback.mjs output/v2/release
 node scripts/check-transitions.mjs
@@ -103,6 +104,14 @@ node scripts/check-site.mjs webkit output/v2/release
 The [static site check](../scripts/check-site.mjs) serves the release's two-line embed in a nested directory on loopback. Use your own build or a verified download. The browser requests only the page, `lyranim-embed.global.js` and `lyranim-demo.json`. The test exercises forward and reverse seeks, slider input and reset at 960, 390 and 320 CSS pixels. In Chromium it also compares frame 492 with the cover.
 
 The clean rebuild checks the committed Git tree with the offline npm cache. It regenerates the package, global script, standalone gallery and reference. Run it from a clean checkout of the release on the same platform and toolchain. It compares all four files by SHA-256. The optional `--review current` also regenerates and compares 1,178 render and measurement files, verifies the thumbnail sheet, exercises the offline review and checks the positions of strokes against independent arc-length bounds. Use the same name as in `LYRANIM_PASS` above.
+
+I repeated the offline rebuild without `--review` under three other Node versions on macOS arm64. Each ran `npm pkg fix` before and after the tests with no changes, ran both pack commands with no npm warnings, reproduced the four files above and passed the installed browser and CLI checks. The optional v6 checkout was absent in these isolated source directories.
+
+| Node | npm | Tests passed | Failed or skipped | Tarball bytes |
+| --- | --- | ---: | ---: | ---: |
+| 22.13.0 | 10.9.2 | 1,092 | 0 | 159,613 |
+| 24.24.0 | 11.21.3 | 1,092 | 0 | 159,613 |
+| 26.15.0 | 11.21.3 | 1,092 | 0 | 159,613 |
 
 The [input check](../scripts/check-input.mjs) uses five generated HTML lessons at 960, 390 and 320 CSS pixels in each browser. It sends keyboard events to the rectangle slider, drags a triangle vertex and the initial point of the Lorenz system during playback, orbits the torus and opens each visible proof reason. It records the final pointer event separately because some browser drivers round its position to an integer pixel. To repeat the check on a trusted extraction of the signed-off lesson set, pass its directory after the engine name.
 

@@ -242,3 +242,16 @@ In each direction I sought to all 601 positions at 120 samples per second, inclu
 At time zero the stroke is absent. The glow appears only in the interior of its cue. The script checks those counts, the presence of a glow filter and equality on reverse seeks. SVG coordinates round to the nearest thousandth of a pixel. The numerical differences are rounded up. This measures serialized geometry before rasterization, independently of playback throughput.
 
 A separate case draws two finite cubic approximations to the branches of a clipped reciprocal. The clock changes branches at 2.56895728555 seconds. The first stroke remains in place as the second one starts. No line joins them. At 1,202 positions the largest endpoint difference from the reference was below 0.000682 px for the SVG and below 0.00000000012 px for `drawBranches`.
+
+## Positions in the exported images
+
+I used the [installed CLI](../../scripts/check-raster-ink.mjs) to generate four sequences of 1920 × 1080 PNGs of the [ruler example](../../examples/uniform.mjs). Each ran for four seconds. A fresh export at 60 fps matched every even frame of the 120 fps sequence byte for byte in each theme. The comparison covered 480 pairs. All 480 images in each faster sequence had distinct SHA-256 hashes.
+
+I decoded the faster sequences to RGB and measured the coral marker by its colour, without accessing the player. The weight of a pixel was the positive part of red minus green minus 12 on a scale of 0 to 255. I took the weighted mean of the pixel centres across the plot, then divided by two to obtain CSS coordinates. Antialiasing and the colour of the line underneath the marker affect this measurement. The reference point came from the [analytic distance formula](../../docs/MOTION.md#a-ruler-for-the-pen). The table gives position differences in CSS pixels rounded to five decimals.
+
+| Theme | Mean | p95 | Maximum | Frame at maximum | Largest near a corner |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Obsidian Cinema | 0.01302 | 0.02905 | 0.04035 | 339 | 0.01654 |
+| Warm Monograph | 0.01456 | 0.02898 | 0.03829 | 314 | 0.01885 |
+
+I checked frames 111–113 and 367–369 for the two right angles. The target travel per frame was 2.25 CSS px. The shortest and longest measured straight-line distances between consecutive centres across both runs were 2.205 and 2.306 CSS px. The [full measurements](pass-17-raster-ink.json) include the centroids, errors, PNG digests, audit results, package hash and example hash. These tests measure the rendered positions at specified times. They omit video compression and display timing.

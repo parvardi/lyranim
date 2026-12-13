@@ -385,3 +385,11 @@ I ran `scripts/check-browsers.mjs` and `scripts/check-input.mjs` in Chromium, Fi
 The [v1 comparison](../scripts/check-v1.mjs) passed for 16 entry points, 428 exports, 122 types, 26 tapes and 300 browser frames. I ran `npm run bridge` in read-only mode against the three catalogues and 44 chapters. It checked 3,097 cue positions in each direction with zero issues. The [additional browser comparison](../scripts/check-bridge-embed.mjs) covered the installed adapter and standalone script in the same three engines. Across 264 chapter loads, 37,164 cue snapshots and 540 slider steps there were no reported layout or math failures.
 
 The [ink measurements](performance/pass-17-ink.json) put the largest SVG deviation below 0.000703 px on the six reference routes. The [Chromium trace](performance/pass-17-compositor.txt) covered 3,840 updates of eight math transforms. I counted 39 composited layers across those examples and no layout or paint events during the measured intervals.
+
+### Looking at the pen in consecutive 120 fps images
+
+I made a [separate drawing](../examples/uniform.mjs) with the same length between tick marks on an arch and its two horizontal approaches. In the first 24-frame sheet the thin unpainted guide was hard to see on the cream page. I switched to a brighter, dashed line. With the dash pattern I could also distinguish the sections before and after the pen on a small screen. Both versions passed the two-theme audit at 962 positions.
+
+![Consecutive images around the first corner, the summit and the second corner in each theme](../docs/ink-detail.png)
+
+I checked the frames on either side of both right angles and the summit. The marker cleared the corner cleanly. At the summit it covered the middle of the long tick and left the two ends showing. The glow followed the marker on the dark background. I compared all 960 measured marker centres with the [analytic construction](../docs/MOTION.md#a-ruler-for-the-pen). The largest difference was under 0.041 CSS px, including the effect of rasterization. The [two slower renders](performance/README.md#positions-in-the-exported-images) matched the corresponding faster images in all 480 comparisons.
