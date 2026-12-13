@@ -1,28 +1,9 @@
-import katex, { type KatexOptions } from "katex"
+import { type Node, parseMath, markGroups } from "./syntax.js"
 import { type XY, clamp, lerp, dist } from "../math.js"
 import { smooth } from "../easing.js"
 import { type Effect, type TextItem, arcMix } from "../tape.js"
-import { checkedOptions, instrument, typeset, copyTex, terms } from "./typeset.js"
+import { checkedOptions, typeset, copyTex, terms } from "./typeset.js"
 
-// KaTeX 0.19.1 exposes a syntax tree with source ranges. Only rewrite ranges
-// in the original lexer, never offsets in expanded macro definitions.
-type Node = {
-  type: string
-  mode?: string
-  text?: string
-  name?: string
-  label?: string
-  font?: string
-  family?: string
-  loc?: { lexer: { input: string }; start: number; end: number }
-  body?: Node | Node[] | Node[][]
-  base?: Node
-  sub?: Node
-  sup?: Node
-  numer?: Node
-  denom?: Node
-  index?: Node
-}
 type Token = { id: string; key: string; start: number; end: number; wrap: string }
 type Group = { key: string; indices: number[] }
 type Match = Extract<Effect, { kind: "match" }>
@@ -30,12 +11,9 @@ export function texTree(source: string, macros: Record<string, string> = {}) {
   const settings = checkedOptions(source, macros)
   const tokens: Token[] = [],
     groups: Group[] = []
-  if (instrument(source).includes("\\htmlId") && /[{}\\]/.test(source))
+  const tree = parseMath(source, settings)
+  if (source.includes("\\htmlId") || markGroups(source, tree) !== source)
     return { tokens, groups, marked: source }
-  const tree = (katex as unknown as { __parse(s: string, opts: KatexOptions): Node[] }).__parse(
-    source,
-    settings,
-  )
   function visit(n: Node | Node[], argument = false): string {
     // KaTeX arrays give us real rows. Keep the row as a subtree so two
     // occurrences of a letter in different rows retain their neighbours.

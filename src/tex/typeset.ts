@@ -1,48 +1,18 @@
 import katex, { type KatexOptions } from "katex"
+import { parseMath, markGroups } from "./syntax.js"
 import type { XY } from "../math.js"
 import { type Box } from "../layout/index.js"
 const forbidden =
   /\\(?:def|gdef|edef|xdef|let|futurelet|newcommand|renewcommand|providecommand|includegraphics|htmlStyle|htmlData|htmlClass|href|url|input|write|global|catcode|require|csname|verb|openout|read|usepackage)\b/i
 export function instrument(source: string) {
+  return markTex(source)
+}
+export function markTex(source: string, macros?: Record<string, string>) {
+  if (source.includes("{{"))
+    return markGroups(source, parseMath(source, checkedOptions(source, macros)))
+  if (/[\\{}]/.test(source)) return source
   let serial = 0
-  // Double braces are marks at formula level. Leave TeX's own nested argument groups intact.
-  let out = "",
-    depth = 0
-  const plain = !/[\\{}]/.test(source)
-  for (let i = 0; i < source.length; i++) {
-    const c = source[i]
-    if (c === "\\") {
-      out += c + (source[++i] ?? "")
-      continue
-    }
-    if (
-      !depth &&
-      source.startsWith("{{", i) &&
-      !/[a-zA-Z]$/.test(out.match(/\\[a-zA-Z]+$/)?.[0] ?? "")
-    ) {
-      let j = i + 2,
-        k = 0
-      for (; j < source.length; j++) {
-        if (source[j] === "\\") {
-          j++
-          continue
-        }
-        if (!k && source.startsWith("}}", j)) break
-        if (source[j] === "{") k++
-        if (source[j] === "}") k--
-      }
-      if (j >= source.length) throw Error("Unclosed token")
-      out += "\\htmlId{ly" + serial++ + "}{" + source.slice(i + 2, j) + "}"
-      i = j + 1
-      continue
-    }
-    if (c === "{") depth++
-    if (c === "}") depth--
-    if (plain && /[a-zA-Z0-9]/.test(c) && !["^", "_"].includes(source[i - 1]))
-      out += "\\htmlId{ly" + serial++ + "}{" + c + "}"
-    else out += c
-  }
-  return out
+  return source.replace(/(?<![\^_])[a-zA-Z0-9]/g, (c) => "\\htmlId{ly" + serial++ + "}{" + c + "}")
 }
 export function copyTex(source: string) {
   return source.replace(/\\htmlId\{[\w-]+\}/g, "")
@@ -81,7 +51,7 @@ export function checkedOptions(
 }
 export function markup(source: string, macros: Record<string, string> = {}, display = true) {
   const options = checkedOptions(source, macros, display)
-  return katex.renderToString(instrument(source), options)
+  return katex.renderToString(markTex(source, macros), options)
 }
 export function typeset(
   el: HTMLElement,

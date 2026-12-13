@@ -1,6 +1,6 @@
 import { type Barrier } from "../layout/index.js"
 import { reserveDot, reservePath } from "../layout/kinetic.js"
-import { type XY, clamp, add, lerp, mix } from "../math.js"
+import { type XY, add, lerp, mix } from "../math.js"
 import {
   type Primitive,
   type TextItem,
@@ -115,7 +115,9 @@ export function layoutInk(raw: Primitive[], t: number, state: State, docks: Map<
 }
 export function strokeAt(tape: LyranimTapeV1, s: Stroke, t: number) {
   const c = tape.cues?.find((c) => c.strokeId === s.id)
-  const k = c ? clamp((t * 1000 - c.tStartMs) / (c.tEndMs - c.tStartMs)) : 1
+  const from = (c?.tStartMs ?? 0) / 1000,
+    to = (c?.tEndMs ?? 0) / 1000
+  const k = !c || t >= to ? 1 : t <= from ? 0 : (t - from) / (to - from)
   if (!k || !s.points.length) return
   const points = s.points.map((p): XY => [p.localX, p.localY])
   return path(k === 1 ? points : measured({ points }).draw(k), {

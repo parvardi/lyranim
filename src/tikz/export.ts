@@ -34,7 +34,7 @@ import {
 import { type Dock, arrowShapes } from "../geometry/ink.js"
 import { cubicData } from "../geometry/arc-length.js"
 import { solve, boxAt } from "../layout/index.js"
-import { checkedOptions, instrument, copyTex, logicalBox, markup } from "../tex/typeset.js"
+import { checkedOptions, markTex, copyTex, logicalBox, markup } from "../tex/typeset.js"
 import { Cursor } from "./syntax.js"
 import { texTree } from "../tex/morph-v2.js"
 
@@ -86,9 +86,9 @@ export function macroDefinitions(macros: Record<string, string>) {
     return "\\providecommand{" + k + "}" + (n ? "[" + n + "]" : "") + "{" + v + "}"
   })
 }
-function marked(value: string, ids: string[]) {
+function marked(value: string, ids: string[], macros: Record<string, string>) {
   if (!ids.length) return copyTex(value)
-  return instrument(value).replace(/\\htmlId\{([\w-]+)\}/g, (_, id) =>
+  return markTex(value, macros).replace(/\\htmlId\{([\w-]+)\}/g, (_, id) =>
     ids.includes(id) ? "\\cancel" : "",
   )
 }
@@ -293,7 +293,7 @@ class Picture {
       const tree = texTree(v, this.macros)
       const map = new Map(tree.tokens.map((p) => [p.id, v.slice(p.start, p.end)]))
       if (map.size) return map
-      const code = instrument(v)
+      const code = markTex(v, this.macros)
       for (const m of code.matchAll(/\\htmlId\{([\w-]+)\}\{/g)) {
         const start = m.index! + m[0].length
         let d = 1,
@@ -412,6 +412,7 @@ class Picture {
           ? marked(
               el.dataset.transition ? el.dataset.latex! : (el.dataset.formula ?? item.value),
               ids,
+              this.macros,
             )
           : item.value
       this.label({
@@ -484,7 +485,7 @@ class Picture {
         labels.push({
           at: add(item.at, offset),
           item,
-          value: item.kind === "tex" ? marked(value, ids) : value,
+          value: item.kind === "tex" ? marked(value, ids, this.macros) : value,
           size,
           alpha,
           width: w,
@@ -566,7 +567,8 @@ class Picture {
         const term = (id: string) =>
           labels.find(
             (l) =>
-              l.item.kind === "tex" && instrument(l.item.value).includes("\\htmlId{" + id + "}"),
+              l.item.kind === "tex" &&
+              markTex(l.item.value, this.macros).includes("\\htmlId{" + id + "}"),
           )
         const a = term(p.from),
           b = term(p.to)

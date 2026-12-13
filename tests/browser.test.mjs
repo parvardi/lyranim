@@ -512,3 +512,66 @@ for (const index of [21, 22, 24])
     assert.ok(declarations.every((row) => row.endsWith("%")))
     assert.match(source, /\\end\{tikzpicture\}%\n\}\\par/)
   })
+
+test("v6 • zero-duration ink appears atomically on the exact millisecond", async () => {
+  const t = tape(L.tex("n"))
+  t.cues = [
+    {
+      blockId: "main",
+      action: "draw_anchored_stroke",
+      strokeId: "ink",
+      tStartMs: 1001,
+      tEndMs: 1001,
+    },
+  ]
+  t.strokes = [
+    {
+      id: "ink",
+      blockId: "main",
+      color: "#ffffff",
+      width: 2,
+      points: [
+        { localX: 88, localY: 50 },
+        { localX: 180, localY: 50 },
+      ],
+    },
+  ]
+  await show(t)
+  const poses = await page.evaluate(() =>
+    [1, 1.001, 2, 1.001, 0.999].map((t) => {
+      p.seek(t)
+      return p.root.querySelector(".ly-notes path")?.getAttribute("d") ?? null
+    }),
+  )
+  const ink = "M88 50L180 50"
+  assert.deepEqual(poses, [null, ink, ink, ink, null])
+})
+
+test("v6 • narration is inert text with a narrow, trusted math surface", async () => {
+  const t = {
+    version: 6,
+    title: "Formula",
+    chapterId: "v",
+    source: "https://example.org",
+    viewport: { width: 960 },
+    durationMs: 2000,
+    blocks: [{ id: "b", title: "Title", kind: "text", height: 300, text: "Test" }],
+    timeline: [
+      {
+        action: "reveal_block",
+        blockId: "b",
+        tStartMs: 0,
+        tEndMs: 2000,
+        narrationText: "<img src=no> $x$ and $\\href{https://example.org}{y}$.",
+      },
+    ],
+    continuity: { macros: {}, colors: {} },
+    strokes: [],
+  }
+  await show(t, { controls: true, captions: true })
+  const line = page.locator(".ly-caption")
+  assert.match(await line.textContent(), /^<img src=no>/)
+  assert.equal(await line.locator("img, a").count(), 0)
+  assert.equal(await line.locator(".katex").count(), 1)
+  assert.equal(await line.locator("[data-broken]").count(), 1)
+})

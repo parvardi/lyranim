@@ -78,7 +78,7 @@ export function attr(el: Element, attrs: Record<string, string | number>) {
     if (el.getAttribute(k) !== s) el.setAttribute(k, s)
   }
 }
-function rich(el: HTMLElement, value: string, macros: Record<string, string>) {
+export function rich(el: HTMLElement, value: string, macros: Record<string, string>) {
   value.split(/\$([^$]+)\$/g).forEach((s, i) => {
     if (i % 2) typeset(html("span", "", el), s, macros, false)
     else el.append(s)

@@ -13,7 +13,7 @@ import {
 } from "../tape.js"
 import { adaptTape, type LyranVectorTapeV6 } from "../adapters/lyran-ai-v6.js"
 import { state, modelValue, canOrbit } from "../models.js"
-import { Frame, html, svg, arrowHead, reasons } from "./frame.js"
+import { Frame, html, svg, arrowHead, reasons, rich } from "./frame.js"
 import { download, worksheet } from "./worksheet.js"
 import { typeset } from "../tex/index.js"
 export type { FrameOptions } from "./still.js"
@@ -320,7 +320,8 @@ export function player(
     }
     arrows.replaceChildren()
     if (tape.cues) {
-      const cues = tape.cues.filter((c) => c.tStartMs <= time * 1000 && time * 1000 < c.tEndMs)
+      // Use the same conversion as seeking. 1.001 * 1000 rounds below 1001.
+      const cues = tape.cues.filter((c) => c.tStartMs / 1000 <= time && time < c.tEndMs / 1000)
       const ids = cues.flatMap((c) => c.termIds ?? [])
       for (const el of page.querySelectorAll<HTMLElement>("[data-term]"))
         el.classList.toggle("ly-focus", ids.includes(el.dataset.term!))
@@ -371,13 +372,16 @@ export function player(
           })
         }
       }
-      const cue = cues.find((c) => c.subtitleTex || c.narrationText)
+      // V6 action captions interrupt the block introduction, then return to it.
+      const cue = cues.findLast((c) => c.subtitleTex || c.narrationText)
       caption.hidden = !controls || !captions || !cue
       // A selection in a subtitle must survive both replay and a pause.
       if (!caption.hidden && cue && currentCaption !== cue) {
         caption.replaceChildren()
-        if (cue.subtitleTex)
-          typeset(html("span", "", caption), cue.subtitleTex, frames.get(index)?.macros, false)
+        const macros = frames.get(index)!.macros
+        if (cue.subtitleTex) typeset(html("span", "", caption), cue.subtitleTex, macros, false)
+        else if (tape.blocks[index].items.some((item) => item.kind === "legacy"))
+          rich(caption, cue.narrationText!, macros)
         else caption.textContent = cue.narrationText!
         currentCaption = cue
       }

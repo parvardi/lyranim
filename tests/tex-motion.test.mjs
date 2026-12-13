@@ -578,3 +578,52 @@ for (const [name, a, b, ids] of groupCases) {
     if (a.startsWith("\\begin")) assert.ok(result.fences > 0)
   })
 }
+
+for (const [name, expr, keys] of [
+  ["double-braced denominator", "\\frac{p}{{q}}", "pq"],
+  ["expression in a nested denominator", "\\frac{p}{{x}+{y}}", "px+y"],
+  ["binomial arguments", "\\binom{{a}}{{b}}", "ab"],
+  ["root after whitespace", "\\sqrt {{x}}", "x"],
+  ["braced scripts", "a_{{i}}^{{j}}", "aij"],
+  ["outer sum of grouped terms", "{{x}+{y}}", "x+y"],
+]) {
+  test("TeX arguments • " + name, () => {
+    assert.equal(L.instrument(expr), expr)
+    const { tokens, marked } = L.texTree(expr)
+    assert.equal(tokens.map((p) => p.key).join(""), keys)
+    assert.equal((L.markup(marked).match(/id="ly/g) ?? []).length, keys.length)
+  })
+}
+test("TeX arguments • deliberate marks around a whole fraction and a scripted base", () => {
+  assert.equal(
+    L.instrument("{{\\frac{1}{{x}}}}^2+\\left({{y}}\\right)"),
+    "\\htmlId{ly0}{\\frac{1}{{x}}}^2+\\left(\\htmlId{ly1}{y}\\right)",
+  )
+})
+test("TeX arguments • a macro inside a mark resolves with the active continuity", () => {
+  const input = "\\frac{a}{{b}}+{{\\mySum}}"
+  const markup = L.markup(input, { "\\mySum": "x+y" })
+  assert.match(markup, /mfrac/)
+  assert.equal((markup.match(/id="ly/g) ?? []).length, 1)
+  assert.throws(() => L.markup(input, { "\\mySum": "\\href{https://example.com}{x}" }))
+})
+test("GPU • nested denominators remain separate terms in a selective transfer", async () => {
+  const from = "\\frac{a}{{b+c}}=d"
+  await show(scene(from, "a=(b+c)d"))
+  const counts = await page.evaluate(() =>
+    [0, 2.5, 5, 2.5, 0].map((t) => {
+      p.seek(t)
+      if (p.root.querySelector("[data-broken]")) throw Error("Invalid nested fraction")
+      return [
+        p.root.querySelectorAll("[data-flip]").length,
+        p.root.querySelector(".ly-type")?.dataset.latex,
+      ]
+    }),
+  )
+  assert.deepEqual(
+    counts.map(([n]) => n),
+    [0, 6, 0, 6, 0],
+  )
+  assert.equal(counts[0][1], from)
+  assert.equal(counts[4][1], from)
+})

@@ -521,3 +521,94 @@ test("Embed • the host may use its own host, input and pending properties", as
     await p.close()
   }
 })
+
+test("Embed • the most recent action takes over a long introduction at the exact millisecond", async () => {
+  const p = await page("<lyranim-player captions></lyranim-player>")
+  const frames = await p.evaluate(async (t) => {
+    const el = document.querySelector("lyranim-player")
+    el.tape = {
+      ...t,
+      cues: [
+        {
+          blockId: "scene",
+          action: "reveal_block",
+          tStartMs: 0,
+          tEndMs: 4000,
+          narrationText: "Read the diagram",
+        },
+        {
+          blockId: "scene",
+          action: "highlight_terms",
+          tStartMs: 1001,
+          tEndMs: 2002,
+          subtitleTex: "\\beta",
+        },
+        {
+          blockId: "scene",
+          action: "highlight_terms",
+          tStartMs: 1500,
+          tEndMs: 1700,
+          subtitleTex: "\\alpha",
+        },
+      ],
+    }
+    const player = await el.ready
+    const line = player.root.querySelector(".ly-caption")
+    return [0, 1000.99, 1001, 1550, 1700, 2002, 1701, 1500, 1499, 1001, 1000, 4000].map((ms) => {
+      player.seek(ms / 1000)
+      return line.hidden
+        ? null
+        : (line.querySelector("[data-latex]")?.dataset.latex ?? line.textContent)
+    })
+  }, data)
+  const n = "Read the diagram",
+    b = "\\beta",
+    a = "\\alpha"
+  assert.deepEqual(frames, [n, n, b, a, b, n, b, a, b, b, n, null])
+  await p.close()
+})
+
+test("Embed • v6 captions preserve inline mathematics and restore narration after a transfer", async () => {
+  const p = await page('<lyranim-player mode="scroll" captions></lyranim-player>')
+  const result = await p.evaluate(async () => {
+    const el = document.querySelector("lyranim-player")
+    el.tape = {
+      version: 6,
+      viewport: { width: 960 },
+      source: "https://example.org/lesson",
+      chapterId: "chapter",
+      title: "Ledger",
+      durationMs: 3900,
+      blocks: [{ id: "s", kind: "text", height: 540, title: "Equivalence", text: "Two forms" }],
+      continuity: { macros: { "\\xx": "x^2" }, colors: {} },
+      strokes: [],
+      timeline: [
+        {
+          blockId: "s",
+          action: "reveal_block",
+          tStartMs: 0,
+          tEndMs: 3900,
+          narrationText: "Compare $\\xx$ and $x\\cdot x$.",
+        },
+        {
+          blockId: "s",
+          action: "highlight_terms",
+          tStartMs: 1001,
+          tEndMs: 2002,
+          subtitleTex: "\\htmlId{expr}{\\xx}=x\\cdot x",
+        },
+      ],
+    }
+    const player = await el.ready
+    const line = player.root.querySelector(".ly-caption")
+    return [0, 1.001, 1.8, 2.002, 1.002, 0].map((t) => {
+      player.seek(t)
+      if (line.querySelector("[data-broken]")) throw Error("Broken caption")
+      return [...line.querySelectorAll("[data-latex]")].map((el) => el.dataset.latex)
+    })
+  })
+  const n = ["\\xx", "x\\cdot x"],
+    s = ["{\\xx}=x\\cdot x"]
+  assert.deepEqual(result, [n, s, s, n, s, n])
+  await p.close()
+})
