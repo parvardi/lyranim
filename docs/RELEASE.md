@@ -89,7 +89,12 @@ node scripts/check-transitions.mjs
 node scripts/check-tiles.mjs
 node scripts/release-assets.mjs output/v2/release current
 (cd output/v2/release && shasum -a 256 -c SHA256SUMS)
+node scripts/check-site.mjs chromium output/v2/release
+node scripts/check-site.mjs firefox output/v2/release
+node scripts/check-site.mjs webkit output/v2/release
 ```
+
+The [static site check](../scripts/check-site.mjs) serves the release's two-line embed in a nested directory on loopback. Use your own build or a verified download. The browser requests only the page, `lyranim-embed.global.js` and `lyranim-demo.json`. The test exercises forward and reverse seeks, slider input and reset at 960, 390 and 320 CSS pixels. In Chromium it also compares frame 492 with the cover.
 
 The clean rebuild checks the committed Git tree with the offline npm cache. It regenerates the package, global script, standalone gallery and reference. Run it from a clean checkout of the release on the same platform and toolchain. It compares all four files by SHA-256. The optional `--review current` also regenerates and compares 1,178 render and measurement files, verifies the thumbnail sheet, exercises the offline review and checks the positions of strokes against independent arc-length bounds. Use the same name as in `LYRANIM_PASS` above.
 
