@@ -1,3 +1,4 @@
+import { smooth } from "../easing.js"
 import { fieldProgress } from "../science/visuals.js"
 import { fieldColors } from "../science/fields.js"
 import {
@@ -390,7 +391,7 @@ export class Frame {
     this.#ballFills.set(color, paint)
     return paint
   }
-  #paint(pts: XY[], item: Path, k: number, alpha: number, color: string, id?: string) {
+  #paint(pts: XY[], item: Path, k: number, alpha: number, color: string, id?: string, pulse = 0) {
     if (pts.length < 2 || alpha <= 0 || k <= 0) return
     const geometry = k < 1 ? drawnPath({ ...item, points: pts }, k) : item
     const visible = k < 1 ? geometry.points : pts
@@ -429,7 +430,20 @@ export class Frame {
       "stroke-width": width,
       opacity: alpha,
       "stroke-dasharray": item.dash ?? "none",
-      filter: item.glow && this.theme === "obsidian-cinema" ? "url(#" + this.uid + ")" : "none",
+      // Temporary emphasis follows the pulse, including its fade back to rest.
+      filter:
+        this.theme !== "obsidian-cinema"
+          ? "none"
+          : item.glow
+            ? "url(#" + this.uid + ")"
+            : pulse > 0
+              ? "drop-shadow(0 0 5px " +
+                color +
+                Math.round(255 * pulse)
+                  .toString(16)
+                  .padStart(2, "0") +
+                ")"
+              : "none",
     }
     for (const key in attrs)
       if (attrs[key] !== slot.attrs[key]) el.setAttribute(key, String(attrs[key]))
@@ -460,10 +474,27 @@ export class Frame {
       )
         this.#pathsClipped.push("path " + this.#used)
     }
-    if (k < 1 && width > 0)
-      this.#disc(visible.at(-1)!, Math.max(2, width * 1.25), item.color ?? "ink", alpha, true)
+    if (k < 1 && width > 0) {
+      // Taper only the light. The point uses the very same length as the ink.
+      const light = smooth(Math.min(1, 32 * k, 32 * (1 - k)))
+      this.#disc(
+        visible.at(-1)!,
+        Math.max(2, width * 1.25),
+        item.color ?? "ink",
+        alpha * light,
+        true,
+      )
+    }
   }
-  #disc(at: XY, r: number, color: Color, alpha: number, glow?: boolean, id?: string) {
+  #disc(
+    at: XY,
+    r: number,
+    color: Color,
+    alpha: number,
+    glow?: boolean,
+    id?: string,
+    pulse?: number,
+  ) {
     this.#paint(
       arc(at, r, 0, Math.PI * 2, 24),
       { kind: "path", points: [], fill: color, width: 0, glow, closed: true },
@@ -471,6 +502,7 @@ export class Frame {
       alpha,
       resolve(this.theme, color),
       id,
+      pulse,
     )
   }
   // Measure all reachable label faces at mount, including text revealed
@@ -605,7 +637,13 @@ export class Frame {
       this.#span = item.sourceSpan ?? block.items[this.#sourceIndex].sourceSpan
       // A generated facet already has its final geometry for this pose.
       // Bypass effect and layer allocation only for a single complete path.
-      if (item.kind === "path" && !item.effects?.length && !item.dock && !item.arrow) {
+      if (
+        item.kind === "path" &&
+        !item.effects?.length &&
+        !item.dock &&
+        !item.arrow &&
+        !(item.fill && item.glow)
+      ) {
         const alpha = item.opacity ?? 1
         if (alpha > 0) this.#paint(item.points, item, 1, alpha, resolve(theme, item.color))
         continue
@@ -622,16 +660,17 @@ export class Frame {
           (item.radius ?? 5) * (1 + pulse * 0.45) * draw,
           item.color ?? "ink",
           alpha,
-          item.glow || pulse > 0.1,
+          item.glow,
           item.draggable ? item.id : undefined,
+          pulse,
         )
       } else if (item.kind === "path") {
         for (const q of pathsAt(item, t)) {
           const p = positionedPath(q, offset, docks)
           paintLayers(
-            pulse ? { ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse), glow: true } : p,
+            pulse ? { ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse) } : p,
             draw,
-            (q, k) => this.#paint(q.points, q, k, alpha, color),
+            (q, k) => this.#paint(q.points, q, k, alpha, color, undefined, pulse),
           )
         }
       } else if (item.kind === "arrow")

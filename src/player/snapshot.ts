@@ -81,9 +81,11 @@ export function positionedPath(q: Path, offset: XY, docks: Map<string, Dock>) {
 /** A partial closed stroke has no closing chord. Fade the complete
  * silhouette independently so SVG and TikZ never invent that edge.
  * Retain its filter throughout the reveal. Switching the glow on when
- * the stroke closes would brighten every interior pixel at once. */
+ * the stroke closes would brighten every interior pixel at once.
+ * Keep the layers independent at rest too, since blur after merging
+ * differs from merging two blurred strokes, especially below unit alpha. */
 export function paintLayers(p: Path, k: number, paint: (q: Path, draw: number) => void) {
-  if (p.fill && k > 0 && (k < 1 || p.arrow)) {
+  if (p.fill && k > 0 && (k < 1 || p.arrow || p.glow)) {
     paint(
       {
         ...p,
@@ -94,7 +96,7 @@ export function paintLayers(p: Path, k: number, paint: (q: Path, draw: number) =
       1,
     )
     if (p.width === 0) return
-    p = { ...p, fill: undefined }
+    p = { ...p, fill: undefined, ball: undefined }
   }
   if (!p.arrow || p.points.length < 2 || k <= 0) return paint(p, k)
   const { shaft, heads, width } = arrowGeometry(

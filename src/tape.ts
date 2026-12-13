@@ -250,7 +250,9 @@ export function atTime(item: Primitive, t: number) {
         alpha *= 1 - clamp(k)
         break
       case "indicate":
-        if (t >= e.start && t <= e.start + e.duration) pulse = Math.sin(Math.PI * k)
+        // Evaluate about the nearer endpoint so the final pulse is exactly zero.
+        if (t >= e.start && t <= e.start + e.duration)
+          pulse = Math.sin(Math.PI * Math.min(k, 1 - k))
         break
       case "along":
         if (t >= e.start) offset = sub(measured(e.route).pointAt(k), origin)

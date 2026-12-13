@@ -706,3 +706,148 @@ for (const [name, scene, seconds] of [
     assert.ok(before.equals(complete), "The wash changed brightness on the closing frame")
     assert.ok((await sample(seconds - 1 / 60)).equals(complete), "Reverse playback flashed")
   })
+
+for (const theme of ["obsidian-cinema", "warm-monograph"]) {
+  test("Motion • the pen tapers without shifting its arc clock in " + theme, async () => {
+    const item = {
+      ...straight,
+      width: 5,
+      opacity: 0.75,
+      effects: [{ kind: "create", start: 0, duration: 5, ease: "linear" }],
+    }
+    await show({ ...tape(item), theme })
+    const result = await page.evaluate(() => {
+      const row = []
+      for (const t of [0, 0.01, 0.05, 0.1, 0.5, 2.5, 4.5, 4.9, 4.95, 4.99, 5, 4.95, 0.05]) {
+        p.seek(t)
+        const [ink, tip] = document.querySelectorAll(".ly-frame > svg > path")
+        const n = (el) =>
+          el
+            .getAttribute("d")
+            .match(/-?\d+(?:\.\d+)?/g)
+            .map(Number)
+        const pts = tip ? n(tip) : []
+        row.push({
+          t,
+          x: ink ? n(ink).at(-2) : null,
+          center: tip ? (pts[0] + pts[24]) / 2 : null,
+          opacity: tip ? Number(tip.getAttribute("opacity")) : 0,
+        })
+      }
+      return row
+    })
+    const alpha = result.map((r) => r.opacity)
+    assert.deepEqual([alpha[0], alpha[4], alpha[5], alpha[6], alpha[10]], [0, 0.75, 0.75, 0.75, 0])
+    for (let i = 1; i <= 4; i++) {
+      assert.ok(alpha[i] > alpha[i - 1] && Math.abs(alpha[i] - alpha[10 - i]) < 1e-10)
+    }
+    assert.ok(alpha[1] < 0.02)
+    assert.deepEqual(result[11], result[8])
+    assert.deepEqual(result[12], result[2])
+    for (const { t, x, center } of result) {
+      const expected = 50 + (830 * t) / 5
+      if (t > 0) assert.ok(Math.abs(x - expected) < 0.001)
+      if (t > 0 && t < 5) assert.ok(Math.abs(center - expected) < 0.001)
+    }
+  })
+}
+test("Motion • glowing filled strokes keep their edge filter at rest", async () => {
+  const style = {
+    closed: true,
+    fill: "cyan",
+    fillOpacity: 0.25,
+    opacity: 0.72,
+    color: "amber",
+    width: 6,
+    glow: true,
+  }
+  const tri = L.path(
+    [
+      [125, 310],
+      [515, 310],
+      [255, 150],
+    ],
+    style,
+  )
+  const replay = async (effects) => {
+    await show({ ...tape({ ...tri, effects }), theme: "obsidian-cinema" })
+    const edge = async (seconds) => {
+      await page.evaluate((t) => p.seek(t), seconds)
+      return page.screenshot({ clip: { x: 255, y: 280, width: 80, height: 55 } })
+    }
+    const near = await edge(2 - 1 / 120)
+    const end = await edge(2)
+    assert.ok(near.equals(end), "Already painted edge changed on closure")
+    return end
+  }
+  const settled = await replay([{ kind: "create", start: 0, duration: 2, ease: "smooth" }])
+  assert.ok((await replay()).equals(settled), "A static fill and a finished one should look alike")
+})
+
+test("Motion • a shaded sphere keeps one radial wash as the rim grows", async () => {
+  const ring = L.ring([245, 250], 105, {
+    fill: "emerald",
+    color: "cyan",
+    width: 4,
+    ball: true,
+    glow: true,
+    effects: [{ kind: "create", start: 0, duration: 2, ease: "linear" }],
+  })
+  await show(tape(ring))
+  const states = await page.evaluate(() =>
+    [1, 2, 1].map((t) => {
+      p.seek(t)
+      const svg = p.root.querySelector(".ly-frame > svg")
+      const [wash, edge] = svg.querySelectorAll("path[data-item]")
+      return [
+        svg.querySelectorAll("radialGradient").length,
+        wash.dataset.ball,
+        wash.getAttribute("fill"),
+        edge.getAttribute("fill"),
+        edge.dataset.ball,
+      ]
+    }),
+  )
+  for (const [count, ball, gradient, rim, rimColor] of states) {
+    assert.equal(count, 1)
+    assert.ok(ball)
+    assert.match(gradient, /^url\(#/)
+    assert.equal(rim, "none")
+    assert.equal(rimColor, undefined)
+  }
+  assert.deepEqual(states[0], states[2])
+})
+
+test("Motion • indicating an object returns to unlit ink at both ends", async () => {
+  const effects = [{ kind: "indicate", start: 1, duration: 2, ease: "linear" }]
+  const arc = L.ring([360, 230], 90, {
+    color: "amber",
+    fill: "cyan",
+    fillOpacity: 0.2,
+    width: 4,
+    effects,
+  })
+  const dot = L.dotAt([550, 330], { color: "violet", radius: 9, effects })
+  assert.equal(L.atTime(arc, 3).pulse, 0)
+  await show({ ...tape(arc, dot), theme: "obsidian-cinema" })
+  const states = await page.evaluate(() =>
+    [0, 1, 1.01, 1.1, 1.5, 2, 2.5, 2.9, 2.99, 3, 3.02, 1].map((t) => {
+      p.seek(t)
+      return [...p.root.querySelectorAll(".ly-frame > svg > path")].map((el) => [
+        el.getAttribute("d"),
+        el.getAttribute("stroke-width"),
+        getComputedStyle(el).filter,
+      ])
+    }),
+  )
+  for (const i of [1, 9, 10, 11]) assert.deepEqual(states[i], states[0])
+  assert.deepEqual(
+    states[0].map((item) => item[2]),
+    ["none", "none"],
+  )
+  for (let i = 2; i < 5; i++) assert.deepEqual(states[i], states[10 - i])
+  for (let k = 0; k < 2; k++) {
+    const filters = states.slice(1, 6).map((s) => s[k][2])
+    assert.equal(new Set(filters).size, 5)
+  }
+})
