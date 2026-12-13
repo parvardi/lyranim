@@ -8,6 +8,8 @@ npm run benchmark -- --gallery --both-themes
 npm run benchmark:studio
 ```
 
+See the release measurements for the [player](#pass-16-on-the-release-package) and [Studio](#pass-16-in-studio). Earlier results below show how timings changed during development.
+
 ## Player
 
 The tests keep 240 callbacks per workload after 20 warm-ups. They measure the time between successive animation callbacks and the synchronous handler cost. The default run is paced at about 60 Hz. The uncapped run disables frame pacing to measure available computation and compositing time on this host. Neither run measures the refresh rate of another screen.
@@ -56,6 +58,30 @@ The [interaction runs](pass-15-interactions.txt) used the same pacing settings a
 | Drag during playback | 17.6 ms | 1.6 ms | 0.2 ms |
 | Slider during playback | 16.9 ms | 0.4 ms | Below timer resolution |
 | Fraction transform | 18.3 ms | 0.3 ms | 0.1 ms |
+
+### Pass 16 on the release package
+
+The engine in this pass is `383ea83`. I ran the [interactions](pass-16-interactions-a.txt) and [all studies](pass-16-studies-a.txt), checked the editor and profiled the two heaviest surfaces. I then repeated the [interactions](pass-16-interactions-b.txt) and the [full gallery sweep](pass-16-studies-b.txt). Both sweeps used the same player bytes, warm-ups, controls and sample counts, with the movie jobs stopped. Each contains 17,280 uncapped intervals.
+
+| 72 study and theme pairs | Lowest mean rate | Highest p95 interval | Highest p95 handler | Pairs meeting all three targets |
+| --- | ---: | ---: | ---: | ---: |
+| First | 185.50 per second | 9.4 ms | 5.1 ms | 69 |
+| Repeat | 199.22 per second | 6.4 ms | 3.3 ms | 72 |
+
+On the first run the interval p95 exceeded 8 ms for the torus in Obsidian Cinema (8.6 ms) and for the saddle (8.7 ms) and torus (9.4 ms) in Warm Monograph. On the repeat the light torus had the longest p95 interval. The largest handler p95 was for the light wave field. The one-minute load averages near the end of the two runs were 16.14 and 17.15. The measurements establish variability on the same machine. They do not isolate its cause.
+
+Both sets of interaction tests passed. On the repeat the display-paced rates were between 59.98 and 60.01 callbacks per second.
+
+| Interaction | First uncapped p95 | Repeat uncapped p95 | Repeat handler p95, uncapped | Repeat p95 at default pacing |
+| --- | ---: | ---: | ---: | ---: |
+| Triangle redraw | 5.3 ms | 3.0 ms | 1.4 ms | 18.5 ms |
+| Drag during playback | 3.5 ms | 2.3 ms | 0.3 ms | 18.5 ms |
+| Slider during playback | 1.0 ms | 0.6 ms | 0.1 ms | 17.3 ms |
+| Fraction transform | 0.5 ms | 0.3 ms | 0.1 ms | 18.2 ms |
+
+To investigate those three long p95 intervals, I used the [surface diagnostic](../../scripts/check-surface-cost.mjs) on 21 and 22 with 31 for comparison. It collects Chrome timeline events over 240 seeks, then stops tracing and measures six blocks of 60 calls to each function. The timed functions overlap. For example, seeking to a new torus pose includes computing the visibility of the winding. Adding their times would count some work twice.
+
+The [first trace](pass-16-surfaces.txt) ended with 628 path elements for the saddle and 508 for the torus. In Warm Monograph the mean time attributed to Paint events was 0.365 and 0.330 ms per frame, respectively. In the separate function timings, the median of the last five blocks for the light torus was 2.045 ms per seek, 0.278 ms to project and sort the mesh and 0.898 ms for the winding. The [second trace](pass-16-encoding.txt) ran while exporting movies. Its largest p95 interval was 7.7 ms on the dark torus. The traces include instrumentation overhead. The two complete sweeps above are the release measurements.
 
 ### Effect of host load
 
@@ -154,6 +180,19 @@ I loaded the compact and multiline versions of all 36 lessons from the installed
 | [Repeat](pass-15-multiline-b.txt) | 1.7 ms | 5.2 ms | 8.6 ms | 8.4 ms | 0 |
 
 The [first recording](pass-15-native-a.json) and [second recording](pass-15-native-b.json) include every sample, including the slow edit. These results support a p95 target for the stated edits. They cannot guarantee a maximum time on every keystroke.
+
+### Pass 16 in Studio
+
+I measured the [installed package](pass-16-installed.txt) and the [source checkout](pass-16-source.txt) with the same 100 changes per scenario. All 800 measured changes completed in under 25 ms. The two declaration tests sent 110 TypeScript transform requests each, including warm-ups. Editing the formula inside the string made no additional transform requests.
+
+| Edit | Installed p95 | Installed maximum | Source p95 | Source maximum |
+| --- | ---: | ---: | ---: | ---: |
+| TikZ | 3.5 ms | 3.9 ms | 4.1 ms | 5.2 ms |
+| TypeScript formula | 4.4 ms | 6.4 ms | 4.9 ms | 6.5 ms |
+| JSON | 2.7 ms | 3.2 ms | 2.7 ms | 3.6 ms |
+| TypeScript declaration | 7.6 ms | 8.7 ms | 6.2 ms | 6.6 ms |
+
+The [multiline run](pass-16-multiline.txt) used the 36 formatted lessons from the release. Across all 1,440 native changes the median was 1.9 ms, p95 was 5.1 ms and maximum was 10.3 ms. The highest individual p95 was 9.0 ms in the 7,051-line phase example. The [complete recording](pass-16-native.json) also contains the warm-ups. The compact and formatted files gave identical inspector results across 144 frames each. Each set included 12,087 rendered elements, 3,683 source selections and 288 mouse clicks on the artwork.
 
 ## Drawing by distance
 
