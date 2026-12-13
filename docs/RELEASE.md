@@ -91,6 +91,7 @@ node scripts/check-demo.mjs output/v2/release --chrome
 node scripts/check-replay.mjs output/v2/release
 node scripts/check-raster-ink.mjs output/v2/release
 node scripts/check-raster-ink.mjs output/v2/release --video
+node scripts/release-assets.mjs output/v2/release current --preflight
 node scripts/check-films.mjs output/v2/release
 node scripts/check-playback.mjs output/v2/release
 node scripts/check-transitions.mjs
@@ -123,6 +124,8 @@ The [ruler check](../scripts/check-raster-ink.mjs) generates PNGs at 120 and 60 
 The replay check captures all 600 frames twice in separate Chromium sessions, first through the explicit PNG option and then through the automatic fallback when the encoder is unavailable. It compares the SHA-256 hashes, the eight interactive screenshots and the [cover frame](cover.png) at 8.2 seconds. It also compares both movies against every lossless frame by index. The two PNG sequences matched in full on the release machine. The minimum decoded RGB SSIM over the ten seconds was 0.995761 for H.264 and 0.995216 for VP9. The render archive includes the frame hashes and both score sequences in `demo-replay.json`.
 
 Reproducibility here refers to captures with the same inputs, engine and browser environment. Lossy encoders can change pixels even for similar inputs. During development, two different builds had equal sampled PNGs and equal decoded WebM frames, while their last 51 decoded H.264 frames differed. For file identity, use the release checksums.
+
+The optional `--preflight` command checks that the tarball, browser bundle, lessons, editor measurements, examples and render inputs agree before the long film export starts. It leaves the output directory unchanged. The full archive command repeats these checks and also verifies every movie. If you kept several review passes, supply their names in chronological order in place of `current` in both commands. Only the last pass must match the published gallery. Earlier reviews retain their original results.
 
 The film check renders one scene at a time. A completed film can be reused only when the package, tape, telemetry and movie digests agree. Every rerun checks the video streams and decoded frames again. After a package change, use a fresh output tree.
 
