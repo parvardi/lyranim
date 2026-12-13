@@ -13,6 +13,8 @@ The animation format remains `LyranimTapeV1`. Version 2 retains the v1 entry poi
 | Web Component, React, standalone files and video | [Embedding](EMBED.md) |
 | Preserving Lyran.AI clips, source references and authored ink | [v6 adapter](BRIDGE.md) |
 
+Press Command-K or Control-K in Studio to search the installed signatures. The npm package keeps short inline notes. [Download the full reference](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-reference-2.0.0.txt) for the expanded declarations and their longer comments.
+
 ## Data flow
 
 A generator yields animation descriptions. `scene` assigns absolute times and clones each distinct object once per block. JSON authors can write the same [tape types](../src/tape.ts) directly. The player expands reactive models at the requested time, paints SVG, typesets HTML math, resolves measured boxes and draws dependencies. Scrubbing never integrates from the previous clock value.
