@@ -21,7 +21,11 @@ This is a data compiler for one picture, grid or axis per input. Arbitrary TeX c
 
 ## Reuse a construction in another coordinate system
 
-Names refer to positions in the picture. Inside a transformed scope, the compiler converts them back to the local axes for arithmetic, distances, angles, projections and elbows. The drawing transform then applies once. For example, this places two labels in order along the diameter even when the axis is reflected. The point `H` stays on the diameter when `P` is dragged.
+Names refer to positions in the picture. Inside a transformed scope, the compiler converts them back to the local axes for arithmetic, distances, angles, projections and elbows. The drawing transform then applies once. For example, this places two labels in order along the diameter even when the axis is reflected. Drag the gold point `P` across the diameter. The green dashed segment should stay perpendicular as its foot `H` follows the line.
+
+![Before and after moving P across the diameter, shown on light and dark paper](diameter.png)
+
+Paste this into Studio's TikZ pane, or compile the [standalone example](../examples/diameter.tex) with pdfLaTeX. The LaTeX version loads the `calc` and `intersections` libraries.
 
 ```tex
 \begin{tikzpicture}
@@ -33,9 +37,11 @@ Names refer to positions in the picture. Inside a transformed scope, the compile
     \draw[name path=diameter] (A) -- (B);
     \draw[name path=rim] (0,0) circle (2);
     \path[name intersections={of=rim and diameter,sort by=diameter,by={U,V}}];
-    \draw[dashed] (P) -- (H);
-    \node[above] at (U) {$u$};
-    \node[above] at (V) {$v$};
+    \draw[teal,thick,dashed] (P) -- (H);
+    \node[above left] at (P) {$P$};
+    \node[teal,below right] at (H) {$H$};
+    \node[above] at ($(U)!-3mm!(V)$) {$u$};
+    \node[below] at ($(V)!-3mm!(U)$) {$v$};
   \end{scope}
 \end{tikzpicture}
 ```

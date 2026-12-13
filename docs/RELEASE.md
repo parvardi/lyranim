@@ -48,6 +48,9 @@ npm run benchmark:studio
 node scripts/check-ink.mjs
 node scripts/check-compositor.mjs
 node scripts/check-tikz-coordinates.mjs
+node scripts/check-tikz-drag.mjs chromium
+node scripts/check-tikz-drag.mjs firefox
+node scripts/check-tikz-drag.mjs webkit
 npm run check:dev -- --built
 npm run check:dev -- --offline
 node scripts/check-contrast.mjs
@@ -61,6 +64,8 @@ node scripts/check-tex.mjs
 ```
 
 The executable at `scripts/cli.mjs` lets npm check the `bin` field on a fresh clone. The package exposes `lyranim/style.css` from the whitespace-compacted build in `dist/`. The browser suite compares every CSS rule with the source in cascade order. Run `npm run compile` before using the CLI directly from source. `npm test` and `npm pack` each include that compilation step.
+
+The [projection check](../scripts/check-tikz-drag.mjs) reads a complete TikZ document into the offline Web Component. In each theme it drags a point through a tilted diameter and back in 128 steps. It measures the rendered SVG endpoints, the distance of the foot from the diameter and the component of the dashed segment parallel to the diameter. The tolerance is 0.003 CSS px after coordinate rounding. Reports and contact sheets go to `output/v2/diameter/`.
 
 Run the [development server check](../CONTRIBUTING.md) separately. Run performance tests one at a time. The [motion guide](MOTION.md) explains callback timing and the continuous solver's assumptions. A fresh render establishes reference PNGs for the same machine. Different font installations, browser builds and graphics backends can change them.
 
