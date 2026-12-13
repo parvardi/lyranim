@@ -301,3 +301,38 @@ I ran `npm run audit -- --both-themes` and repeated it with `--fps 24 --all-slid
 I ran `npm run worksheets`, `node scripts/check-worksheets.mjs` and `node scripts/check-tex.mjs` again. The source comparison flagged two of 77 TeX documents. Both contain the triangle in 20. In each, the filled and stroked path became two paths with identical coordinates and the same color, opacity and line width as before. I compared the expanded sources and inspected the book, the compiled LuaLaTeX page, the standalone TikZ figure and the SVG side by side. All 113 rasterized PDF pages and 36 browser captures of the SVGs matched the previous review byte for byte.
 
 Finally, I repeated the cover comparison with `scripts/check-demo.mjs` and `scripts/check-replay.mjs`. In all five strips the tip of the phasor chain stayed at the end of its trace and the highlighted tile stayed inside the disk. Frame 492 matched the repository cover. All 600 PNG hashes agreed between the explicit and fallback exports. The two minimum video similarity scores remained unchanged from pass 14.
+
+## Pass 16 · Reading an existing lesson on light paper
+
+A [cross-browser review of the v6 adapter](../docs/BRIDGE.md) found that a palette chosen for a dark background left 19 labels too pale when the reader switched to light paper. The plot below recreates the problem with three vectors in a new test diagram. In the first panel the horizontal vector and its label almost disappear into the page. The middle panel shows the corrected player. The last panel shows the same diagram on dark paper.
+
+![Three arrows representing vector addition. The amber, teal and blue ink is darker on the corrected light page.](../docs/palette.png)
+
+I measured a minimum ratio of 1.635 to 1 on the original light page and 4.800 to 1 after the change. The dark panel stayed byte-identical at 8.456 to 1. Labels and strokes that refer to the same swatch still share a color. The player adjusts the rendered palette and preserves the original data. A literal ink color remains the author's choice.
+
+In Firefox the recorded vertical coordinate on some dependency arrows varied by up to 0.00006104 CSS pixels when I stepped backward through a scrolled chapter. Matching the rounding of the docking points to the existing 0.001 px arrowhead precision made every recorded path identical in either direction. The untouched input files passed the read-only checks with the installed adapter and standalone element. Across the three browser engines, 37,164 snapshots and 540 slider steps produced no failures.
+
+### A fresh look at all 36 studies
+
+I ran `LYRANIM_PASS=pass-16 npm run render:gallery` and inspected all twelve paired strips and their twelve companion sheets. I compared all 1,178 output files with the previous capture. The 648 masters, 324 copies in the original themes, 144 individual sheets and strips, 36 tapes, 24 combined sheets and two measurement files all matched.
+
+- **01–06.** The gold secant approaches the red mark without covering the formula. The bars in 02 remain distinct even at the final subdivision. In 03 each branch ends independently at the plot edge. I could still pick out the three intersections in 04, the active petal in 05 and the path through the small arrows in 06.
+- **07–12.** The white separator stands out between the two families of contours. The grids in 08 and 09 stop at the plot borders. The changing phase in 10 stays inside its own field. In 11 the vertical indicator stays apart from the moving chain. The crowded Ford circles in 12 read best in the separate detail at top left.
+- **13–18.** The three sets of points in 13 stay distinguishable as the circle closes. The two moving points in 14 follow the same ray. In 15 the reflected pentagons meet along their arcs. The three small angle marks in 16 are clear against the fill. The area patch in 17 remains legible as it shears. In 18 the intermediate layer stays gold as the final green nodes arrive.
+- **19–24.** The moving flow clears the capacity numbers. The closing triangle in 20 keeps the thin crossing edges visible. I followed the tangent plane in 21 as the saddle turned and the gold winding in 22 around the inner rim. The central bonds in 23 stay distinct during the orbit. In 24 the extra copy of x travels below the equation.
+- **25–30.** The three medians still meet at the same point as the sphere turns. The smaller tiles in 26 surround the moving heptagon all the way around the disk. In 27 I could follow the cyan contour through the phasors. In 28 the denominator at 30% and the subtracted term at 70% travel clear of the horizontal rule. The dashed connecting arrow in 29 clears the two rows. The projected point in 30 stays on the plane as the ray turns.
+- **31–36.** The leading segment of the Lorenz trajectory is distinct from the earlier turns. The green plane in 32 narrows to an edge without obscuring the atom key. In 33 the selected row and the destination vector agree during each transfer. The new hypothesis and final goal state in 34 read clearly on both backgrounds. The central line in 35 stays dark between the pulses, and the lower lobe in 36 divides without a crossing.
+
+The standalone script reproduced all 648 Chromium PNGs. Chromium, Firefox and WebKit each checked 7,262 boxes, with zero flagged overlaps, clipping, broken math or text contrast issues. Each also passed real selection and LaTeX copy tests in the moving fraction. The separate background check measured 477,990 samples behind 18,966 fragments. Its minimum ratio was 5.14977 to 1.
+
+### Export and interaction checks
+
+I ran `npm test` with all 1,062 tests passing and no skips. I ran `npm run build`, `npm run check:dev` against Vite, the production build at a nested path and the offline HTML file. All three versions opened all 36 studies and passed the editor, classroom, download and narrow navigation checks. The installed CLI produced 36 HTML and JSON pairs. `scripts/check-studies.mjs` confirmed all 648 reference PNG hashes and all 7,262 boxes.
+
+I used `scripts/check-input.mjs` in Chromium, Firefox and WebKit on those HTML files. At 960, 390 and 320 pixels in each browser I stepped the rectangle slider, moved the triangle vertex and Lorenz seed, rotated the torus and opened all five proof explanations. There was no horizontal overflow. The layout checks after these interactions were clear.
+
+I repeated `npm run audit -- --both-themes` and the two sweeps with `--all-sliders` at 24 and 120 samples per second. The counts were 2,820, 33,844 and 102,514. No check reported an overlap, clipping, broken math, insufficient text contrast or a browser error.
+
+I compared eight frames of the interactive cover with four decoded strips, H.264 and VP9 in FFmpeg and Chrome. The fine lines around π stayed visible and the gold dot on the sphere tracked the median intersection. The cover image matched the lossless player at frame 492. The explicit PNG sequence and the missing-encoder fallback agreed at every frame. Across all 600 frames the lowest RGB SSIM was 0.995761 at frame 19 in the MP4 and 0.995216 at frame 467 in the WebM.
+
+I ran `npm run worksheets`, `node scripts/check-worksheets.mjs` and `node scripts/check-tex.mjs`. I inspected the 36 book pages together, paying particular attention to the small labels in the Farey diagram, the dashed windings in 22, the arrow into the cokernel in 29 and the two columns in 34. Each page kept its margins. The 36 worksheet and 41 standalone TeX sources were unchanged. I rasterized both sets of 113 PDF pages at a long edge of 1,320 pixels and compared them along with the 36 SVG captures. All 149 image pairs matched byte for byte.
