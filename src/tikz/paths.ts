@@ -1,4 +1,19 @@
-import { type XY, add, sub, dist, unit, perp, scale, dot, norm, seq, TAU, hexMix } from "../math.js"
+import {
+  type XY,
+  add,
+  sub,
+  dist,
+  unit,
+  perp,
+  scale,
+  dot,
+  norm,
+  seq,
+  TAU,
+  hexMix,
+  angle,
+  mod,
+} from "../math.js"
 import {
   type Circle,
   type Line,
@@ -9,13 +24,16 @@ import {
   ArcLengthLUT,
 } from "../geometry/index.js"
 import { type Path, type Color, resolve } from "../tape.js"
-import { type Options, options, pgfMath } from "./syntax.js"
+import { type Options, type Transform, localPoint, options, pgfMath } from "./syntax.js"
 type Component = Circle | Line
 export function parts(points: XY[], closed = false) {
   const p = closed ? [...points, points[0]] : points
   return p.slice(1).flatMap((q, i) => (dist(q, p[i]) > 1e-10 ? [Segment(p[i], q)] : []))
 }
 export function pathIntersections(a: Component[], b: Component[]) {
+  return intersections(a, b)
+}
+export function intersections(a: Component[], b: Component[], order?: Transform) {
   function pair(a: Component, b: Component): XY[] {
     if (a.kind === "circle" && b.kind === "circle") return circleIntersections(a, b)
     if (a.kind !== "circle" && b.kind !== "circle") {
@@ -40,11 +58,23 @@ export function pathIntersections(a: Component[], b: Component[]) {
   }
   if (a.length * b.length > 2000000) throw Error("Intersection budget exceeded")
   const out: XY[] = []
-  for (const l of a)
-    for (const m of b)
-      for (const p of pair(l, m))
-        if (!out.some((q) => dist(p, q) <= 32 * Number.EPSILON * Math.max(1, norm(p), norm(q))))
-          out.push(p)
+  for (const l of a) {
+    const hits: XY[] = []
+    for (const m of b) for (const p of pair(l, m)) hits.push(p)
+    if (order && hits.length > 1) {
+      // Traverse each component in order. The start of a circle is on
+      // its local positive x axis, even after a rotation or reflection.
+      const key = (p: XY) => {
+        if (l.kind !== "circle") return dot(sub(p, l.a), sub(l.b, l.a))
+        const t = angle(localPoint({ ...order, o: l.center }, p))
+        return Math.abs(t) < 32 * Number.EPSILON ? 0 : mod(t, TAU)
+      }
+      hits.sort((u, v) => key(u) - key(v))
+    }
+    for (const p of hits)
+      if (!out.some((q) => dist(p, q) <= 32 * Number.EPSILON * Math.max(1, norm(p), norm(q))))
+        out.push(p)
+  }
   return out
 }
 const palette: Record<string, Color> = {

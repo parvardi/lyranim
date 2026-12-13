@@ -558,3 +558,263 @@ test("Dock • a live TikZ arrow retracts through overlapping endpoint pads, the
     await session.close()
   }
 })
+
+const warped = "shift={(1,-2)},rotate=90,xscale=2,yscale=.75"
+const anchorSet = r`\coordinate (A) at (1,2);
+\coordinate (B) at (5,1);
+\coordinate (P) at (2,-2);`
+const localToPicture = (x, y) => [1 - 0.75 * y, 2 * x - 2]
+for (const [reason, expression, local] of [
+  [
+    "length follows the local unit",
+    "$(A)!5mm!(B)$",
+    [1 + 2 / Math.sqrt(17), 2 - 0.5 / Math.sqrt(17)],
+  ],
+  ["projection uses the local metric", "$(A)!(P)!(B)$", [1 + 32 / 17, 2 - 8 / 17]],
+  [
+    "projection composes with interpolation",
+    "$(A)!(P)!(B)!.25!(P)$",
+    [0.75 * (1 + 32 / 17) + 0.5, 0.75 * (2 - 8 / 17) - 0.5],
+  ],
+  ["rotation precedes anisotropic scaling", "$(A)!0.35!90:(B)$", [1.35, 3.4]],
+  ["a sum adds only one origin", "$(A)+2*(P)-(B)$", [0, -3]],
+  ["a difference of anchors is a local vector", "$(B)-(A)$", [4, -1]],
+  ["local vertical then horizontal", "A |- P", [1, -2]],
+  ["local horizontal then vertical", "P -| B", [5, -2]],
+  ["a polar displacement is a vector", "$(A)+(30:2)$", [1 + Math.sqrt(3), 3]],
+  ["named anchors survive a scope", "A.center", [1, 2]],
+]) {
+  test("TikZ • transformed calc • " + reason, () => {
+    const { coordinates } = compile(r`\begin{scope}[${warped}]
+${anchorSet}
+\coordinate (X) at (${expression});
+\end{scope}
+\coordinate (Y) at ($(X)+(2,1)$);`)
+    const expected = localToPicture(...local)
+    equal(coordinates.X, expected)
+    equal(coordinates.Y, L.add(expected, [2, 1]))
+  })
+}
+for (const [join, expected] of [
+  [
+    "|-",
+    [
+      [-0.5, 0],
+      [0.25, 0],
+      [0.25, -8],
+    ],
+  ],
+  [
+    "-|",
+    [
+      [-0.5, 0],
+      [-0.5, -8],
+      [0.25, -8],
+    ],
+  ],
+  [
+    "rectangle",
+    [
+      [-0.5, 0],
+      [-0.5, -8],
+      [0.25, -8],
+      [0.25, 0],
+    ],
+  ],
+]) {
+  test("TikZ • local path axes • " + join, () => {
+    const [p] = items(r`\draw[${warped}] (1,2) ${join} (5,1);`)
+    assert.equal(p.points.length, expected.length)
+    p.points.forEach((a, i) => equal(a, expected[i]))
+    assert.equal(!!p.closed, join === "rectangle")
+  })
+}
+test("TikZ • a dragged anchor inside two scopes has one screen-space override", () => {
+  const source = r`\begin{scope}[shift={(1,-2)}]
+ \begin{scope}[rotate=90,xscale=2,yscale=.75]
+ ${anchorSet}
+ \coordinate (I) at ($(A)!0.5!90:(B)$);
+ \draw (A) -- (I);
+ \end{scope}
+ \end{scope}`
+  const { items, coordinates } = compile(source, {
+    ...fixed,
+    draggable: true,
+    scale: 40,
+    origin: [200, 300],
+    points: { A: [240, 140] },
+  })
+  equal(coordinates.A, localToPicture(3, 0))
+  equal(coordinates.I, localToPicture(2.5, 1))
+  equal(items[0].points[0], [240, 140])
+  equal(items[0].points[1], [210, 180])
+})
+test("TikZ • a singular scope cannot recover an external anchor", () => {
+  assert.throws(
+    () =>
+      compile(r`\coordinate (A) at (2,4);\begin{scope}[xscale=0]
+ \coordinate (X) at ($(A)!1cm!(1,1)$);\end{scope}`),
+    /Singular/,
+  )
+})
+const orderSource = r`\path[name path=cross](-3,0)--(4,0);
+\path[name path=wave](3,-1)--(2,1)--(1,-1)--(-2,1);`
+for (const [sort, expected] of [
+  ["wave", [2.5, 1.5, -0.5]],
+  ["cross", [-0.5, 1.5, 2.5]],
+]) {
+  test("TikZ • order intersections along " + sort, () => {
+    const { coordinates } = compile(
+      orderSource + r`\path[name intersections={of=cross and wave,sort by=${sort},name=hit}];`,
+    )
+    assert.equal(Object.keys(coordinates).length, 3)
+    expected.forEach((x, i) => equal(coordinates["hit-" + (1 + i)], [x, 0]))
+  })
+}
+test("TikZ • order along a circle uses local angles including across the seam", () => {
+  for (const reflect of [-1, 1]) {
+    const { coordinates } =
+      compile(r`\path[name path=c,rotate=90,yscale=${reflect}] (0,0) circle(2);
+ \path[name path=axes] (0,-3)--(0,3) (-3,0)--(3,0);
+ \path[name intersections={of=axes and c,sort by=c,by={A,B,C,D}}];`)
+    equal(coordinates.A, [0, 2])
+    equal(coordinates.B, [-2 * reflect, 0])
+    equal(coordinates.C, [0, -2])
+    equal(coordinates.D, [2 * reflect, 0])
+  }
+})
+test("TikZ • a sorted corner intersection counts once", () => {
+  const { coordinates } = compile(r`\path[name path=a](2,0)--(-2,0);
+ \path[name path=b](-1,-1)--(-1,0)--(-1,1)--(1,1)--(1,-1);
+ \path[name intersections={of=a and b,sort by=a}];`)
+  assert.equal(Object.keys(coordinates).length, 2)
+  equal(coordinates["intersection-1"], [1, 0])
+  equal(coordinates["intersection-2"], [-1, 0])
+})
+test("TikZ • skewed unit axes of equal length do not define a circle", () => {
+  const { coordinates } = compile(r`\path[name path=c,xscale=2,rotate=45](0,0)circle(1);
+ \path[name path=l](-3,0)--(3,0);
+ \path[name intersections={of=l and c,sort by=l,by={A,B}}];`)
+  // A transformed ellipse uses the documented tessellation.
+  assert.ok(L.dist(coordinates.A, [-2, 0]) < 0.001)
+  assert.ok(L.dist(coordinates.B, [2, 0]) < 0.001)
+})
+test("TikZ • local name shadows its parent, global name survives a loop", () => {
+  const { coordinates } = compile(r`\path[name path=base] (-5,0)--(5,0);
+ \path[name path=bar] (0,-1)--(0,1);
+ \foreach \i in {1,2}{
+  \path[name path local=bar] (\i,-1)--(\i,1);
+  \path[name intersections={of=base and bar,by=Y\i}];
+  \path[name path global=last] (-\i,-1)--(-\i,1);
+ }
+ \path[name intersections={of=base and bar,by=Z}];
+ \path[name intersections={of=base and last,by=L}];`)
+  equal(coordinates.Y1, [1, 0])
+  equal(coordinates.Y2, [2, 0])
+  equal(coordinates.Z, [0, 0])
+  equal(coordinates.L, [-2, 0])
+})
+test("TikZ • global path replacement supersedes a shadowed binding", () => {
+  const { coordinates } = compile(
+    orderSource +
+      r`\begin{scope}
+ \path[name path=wave](1,-1)--(1,1);
+ \begin{scope}\path[name path global=wave](2,-1)--(2,1);\end{scope}
+ \path[name intersections={of=cross and wave,by=A}];
+ \end{scope}
+ \path[name intersections={of=cross and wave,by=B}];`,
+  )
+  equal(coordinates.A, [2, 0])
+  equal(coordinates.B, [2, 0])
+})
+test("TikZ • unknown, escaped or unrelated path names fail at the source statement", () => {
+  for (const order of [
+    "of=cross and wave,sort by=third",
+    "of=cross and wave and wave",
+    "of=wave",
+    "of=wave and constructor",
+    "of=wave and local",
+  ]) {
+    assert.throws(
+      () =>
+        compile(
+          orderSource +
+            r`\begin{scope}\path[name path=local](0,0)--(1,0);\end{scope}
+ \path[name intersections={${order},by=K}];`,
+        ),
+      /TikZ statement at \d+.*Unknown named path/,
+    )
+  }
+})
+test("TikZ • path names cannot escape the null-prototype table", () => {
+  const { coordinates } = compile(r`\path[name path=__proto__](-2,0)--(3,0);
+ \begin{scope}
+ \path[name path=constructor](2,-2)--(2,1);
+ \path[name intersections={of=__proto__ and constructor,by=X}];
+ \end{scope}`)
+  equal(coordinates.X, [2, 0])
+})
+
+test("TikZ • a reversed arrow leaves the order of the named source path intact", () => {
+  const t = compile(
+    r`\draw[<-,name path=l](-3,0)--(3,0);\path[name path=c](0,0)circle (2);\path[name intersections={of=c and l,sort by=l,by={A,B}}];`,
+  )
+  equal(t.items[0].points[0], [3, 0])
+  equal(t.coordinates.A, [-2, 0])
+  equal(t.coordinates.B, [2, 0])
+})
+test("TikZ • position on a cubic follows the segment parameter, independently of the pen", () => {
+  const { items, coordinates } = compile(r`\draw (0,0) .. controls (0,4) and (2,2) .. (3,0)
+ coordinate[pos=.25] (D) node[pos=.75] (N) {$N$};`)
+  equal(coordinates.D, [0.328125, 1.96875])
+  const c = items.find((p) => p.kind === "path").cubics[0]
+  equal(items.find((p) => p.kind === "tex").at, L.cubicAt(c, 0.75))
+  assert.ok(L.dist(L.cubicAt(c, 0.25), new L.ArcLengthLUT([c]).pointAt(0.25)) > 0.3)
+})
+test("TikZ • multiple labels share a two-leg segment clock", () => {
+  const { coordinates } = compile(r`\draw (0,0) |- coordinate[pos=.25] (D)
+ coordinate[midway] (E) coordinate[pos=.75] (F) (3,1);`)
+  equal(coordinates.D, [0, 0.5])
+  equal(coordinates.E, [0, 1])
+  equal(coordinates.F, [1.5, 1])
+})
+test("TikZ • in and out looseness set independent handle lengths", () => {
+  const c = items(r`\draw (0,0) to[out=90,in=180,looseness=2,in looseness=.5] (3,4);`)[0].cubics[0]
+  equal(c[1], [0, -0.3915 * 10])
+  equal(c[2], [3 - 0.3915 * 2.5, -4])
+})
+test("TikZ • reflected scope applies to the local bend and its label", () => {
+  const { items, coordinates } = compile(
+    r`\draw[xscale=-2,yscale=.5](0,0) to[bend left=30] coordinate[midway] (M) (4,0);`,
+  )
+  const c = items[0].cubics[0]
+  equal(c[1], [-2 * 0.3915 * 4 * Math.cos(Math.PI / 6), -0.3915])
+  equal(coordinates.M, [-4, 0.75 * 0.3915])
+})
+test("TikZ • each edge has its own directed docking and ink", () => {
+  const paths = compile(
+    r`\coordinate (O) at (0,0); \coordinate (A) at (4,1);
+ \coordinate (B) at (-1,-2); \path (O) edge[->,bend left=25,blue] (A) edge[<-,dashed,red] (B);`,
+    { ...fixed, draggable: true },
+  ).items.filter((p) => p.kind === "path")
+  assert.equal(paths.length, 2)
+  const [a, b] = paths
+  assert.deepEqual(a.dock, { from: "O", to: "A", pad: 8 })
+  assert.deepEqual(b.dock, { from: "B", to: "O", pad: 8 })
+  assert.deepEqual([a.color, b.color, b.dash], ["cyan", "coral", "7 6"])
+  assert.ok(a.cubics?.length && !b.cubics && a.arrow && b.arrow)
+  equal(a.points[0], b.points.at(-1))
+  equal(b.points[0], [-1, 2])
+})
+test("TikZ • branches retain the pen, line style and relative base of the parent", () => {
+  const p = items(r`\draw[red] (1,1)--++(1,0) edge[dashed,blue,bend left] (3,2) --++(1,0);`)
+  assert.equal(p.length, 2)
+  assert.deepEqual(p[1].points, [
+    [1, -1],
+    [2, -1],
+    [3, -1],
+  ])
+  assert.equal(p[1].color, "coral")
+  assert.ok(!p[1].dash && !p[1].cubics)
+  equal(p[0].points[0], [2, -1])
+})

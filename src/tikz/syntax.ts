@@ -1,4 +1,4 @@
-import { type XY, TAU, add, scale, sub, rotate, unit, finite, cis } from "../math.js"
+import { type XY, TAU, add, scale, sub, rotate, unit, finite, cis, cross } from "../math.js"
 import { Line, perpendicularFoot } from "../geometry/index.js"
 
 const pairs: Record<string, string> = { "(": ")", "{": "}", "[": "]" }
@@ -159,6 +159,16 @@ export type Transform = { o: XY; x: XY; y: XY }
 export const identity: Transform = { o: [0, 0], x: [1, 0], y: [0, 1] }
 export const vector = (m: Transform, [x, y]: XY) => add(scale(m.x, x), scale(m.y, y))
 export const apply = (m: Transform, p: XY) => add(m.o, vector(m, p))
+// TikZ records names in picture space. Calc, distances and orthogonal
+// elbows use the axes of the current scope, including nonuniform scaling.
+export function localPoint(m: Transform, point: XY): XY {
+  const p = sub(point, m.o),
+    d = cross(m.x, m.y)
+  if (!d) throw Error("Singular TikZ transformation")
+  return [cross(p, m.y) / d, cross(m.x, p) / d]
+}
+export const elbow = (m: Transform, a: XY, b: XY) =>
+  apply(m, [localPoint(m, a)[0], localPoint(m, b)[1]])
 export const degrees = (n: number) => n * rad
 export function tikzCoordinate(
   expression: string,
@@ -175,7 +185,8 @@ export function tikzCoordinate(
       const inner = cur.group("(")
       if (!cur.skip().rest) s = inner
     }
-    if (Object.hasOwn(coords, s)) return coords[s]
+    const name = Object.hasOwn(coords, s) ? s : s.replace(/\.(?:center|north|south|west|east)$/, "")
+    if (Object.hasOwn(coords, name)) return localPoint(m, coords[name])
     if (s.startsWith("$") && s.endsWith("$")) s = s.slice(1, -1).trim()
     for (const k of ["|-", "-|"]) {
       const v = split(s, k)
@@ -186,10 +197,10 @@ export function tikzCoordinate(
       }
     }
     const cart = split(s)
-    if (cart.length === 2) return apply(m, [scalar(cart[0]), scalar(cart[1])])
+    if (cart.length === 2) return [scalar(cart[0]), scalar(cart[1])]
     const polar = split(s, ":")
     if (!s.includes("!") && polar.length === 2)
-      return apply(m, cis(degrees(scalar(polar[0])), scalar(polar[1])))
+      return cis(degrees(scalar(polar[0])), scalar(polar[1]))
     if (s.includes("!") || s.startsWith("(") || /\*\s*\(/.test(s)) {
       let value: XY = [0, 0]
       const c = new Cursor(s)
@@ -211,11 +222,9 @@ export function tikzCoordinate(
       }
       return value
     }
-    const name = s.replace(/\.(?:center|north|south|west|east)$/, "")
-    if (Object.hasOwn(coords, name)) return coords[name]
     throw Error("Unknown coordinate " + s)
   }
-  const p = read(expression)
+  const p = apply(m, read(expression))
   finite(...p)
   return p
 }

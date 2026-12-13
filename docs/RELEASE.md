@@ -47,6 +47,7 @@ npm run benchmark -- --gallery --both-themes
 npm run benchmark:studio
 node scripts/check-ink.mjs
 node scripts/check-compositor.mjs
+node scripts/check-tikz-coordinates.mjs
 npm run check:dev -- --built
 npm run check:dev -- --offline
 node scripts/check-contrast.mjs

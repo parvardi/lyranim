@@ -19,6 +19,33 @@ The bounded reader covers these constructs.
 
 This is a data compiler for one picture, grid or axis per input. Arbitrary TeX commands, external tables, general macro expansion and library loading are outside the grammar. It rejects unknown drawing commands. Some options such as legend layout and low-level TeX hooks have no screen equivalent. Review the imported result when porting package-specific styles. Use the [projection example](../examples/projection.tex) to test a live construction.
 
+## Reuse a construction in another coordinate system
+
+Names refer to positions in the picture. Inside a transformed scope, the compiler converts them back to the local axes for arithmetic, distances, angles, projections and elbows. The drawing transform then applies once. For example, this places two labels in order along the diameter even when the axis is reflected. The point `H` stays on the diameter when `P` is dragged.
+
+```tex
+\begin{tikzpicture}
+  \begin{scope}[shift={(1,-2)},rotate=30,xscale=-1]
+    \coordinate (P) at (1,1);
+    \coordinate (A) at (-3,0);
+    \coordinate (B) at (3,0);
+    \coordinate (H) at ($(A)!(P)!(B)$);
+    \draw[name path=diameter] (A) -- (B);
+    \draw[name path=rim] (0,0) circle (2);
+    \path[name intersections={of=rim and diameter,sort by=diameter,by={U,V}}];
+    \draw[dashed] (P) -- (H);
+    \node[above] at (U) {$u$};
+    \node[above] at (V) {$v$};
+  \end{scope}
+\end{tikzpicture}
+```
+
+Use `sort by` when assigning names to several intersections. Without it PGF does not guarantee an order. A line follows its written direction, even with a reverse arrowhead. A circle starts on its local positive x axis. A stretched or skewed circle uses the tessellated ellipse. A `name path` belongs to its scope or loop iteration. Use `name path global` to keep it for the rest of the picture.
+
+For bends between coordinates, `bend left` and `bend right` use angles relative to the chord. `out` and `in` set absolute directions in the current axes. The default control length is 0.3915 times the chord, scaled by `looseness` or the separate `out looseness` and `in looseness` values. Each `edge` leaves the current pen position unchanged. A `node` or `coordinate` with `pos` uses the segment parameter. On an elbow, `pos=.5` is the corner. On a cubic it is the Bézier midpoint, which may differ from the pen position halfway through a constant-speed draw.
+
+The [native comparison](../scripts/check-tikz-coordinates.mjs) checks 93 named points in nine fixed pictures against the PGF coordinates extracted by pdfLaTeX. It allows 0.03 mm of input-space difference in these fixtures. PGF uses fixed-point dimensions and intersects approximate circles. The compiler uses floating point. The tolerance is specific to these examples and does not bound errors for arbitrary near-tangent intersections.
+
 ## Docking and moving endpoints
 
 A named math node reserves its measured rectangle. An arrow between two draggable coordinates reserves both handle radii. Ordinary triangle sides still reach their vertices. In the lower-level API, give the items IDs and use a path with `dock: { from: "A", to: "B", pad: 8 }`. The path must already connect the two anchors. A generated TikZ model recomputes those anchors after dragging.

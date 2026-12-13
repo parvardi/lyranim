@@ -1,13 +1,26 @@
-import { type XY, add, sub, dist, scale, arc, norm, cis, TAU, finite } from "../math.js"
+import {
+  type XY,
+  add,
+  sub,
+  dist,
+  scale,
+  arc,
+  norm,
+  cis,
+  TAU,
+  finite,
+  dot,
+  angle,
+  mix,
+} from "../math.js"
 import {
   type Cubic,
   type Circle as CircleType,
   type Line,
   Circle,
   lineCubic,
-  bend,
+  cubicAt,
   flattenCubics,
-  ArcLengthLUT,
 } from "../geometry/index.js"
 import {
   type Primitive,
@@ -26,6 +39,8 @@ import {
   type Vars,
   identity,
   vector,
+  elbow,
+  localPoint,
   transform,
   split,
   options,
@@ -34,7 +49,7 @@ import {
   degrees,
   unwrap,
 } from "./syntax.js"
-import { pathStyle, pathIntersections, parts, decorate } from "./paths.js"
+import { pathStyle, intersections, parts, decorate } from "./paths.js"
 
 export type TikzOptions = {
   title?: string
@@ -47,12 +62,14 @@ export type TikzOptions = {
   params?: Vars
   points?: Record<string, XY>
 }
-type Scope = { styles: Map<string, string>; matrix: Transform; style: Options }
+type Named = Record<string, { paths: (CircleType | Line)[]; matrix: Transform }>
+type Scope = { styles: Map<string, string>; matrix: Transform; style: Options; named: Named }
 function scoped(parent: Scope, list: string, coords: Record<string, XY>, vars: Vars): Scope {
   const styles = new Map(parent.styles),
     local = options(list, styles)
   return {
     styles,
+    named: Object.create(parent.named),
     matrix: transform(local, parent.matrix, coords, vars),
     style: new Map([...parent.style, ...local]),
   }
@@ -109,7 +126,9 @@ export function picture(
   }
   const coords: Record<string, XY> = Object.create(null),
     handles = new Map<string, { at: XY; sourceSpan: SourceSpan }>()
-  const named = new Map<string, (CircleType | Line)[]>()
+  // Resolve names through enclosing scopes without copying long paths. The
+  // root has no inherited keys, even for input names such as "constructor".
+  const global: Named = Object.create(null)
   const items: Primitive[] = [],
     decorators = new Map<Path, Options>(),
     nodes = new Set<string>()
@@ -185,10 +204,14 @@ export function picture(
     if (o.has("name intersections")) {
       const args = options(o.get("name intersections")!),
         names = args.get("of")?.split(/\s+and\s+/)
-      const a = names && named.get(names[0]),
-        b = names && named.get(names[1])
+      const order = args.get("sort by")
+      if (names?.length !== 2 || (order !== undefined && !names.includes(order)))
+        throw Error("Unknown named path")
+      if (order === names[1]) names.reverse()
+      const a = scope.named[names[0]],
+        b = scope.named[names[1]]
       if (!a || !b) throw Error("Unknown named path")
-      const pts = pathIntersections(a, b)
+      const pts = intersections(a.paths, b.paths, order ? a.matrix : undefined)
       const ids = args.has("by")
         ? split(args.get("by")!)
         : pts.map((_, i) => (args.get("name") || "intersection") + "-" + (i + 1))
@@ -238,14 +261,60 @@ export function picture(
     }
     const attrs = attrsFor(o, kind)
     const paths: (CircleType | Line)[] = []
-    const emit = (g: Path, circle?: CircleType) => {
+    const shared = o.has("name path global")
+    const pathName = shared
+      ? o.get("name path global")
+      : (o.get("name path") ?? o.get("name path local"))
+    const emit = (g: Path, circle?: CircleType, reversed = false, style = o) => {
       vertices += g.points.length
       if (vertices > 300000) throw Error("TikZ path budget exceeded")
-      if (o.has("name path")) paths.push(...(circle ? [circle] : parts(g.points, g.closed)))
-      if (attrs.width || attrs.fill) {
+      if (pathName)
+        paths.push(
+          ...(circle
+            ? [circle]
+            : parts(reversed ? g.points.slice().reverse() : g.points, g.closed)),
+        )
+      if (g.width || g.fill) {
         items.push(g)
-        if (o.has("decoration")) decorators.set(g, o)
+        if (style.has("decoration")) decorators.set(g, style)
       }
+    }
+    function stroke(
+      chain: Cubic[],
+      curved: boolean,
+      closed: boolean,
+      first: string,
+      last: string,
+      style: Options,
+    ) {
+      if (!chain.length) return
+      const back = style.has("<-"),
+        ink = style === o ? attrs : attrsFor(style, "draw")
+      let g: Path
+      if (curved) {
+        const cubics = back ? chain.reverse().map((q) => q.slice().reverse() as Cubic) : chain
+        g = {
+          ...ink,
+          kind: "path",
+          points: flattenCubics(cubics, 0.0018),
+          cubics,
+          closed,
+          sourceSpan,
+        }
+      } else {
+        const pts = [chain[0][0], ...chain.map((c) => c[3])]
+        g = path(back ? pts.reverse() : pts, { ...ink, closed, sourceSpan })
+      }
+      if (
+        !closed &&
+        (nodes.has(first) ||
+          nodes.has(last) ||
+          (g.arrow && (handles.has(first) || handles.has(last))))
+      ) {
+        const [from, to] = back ? [last, first] : [first, last]
+        g.dock = { from: from || undefined, to: to || undefined, pad: 8 }
+      }
+      emit(g, undefined, back, style)
     }
     if (c.skip().rest.startsWith("node")) {
       c.expect("node")
@@ -259,6 +328,7 @@ export function picture(
       startName = lastName
       const start = current,
         chain: Cubic[] = []
+      let along: ((t: number) => XY) | undefined
       let closed = false,
         curved = false
       const line = (q: XY) => {
@@ -273,18 +343,27 @@ export function picture(
           break
         }
         const edge = join === "to" || join === "edge" ? style("edge") : o
-        let node: { body: string; style: Options; id: string } | undefined
-        if (c.eat("node")) {
-          const s = style("node"),
+        // Placement follows TikZ's segment parameter. The pen itself
+        // continues to use physical arc length, independently of the labels.
+        const notes: { body?: string; style: Options; id: string; at?: XY }[] = []
+        while (true) {
+          const coord = c.eat("coordinate")
+          if (!coord && !c.eat("node")) break
+          const attrs = style(coord ? "coordinate" : "node"),
             id = name()
-          if (!join) {
-            makeNode(c.eat("at") ? point() : current, c.group(), s, sourceSpan, id)
-            continue
-          }
-          node = { body: c.group(), style: s, id }
+          if (coord && !id) throw Error("Expected coordinate name")
+          const at = !join && c.eat("at") ? point() : undefined
+          notes.push({ style: attrs, id, at, body: coord ? undefined : c.group() })
         }
         if (join) {
-          const a = current
+          // An edge branches at the current point. Its endpoint, pen style
+          // and control polygon do not become part of the enclosing path.
+          const a = current,
+            base = relative,
+            from = lastName,
+            offset = chain.length
+          let arcEdge = false
+          let corner: XY | undefined
           if (join === "..") {
             c.expect("controls")
             const first = point(),
@@ -295,37 +374,72 @@ export function picture(
             curved = true
           } else {
             const b = point()
-            if (join === "|-") line([a[0], b[1]])
-            if (join === "-|") line([b[0], a[1]])
-            if (edge.has("bend left") || edge.has("bend right")) {
-              const ang = edge.has("bend left")
-                ? term(edge.get("bend left") || "30")
-                : -term(edge.get("bend right") || "30")
-              chain.push(bend(a, b, degrees(ang)))
+            if (join === "|-") corner = elbow(matrix, a, b)
+            if (join === "-|") corner = elbow(matrix, b, a)
+            if (corner) line(corner)
+            const left = edge.has("bend left"),
+              right = edge.has("bend right")
+            if (!corner && (left || right || edge.has("out") || edge.has("in"))) {
+              // PGF's default control length is 0.3915 of the local chord.
+              // Bend angles are relative to it. Explicit in/out are absolute.
+              const d = localPoint({ ...matrix, o: a }, b)
+              const rel = left || right
+              const bend = rel
+                ? degrees(
+                    term(
+                      edge.get(left ? "bend left" : "bend right") || edge.get("bend angle") || "30",
+                    ),
+                  ) * (left ? 1 : -1)
+                : 0
+              const handle = (p: XY, k: string, t: number) => {
+                const length =
+                  0.3915 *
+                  norm(d) *
+                  term(edge.get(k + " looseness") ?? edge.get("looseness") ?? "1")
+                return add(p, vector(matrix, cis(t, length)))
+              }
+              chain.push([
+                a,
+                handle(a, "out", rel ? angle(d) + bend : degrees(term(edge.get("out") ?? "45"))),
+                handle(
+                  b,
+                  "in",
+                  rel ? angle(d) + Math.PI - bend : degrees(term(edge.get("in") ?? "135")),
+                ),
+                b,
+              ])
               current = b
-              curved = true
+              arcEdge = true
             } else line(b)
           }
-          if (node && chain.length) {
-            const lut = new ArcLengthLUT([chain.at(-1)!])
-            makeNode(
-              lut.pointAt(term(node.style.get("pos") ?? ".5")),
-              node.body,
-              node.style,
-              sourceSpan,
-              node.id,
-            )
-          }
-        } else if (c.eat("coordinate")) {
-          const id = name()
-          if (!id) throw Error("Expected coordinate name")
-          coords[id] = current
-        } else if (c.eat("rectangle")) {
+          const b = current,
+            segment = chain.at(-1)
+          along = corner
+            ? (t) => (t <= 0.5 ? mix(a, corner, t * 2) : mix(corner, b, t * 2 - 1))
+            : segment && segment[0] === a
+              ? (t) => cubicAt(segment, t)
+              : () => b
+          if (join === "edge") {
+            stroke(chain.splice(offset), arcEdge, false, from, lastName, edge)
+            current = a
+            relative = base
+            lastName = from
+          } else if (arcEdge) curved = true
+        }
+        for (const n of notes) {
+          const t = n.style.get("pos") ?? (join || n.style.has("midway") ? ".5" : undefined)
+          const q = n.at ?? (along && t !== undefined ? along(term(t)) : current)
+          if (n.body === undefined) coords[n.id] = q
+          else makeNode(q, n.body, n.style, sourceSpan, n.id)
+        }
+        if (join || notes.length) continue
+        along = undefined
+        if (c.eat("rectangle")) {
           const a = current,
             b = point()
-          line([b[0], a[1]])
+          line(elbow(matrix, b, a))
           line(b)
-          line([a[0], b[1]])
+          line(elbow(matrix, a, b))
           closed = true
         } else if (c.eat("circle") || c.eat("ellipse")) {
           const local = options(c.options())
@@ -345,7 +459,10 @@ export function picture(
           const pts = arc([0, 0], 1).map(([u, v]) => add(current, vector(matrix, [u * x, v * y])))
           emit(
             path(pts, { ...attrs, closed: true, sourceSpan }),
-            Math.abs(rx - ry) < 1e-10 ? Circle(current, rx) : undefined,
+            Math.abs(rx - ry) < 1e-10 * rx &&
+              Math.abs(dot(matrix.x, matrix.y)) < 1e-10 * norm(matrix.x) * norm(matrix.y)
+              ? Circle(current, rx)
+              : undefined,
           )
         } else if (c.eat("arc")) {
           const local = options(c.options())
@@ -362,37 +479,20 @@ export function picture(
         } else if (c.skip().rest.startsWith("(") || c.rest.startsWith("+")) break
         else throw Error("Unsupported TikZ operation " + c.rest.slice(0, 32))
       }
-      if (chain.length) {
-        const back = o.has("<-")
-        let g: Path
-        if (curved) {
-          if (closed && dist(current, start) > 0) line(start)
-          const cubics = back ? chain.reverse().map((q) => q.slice().reverse() as Cubic) : chain
-          g = {
-            ...attrs,
-            kind: "path",
-            points: flattenCubics(cubics, 0.0018),
-            cubics,
-            closed,
-            sourceSpan,
-          }
-        } else {
-          const pts = [start, ...chain.map((c) => c[3])]
-          g = path(back ? pts.reverse() : pts, { ...attrs, closed, sourceSpan })
-        }
-        if (
-          !closed &&
-          (nodes.has(startName) ||
-            nodes.has(lastName) ||
-            (g.arrow && (handles.has(startName) || handles.has(lastName))))
-        ) {
-          const [from, to] = back ? [lastName, startName] : [startName, lastName]
-          g.dock = { from: from || undefined, to: to || undefined, pad: 8 }
-        }
-        emit(g)
-      }
+      if (curved && closed && dist(current, start)) line(start)
+      stroke(chain, curved, closed, startName, lastName, o)
     }
-    if (o.has("name path")) named.set(o.get("name path")!, paths)
+    if (pathName) {
+      let table = scope.named
+      if (shared) {
+        // A global definition supersedes shadowed local bindings as well.
+        while (table !== global) {
+          delete table[pathName]
+          table = Object.getPrototypeOf(table)
+        }
+      }
+      table[pathName] = { paths, matrix }
+    }
   }
   // PGF horizontal RGB shadings remain sampled vector fields when the
   // publication picture is reimported. Parse the stops, never execute TeX.
@@ -505,8 +605,11 @@ export function picture(
             shifts.push([i + match.length - delta, base + delta])
             return value
           })
-          read(new Cursor(raw), { ...scope, styles: new Map(scope.styles) }, depth + 1, (pos) =>
-            original(pos + shifts.findLast(([at]) => at <= pos)![1]),
+          read(
+            new Cursor(raw),
+            { ...scope, styles: new Map(scope.styles), named: Object.create(scope.named) },
+            depth + 1,
+            (pos) => original(pos + shifts.findLast(([at]) => at <= pos)![1]),
           )
         }
         continue
@@ -541,7 +644,12 @@ export function picture(
   read(
     c,
     scoped(
-      { styles, matrix: pixels ? { ...identity, y: [0, -1] } : identity, style: new Map() },
+      {
+        styles,
+        named: global,
+        matrix: pixels ? { ...identity, y: [0, -1] } : identity,
+        style: new Map(),
+      },
       list,
       coords,
       vars,
