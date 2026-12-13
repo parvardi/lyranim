@@ -18,6 +18,7 @@ const totals = {
   forward: 0,
   reverse: 0,
   arrows: 0,
+  dockedFrames: 0,
   highlights: 0,
   subtitles: 0,
   strokeCues: 0,
@@ -109,6 +110,7 @@ try {
         forward: 0,
         reverse: 0,
         arrows: 0,
+        dockedFrames: 0,
         highlights: 0,
         subtitles: 0,
         strokeCues: 0,
@@ -152,18 +154,59 @@ try {
       }
       function checkDocking(ms, arrow) {
         const layer = p.root.querySelector(".ly-arrows")
-        const curve = layer.querySelector("path")
+        const [curve, head] = layer.querySelectorAll("path")
+        const cap = curve.getPointAtLength(curve.getTotalLength())
+        const bounds = head.getBBox()
+        const coords = head
+          .getAttribute("d")
+          .match(/-?(?:\d*\.)?\d+(?:e[+-]?\d+)?/gi)
+          ?.map(Number)
+        if (
+          !coords ||
+          coords.length !== 6 ||
+          !coords.every(Number.isFinite) ||
+          !/^M[^L]+L[^L]+L[^L]+Z$/.test(head.getAttribute("d")) ||
+          getComputedStyle(head).fill !== getComputedStyle(curve).stroke ||
+          !head.isPointInFill(cap) ||
+          arrow.termIds.length !== 2
+        )
+          errors.push([ms, "dependency head is incomplete"])
         const page = layer.getBoundingClientRect()
         const marks = [...p.root.querySelectorAll(".ly-page [data-term]")]
         for (const [i, id] of arrow.termIds.entries()) {
           const box = marks.find((m) => m.dataset.term === id)?.getBoundingClientRect()
-          const tip = curve.getPointAtLength(i ? curve.getTotalLength() : 0)
-          if (
-            !box ||
-            Math.abs(tip.x + page.left - box.left - box.width / 2) > 0.05 ||
-            Math.abs(tip.y + page.top - (i ? box.top - 7 : box.bottom + 7)) > 0.05
-          )
+          if (!box) {
+            errors.push([ms, "missing dependency term", i])
+            continue
+          }
+          const x = box.left + box.width / 2 - page.left
+          const y = (i ? box.top - 7 : box.bottom + 7) - page.top
+          const direction = Math.sign(x - 38)
+          // The terminal path is a filled triangle. Its forward extremum
+          // docks at the original term, while the shaft stops inside it.
+          // Derive both locations from the actual DOM, without calling the
+          // engine's arrow code or relaxing the original 0.05 px tolerance.
+          const tip = i
+            ? { x: bounds.x + (direction > 0 ? bounds.width : 0), y: bounds.y + bounds.height / 2 }
+            : curve.getPointAtLength(0)
+          const near = (a, b) => Math.abs(a - b) <= 0.05
+          if (!near(tip.x, x) || !near(tip.y, y))
             errors.push([ms, "dependency endpoint differs", i])
+          if (i) {
+            const length = Math.min(9, Math.abs(x - 38) * 0.85)
+            const base = x - direction * length,
+              half = 0.43 * direction * length
+            const expected = [base, y + half, x, y, base, y - half]
+            if (!expected.every((value, j) => near(coords?.[j], value)))
+              errors.push([ms, "dependency head geometry differs"])
+            if (
+              !near(cap.x, x - direction * 0.7 * length) ||
+              !near(cap.y, y) ||
+              +curve.getAttribute("stroke-width") !== 2
+            )
+              errors.push([ms, "dependency shaft differs"])
+            checks.dockedFrames++
+          }
         }
       }
       async function snapshot(ms) {

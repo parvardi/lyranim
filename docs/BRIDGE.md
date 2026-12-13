@@ -40,6 +40,12 @@ With an existing working `../lyran-ai` checkout and Playwright Chromium, run `np
 
 The [bridge test](../scripts/bridge.mjs) compares source, continuity, cues and strokes by value. For each diagram it checks path and label counts, label math, label and path timings, effective stroke widths, dashes, opacity, fill and arrow presence, and geometry bounds against the native compiler. It repeats the comparison across the stepped slider values, then visits every block in the player to check width, overflow, overlap, clipping, math and diagram rendering. The suite also seeks to the start, midpoint and end of every cue in both directions. It compares caption text, math and highlighted terms with the authored timeline, checks connector endpoints against the rendered terms within 0.05 CSS px, and compares SVG length with the expected partial stroke length within 0.002 px per input point for coordinate rounding. Returning to each time must reproduce label boxes to 0.001 px, stroke and arrow paths, highlights and caption text. The check compares SHA-256 digests of every JSON file and the hosting configuration before and after. No sibling data is written to the release.
 
+### Endpoint regression
+
+The connector starts 7 px below its source and its visible point is 7 px above the target. After the round-cap change, the earlier test compared the shaft end with the intended point and reported 962 discrepancies. The exposed tip and the end of the shaft are now separate. For a full 9 px head the latter belongs 6.3 px behind the tip.
+
+The check reads the first path's endpoints and the filled triangle's actual SVG bounds. It compares both term positions, all three triangle vertices, the shaft inset, width and colour, and tests whether the shaft end is inside the head. It retains the original 0.05 CSS px tolerance. The same 962 arrow frames passed on the rerun. In a separate two-block fixture, moving the tip, shaft or origin by 0.06 px failed the corresponding check. A width of 2.1 px instead of 2 px and a missing fill each failed as well.
+
 | Release run | Count |
 | --- | ---: |
 | Catalogues | 3 |
@@ -50,6 +56,7 @@ The [bridge test](../scripts/bridge.mjs) compares source, continuity, cues and s
 | Additional stepped slider states | 90 |
 | Cues | 1,321 |
 | Dependency arrows | 210 |
+| Arrow frames including reverse seeks | 962 |
 | Highlights | 314 |
 | Math subtitles | 195 |
 | Strokes | 193 |
