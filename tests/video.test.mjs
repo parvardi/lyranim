@@ -78,7 +78,7 @@ for (const [format, codec, decoder] of [
         "error",
         "-count_frames",
         "-show_entries",
-        "stream=width,height,codec_name,nb_read_frames,avg_frame_rate,pix_fmt,color_space",
+        "stream=width,height,codec_name,nb_read_frames,avg_frame_rate,pix_fmt,color_space,color_primaries,color_transfer,color_range",
         "-of",
         "json",
         r.output,
@@ -93,6 +93,9 @@ for (const [format, codec, decoder] of [
         avg_frame_rate: "60/1",
         pix_fmt: "yuv420p",
         color_space: "bt709",
+        color_primaries: "bt709",
+        color_transfer: "iec61966-2-1",
+        color_range: "tv",
       })
     } else assert.ok(readFileSync(r.output).length > 100)
   })

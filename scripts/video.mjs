@@ -20,13 +20,10 @@ function encoder(exe, format, fps, sink) {
     "pipe:0",
     "-an",
     "-vf",
-    "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
-    "-color_primaries",
-    "bt709",
-    "-color_trc",
-    "bt709",
-    "-colorspace",
-    "bt709",
+    // The PNGs contain sRGB samples. Change the matrix and range, keep
+    // their transfer function and mark the actual frames given to the encoder.
+    "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p," +
+      "setparams=range=limited:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709",
   ]
   if (format === "mp4")
     args.push(
