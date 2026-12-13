@@ -1,7 +1,7 @@
 // A local, read-only index for the rendered evidence. Its inputs are already
 // measured. No HTTP server, tape execution, re-rendering or canvas access.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, posix, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import assert from "node:assert/strict"
 
@@ -58,16 +58,31 @@ export function reviewIndex(root, passes) {
     ...readdirSync("gallery/performance")
       .filter((f) => /^[\w-]+\.(md|txt|json)$/.test(f))
       .map((f) => "gallery/performance/" + f),
+    "CONTRIBUTING.md",
+    "docs/BRIDGE.md",
+    "docs/EMBED.md",
+    "docs/RELEASE.md",
     "docs/SPATIAL.md",
     "docs/MOTION.md",
     "docs/STUDIO.md",
     "docs/TIKZ.md",
+    "docs/cover.png",
+    "docs/studio.png",
     "docs/seam.png",
     "docs/arrows.png",
     "docs/arrowproof.png",
+    "examples/cover.mjs",
     "examples/chase.tex",
     "examples/bell.tex",
     "examples/projection.tex",
+    "scripts/bridge.mjs",
+    "scripts/portable-files.mjs",
+    "scripts/check-browsers.mjs",
+    "scripts/check-compositor.mjs",
+    "scripts/check-inspector.mjs",
+    "scripts/check-input.mjs",
+    "scripts/measure-edits.mjs",
+    "src/adapters/lyran-ai-v6.ts",
     "tests/tex-motion.test.mjs",
     "tests/proof.test.mjs",
     "tests/arrows.test.mjs",
@@ -76,6 +91,16 @@ export function reviewIndex(root, passes) {
     mkdirSync(dirname(dest), { recursive: true })
     copyFileSync(file, dest)
     files.push(file)
+  }
+  // Check local documentation links against the explicit file list.
+  // Never follow a link on disk or add its target to the archive implicitly.
+  for (const file of files.filter((f) => f.endsWith(".md"))) {
+    const prose = readFileSync(join(root, file), "utf8").replace(/```[\s\S]*?```/g, "")
+    for (const [, href] of prose.matchAll(/\]\(([^) ]+)\)/g)) {
+      if (/^(?:https?:|mailto:|#)/.test(href)) continue
+      const target = posix.join(posix.dirname(file), decodeURIComponent(href.split("#")[0]))
+      assert.ok(files.includes(target), "Missing review link from " + file + " to " + href)
+    }
   }
   return files
 }

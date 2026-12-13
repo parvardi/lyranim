@@ -1,0 +1,106 @@
+# Checking a Lyranim 2 release
+
+The [release files](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) work independently. The gallery, worksheets, review masters and examples do not ship inside the npm package. Download the release files into one directory and run `shasum -a 256 -c SHA256SUMS` there. The list covers all uploaded assets except the list itself. GitHub's automatically generated source archives have separate contents.
+
+| Download | Use |
+| --- | --- |
+| [Gallery HTML](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.html) | Double-click the file to explore all 36 studies offline. |
+| [Gallery ZIP](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.zip) | Serve the extracted folder over HTTP. |
+| [Individual lessons](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-lessons-2.0.0.zip) | Open one HTML file by itself, use its compact JSON on the web or open the formatted copy in `studio/` for editing. |
+| [Study films](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-films-2.0.0.zip) | Play 36 silent H.264 movies at 1920 × 1080 and 60 fps. |
+| [Worksheet book](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.pdf) and [source files](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.zip) | Print landscape pages or edit individual SVG and LuaLaTeX worksheets. |
+| [Standalone figures](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-figures-2.0.0.zip) | Edit 41 TikZ pictures and compare the compiled PDFs. |
+| [Render evidence](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-renders-2.0.0.zip) | Inspect 648 full-resolution PNGs, motion strips, successive contact sheets and reports. |
+| [Web Component](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-embed.global.js) | Host this one script and the chosen JSON file. See [Embedding](EMBED.md). |
+| [npm package](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-2.0.0.tgz) and [type reference](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-reference-2.0.0.txt) | Install locally and search the unabridged declarations. |
+
+The [cover example](../examples/cover.mjs) produces four small downloads with a common scene clock. Compare [HTML](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-demo.html), [editable data](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-demo.json), [MP4](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-demo.mp4) and [WebM](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-demo.webm). Only the interactive version has sliders and selectable equations.
+
+## Inspect the animation frames
+
+Extract the render archive and open `index.html` directly. Search by study number or title, use the arrow keys to change time or study and press T to switch themes. Choose **Label boxes** for the measured text rectangles. Open the full-resolution image to inspect individual strokes.
+
+**Compare passes** places two frames from the six-column strips side by side. Choose the left and right passes separately. **Next change** jumps to a difference in the master image hash, label count, minimum text contrast or issue count. **Stills** links to the extra four-column sheet in the study's original theme. Data links open the original measurements for all nine positions in both themes. Pass 4 and its correction 4b in study 02 illustrate why a pixel comparison alone would have missed a contrast problem.
+
+The archive also includes the guides, examples and test sources linked from the review. To run the scripts, use the full Git checkout and install the development tools below.
+
+## Rebuild locally
+
+Use a fresh checkout with Node 22.13 or newer. In addition to the [development tools](../CONTRIBUTING.md), the complete export checks use FFmpeg with libx264 and libvpx-vp9, ffprobe, pdfLaTeX, LuaLaTeX, Poppler, zip and unzip. Install the three matching browser engines via Playwright. Google Chrome adds a second, independent media playback check. The clean installation checks use the npm cache populated by `npm ci`.
+
+```sh
+npm ci
+npx playwright install chromium firefox webkit
+npm pkg fix
+npm test
+LYRANIM_PASS=current npm run render:gallery
+node scripts/review.mjs current
+node scripts/check-review.mjs
+npm run build
+npm run audit -- --both-themes
+npm run audit -- --both-themes --fps 24 --all-sliders
+npm run audit -- --both-themes --fps 120 --all-sliders
+npm run benchmark
+npm run benchmark -- --gallery --both-themes
+npm run benchmark:studio
+node scripts/check-ink.mjs
+node scripts/check-compositor.mjs
+npm run check:dev -- --built
+npm run check:dev -- --offline
+node scripts/check-contrast.mjs
+node scripts/check-embed.mjs
+node scripts/check-browsers.mjs chromium
+node scripts/check-browsers.mjs firefox
+node scripts/check-browsers.mjs webkit
+npm run worksheets
+node scripts/check-worksheets.mjs
+node scripts/check-tex.mjs
+```
+
+The executable at `scripts/cli.mjs` lets npm check the `bin` field on a fresh clone. Run `npm run compile` before using the CLI directly from source. `npm test` and `npm pack` each include that compilation step.
+
+Run the [development server check](../CONTRIBUTING.md) separately. Run performance tests one at a time. The [motion guide](MOTION.md) explains callback timing and the continuous solver's assumptions. A fresh render establishes reference PNGs for the same machine. Different font installations, browser builds and graphics backends can change them.
+
+To check the published v1 baseline, run `mkdir -p output/v2`, `npm pack lyranim@1.0.0 --ignore-scripts --pack-destination output/v2` and `node scripts/check-v1.mjs` after compilation. The script verifies the archive against its pinned SHA-512 digest. The [v6 bridge](BRIDGE.md) uses a separate local checkout only if you choose to run `npm run bridge`. The release archives include no data from that checkout.
+
+## Exercise the installed CLI
+
+Begin with an empty output directory. The demonstration check compares interactive HTML, PNG, MP4 and WebM, including every frame timestamp. Omit `--chrome` only when Google Chrome is unavailable. The FFmpeg checks are always required by this script.
+
+```sh
+mkdir -p output/v2/release
+npm pack --dry-run
+npm pack --pack-destination output/v2/release
+npm run check:package -- output/v2/release/lyranim-2.0.0.tgz
+node scripts/check-clean.mjs output/v2/release --review current
+node scripts/check-studies.mjs output/v2/release
+node scripts/check-input.mjs chromium
+node scripts/check-input.mjs firefox
+node scripts/check-input.mjs webkit
+node scripts/check-inspector.mjs output/v2/release --benchmark
+node scripts/check-inspector.mjs output/v2/release --formatted
+node scripts/check-demo.mjs output/v2/release --chrome
+node scripts/check-replay.mjs output/v2/release
+node scripts/check-films.mjs output/v2/release
+node scripts/check-playback.mjs output/v2/release
+node scripts/release-assets.mjs output/v2/release current
+(cd output/v2/release && shasum -a 256 -c SHA256SUMS)
+```
+
+The clean rebuild checks the committed Git tree with the offline npm cache. It regenerates the package, global script, standalone gallery and reference. Run it from a clean checkout of the release on the same platform and toolchain. It compares all four files by SHA-256. The optional `--review current` also regenerates and compares 1,178 render and measurement files, verifies the thumbnail sheet, exercises the offline review and checks the positions of strokes against independent arc-length bounds. Use the same name as in `LYRANIM_PASS` above.
+
+The [input check](../scripts/check-input.mjs) uses five generated HTML lessons at 960, 390 and 320 CSS pixels in each browser. It sends keyboard events to the rectangle slider, drags a triangle vertex and the initial point of the Lorenz system during playback, orbits the torus and opens each visible proof reason. It records the final pointer event separately because some browser drivers round its position to an integer pixel. To repeat the check on a trusted extraction of the signed-off lesson set, pass its directory after the engine name.
+
+The inspector check installs the package in a separate project. It loads the compact JSON files from the previous step, seeks forward and back, and checks the two directions of the source map. `--benchmark` also measures the four [editor workloads](STUDIO.md#edit-latency) in the installed Studio. Run it before starting the video renders. The second invocation with `--formatted` writes multiline JSON under `output/v2/lessons/studio/` using the development copy of Prettier. It opens every file through Studio's file picker, checks the text selection, line number and highlighted artwork, then records each digest in a separate report. It also measures 40 native changes to the fixed number label per study after six warm-ups. The archive builder checks the original measurements and requires all 36 formatted files to round-trip to their exact compact originals.
+
+The replay check captures all 600 frames twice in separate Chromium sessions, first through the explicit PNG option and then through the automatic fallback when the encoder is unavailable. It compares the SHA-256 hashes, the eight interactive screenshots and the [cover frame](cover.png) at 8.2 seconds. It also compares both movies against every lossless frame by index. The two PNG sequences matched in full on the release machine. The minimum decoded RGB SSIM over the ten seconds was 0.995761 for H.264 and 0.995216 for VP9. The render archive includes the frame hashes and both score sequences in `demo-replay.json`.
+
+Reproducibility here refers to captures with the same inputs, engine and browser environment. Lossy encoders can change pixels even for similar inputs. During development, two different builds had equal sampled PNGs and equal decoded WebM frames, while their last 51 decoded H.264 frames differed. For file identity, use the release checksums.
+
+The film check renders one scene at a time. A completed film can be reused only when the package, tape, telemetry and movie digests agree. Every rerun checks the video streams and decoded frames again. After a package change, use a fresh output tree.
+
+The playback check opens each standalone lesson offline and seeks from frame 599 down to frame 0. It checks the layout and captures the full image at every step. It then compares the decoded H.264 file with those captures in frame order. The `--follow` option can run this second check while the CLI renders subsequent movies. It waits for each completed movie and checks the file digest before comparing it. The render archive's `playback/` folder contains the frame hashes, box counts, minimum text contrast and RGB similarity measurements. Frame numbers are zero-based. Frame 300 occurs at exactly 5 seconds.
+
+The Chromium checks for the global bundle and individual lessons compare complete PNGs and boxes at all nine sample times in each theme. The [three-engine check](../scripts/check-browsers.mjs) additionally measures the player in Chromium, Firefox and WebKit, checks the selected tokens, the visible highlight and the LaTeX copy payload and opens local files with HTTP blocked. It compares label counts and checks the layout in each engine independently. The first film check compares the eight gallery samples before the excluded end of each movie. The second covers all 21,600 video frames. It uses RGB structural similarity (SSIM) after decoding with accurate rounding. The threshold of 0.96 is a project regression check. Scores depend on the source material and are no substitute for viewing the animation.
+
+The archive builder checks the reports, the source tapes, the final PNG hashes and the membership and integrity of every ZIP. To include older review folders, list their names in chronological order in place of `current`. The last folder must match the final masters and pass all numerical checks. Earlier reports preserve the problems found during review. See the [visual review](../gallery/VISUAL_AUDIT_V2.md) for the changes prompted by the images. None of these commands publish a package or create a tag.

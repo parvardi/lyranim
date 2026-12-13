@@ -2,7 +2,7 @@
 
 **Mathematical animation for the web.** Write a generator, publish a seekable JSON tape and let the reader move a vertex, follow an equation or annotate a proof. Equations stay selectable in the browser. KaTeX is the only runtime dependency.
 
-[Release and downloads](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) · [Authoring guide](../SKILL.md) · [API and format](API.md) · [Visual audit](../gallery/VISUAL_AUDIT_V2.md) · [MIT](../LICENSE)
+[Release and downloads](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) · [Choose a format](RELEASE.md) · [Authoring guide](../SKILL.md) · [API and format](API.md) · [Visual audit](../gallery/VISUAL_AUDIT_V2.md) · [MIT](../LICENSE)
 
 [![Spherical medians, Fourier epicycles and an isometry of the disk](cover.png)](../examples/cover.mjs)
 
@@ -11,6 +11,8 @@
 ## Run the 36 studies
 
 [Download the complete gallery as one HTML file](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.html) and open it directly in a browser. All 36 studies, fonts, thumbnails and the Playground are included. You can disconnect from the network before opening it.
+
+To share a single example, extract the [individual lessons](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-lessons-2.0.0.zip). Send the HTML file on its own. Open the JSON in the `studio/` folder to change the scene in Studio. The compact copy next to each HTML file contains the same data for use in a Web Component. The [film collection](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-films-2.0.0.zip) has one silent 1080p60 MP4 per study. For printed work, the [standalone figures](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-figures-2.0.0.zip) pair each TikZ source with a compiled PDF.
 
 To work from source, use Node 22.13 or later and npm. Python 3.9 or later is only needed for the Manim importer and its tests.
 
