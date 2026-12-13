@@ -1,5 +1,6 @@
 // Check positions in actual movie frames without reading any DOM or SVG geometry.
 // node scripts/check-raster-ink.mjs output/v2/release
+// node scripts/check-raster-ink.mjs output/v2/release --video
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import {
@@ -18,6 +19,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import pkg from "../package.json" with { type: "json" }
 
+const video = process.argv.includes("--video")
 const out = resolve("output/v2/raster-ink")
 const tarball = resolve(process.argv[2] ?? "output/v2/release", "lyranim-" + pkg.version + ".tgz")
 const sha = (path) => createHash("sha256").update(readFileSync(path)).digest("hex")
@@ -52,11 +54,13 @@ const left = 96,
   w = 1728,
   h = 600
 function centroid(rgb, theme) {
+  // Require stronger chroma after 4:2:0 subsampling and compression.
+  const threshold = video ? 48 : 12
   let X = 0,
     Y = 0,
     mass = 0
   for (let i = 0; i < rgb.length; i += 3) {
-    const q = rgb[i] - rgb[i + 1] - 12
+    const q = rgb[i] - rgb[i + 1] - threshold
     if (q <= 0) continue
     const pixel = i / 3
     mass += q
@@ -64,24 +68,25 @@ function centroid(rgb, theme) {
     Y += q * (Math.floor(pixel / w) + 0.5)
   }
   // The filled marker is a regular 24-gon of circumradius 14 device px.
-  const area = mass / (theme === "warm-monograph" ? 160 - 47 - 12 : 255 - 136 - 12)
-  assert.ok(area > 550 && area < 640, "Missing or extra marker ink (" + area + ")")
+  const area = mass / ((theme === "warm-monograph" ? 160 - 47 : 255 - 136) - threshold)
+  assert.ok(area > (video ? 460 : 550) && area < 640, "Missing or extra marker ink (" + area + ")")
   return [(left + X / mass) / 2, (top + Y / mass) / 2]
 }
 
-async function measure(folder, theme) {
+async function measure(input, theme) {
   const child = spawn(
     "ffmpeg",
     [
       "-loglevel",
       "error",
       "-nostdin",
-      "-framerate",
-      "120",
-      "-i",
-      join(folder, "frame-%06d.png"),
+      ...(video ? ["-i", input] : ["-framerate", "120", "-i", join(input, "frame-%06d.png")]),
       "-vf",
-      "crop=" + [w, h, left, top].join(":"),
+      "crop=" +
+        [w, h, left, top].join(":") +
+        (video ? ",scale=in_color_matrix=bt709:flags=accurate_rnd" : ""),
+      "-fps_mode",
+      "passthrough",
       "-pix_fmt",
       "rgb24",
       "-f",
@@ -124,9 +129,65 @@ async function measure(folder, theme) {
     maxStep = Math.max(...steps)
   // Both corners are on frame boundaries. The small difference between
   // chord length and arc length on the arch is included in the step error.
-  assert.ok(max < 0.1, theme + " at " + worst + ": " + max)
-  assert.ok(minStep > 2.05 && maxStep < 2.45, JSON.stringify({ minStep, maxStep }))
+  const tolerance = video ? 0.5 : 0.1
+  assert.ok(max < tolerance, theme + " at " + worst + ": " + max)
+  assert.ok(
+    minStep > 2.25 - 2 * tolerance && maxStep < 2.25 + 2 * tolerance,
+    JSON.stringify({ minStep, maxStep }),
+  )
   return { max, worst, minStep, maxStep, frames }
+}
+
+async function checkVideo(cli, tape, theme) {
+  const mp4 = theme === "obsidian-cinema"
+  const file = mp4 ? "uniform.mp4" : "uniform.webm"
+  const movie = join(cwd, file)
+  const result = JSON.parse(
+    run(cli, ["export", tape, "-o", movie, "--theme", theme, "--fps", "120"]),
+  )
+  assert.equal(result.codec, mp4 ? "libx264" : "libvpx-vp9")
+  const { streams, frames: timestamps } = JSON.parse(
+    run("ffprobe", [
+      "-v",
+      "error",
+      "-count_frames",
+      "-show_entries",
+      "stream=codec_name,avg_frame_rate,width,height,nb_read_frames,color_space,pix_fmt:frame=best_effort_timestamp_time",
+      "-of",
+      "json",
+      movie,
+    ]),
+  )
+  assert.equal(streams.length, 1)
+  const stream = streams[0]
+  assert.deepEqual(
+    [
+      stream.codec_name,
+      stream.avg_frame_rate,
+      stream.width,
+      stream.height,
+      stream.nb_read_frames,
+      stream.color_space,
+      stream.pix_fmt,
+    ],
+    [mp4 ? "h264" : "vp9", "120/1", 1920, 1080, "480", "bt709", "yuv420p"],
+  )
+  assert.equal(timestamps.length, 480)
+  const times = timestamps.map((f) => Number(f.best_effort_timestamp_time))
+  const ptsError = Math.max(...times.map((value, i) => Math.abs(value - i / 120)))
+  assert.ok(ptsError <= 0.0005)
+  const { frames, ...summary } = await measure(movie, theme)
+  console.log(file, ptsError, summary)
+  copyFileSync(movie, join(out, file))
+  report.themes.push({
+    theme,
+    file,
+    sha256: sha(movie),
+    stream,
+    ptsError,
+    ...summary,
+    frames: frames.map((f, i) => ({ ...f, time: times[i] })),
+  })
 }
 
 const cwd = mkdtempSync(join(tmpdir(), "lyranim-ink-"))
@@ -145,7 +206,18 @@ try {
   report.audit = JSON.parse(run(cli, ["audit", tape, "--both-themes", "--fps", "120"]))
   assert.equal(report.audit.checks, 962)
   assert.equal(report.audit.failed + report.audit.browserErrors, 0)
+  if (video) {
+    const html = join(cwd, "uniform.html")
+    run(cli, ["bundle-html", tape, "-o", html])
+    copyFileSync(html, join(out, "uniform.html"))
+    copyFileSync(tape, join(out, "uniform.json"))
+    report.htmlSHA256 = sha(html)
+  }
   for (const theme of ["obsidian-cinema", "warm-monograph"]) {
+    if (video) {
+      await checkVideo(cli, tape, theme)
+      continue
+    }
     const master = []
     const images = join(out, theme)
     mkdirSync(images, { recursive: true })
@@ -205,7 +277,10 @@ try {
       frames: frames.map((f, i) => ({ ...f, sha256: master[i] })),
     })
   }
-  writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2) + "\n")
+  writeFileSync(
+    join(out, video ? "video.json" : "report.json"),
+    JSON.stringify(report, null, 2) + "\n",
+  )
 } finally {
   rmSync(cwd, { force: true, recursive: true })
 }

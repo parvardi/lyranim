@@ -255,3 +255,14 @@ I decoded the faster sequences to RGB and measured the coral marker by its colou
 | Warm Monograph | 0.01456 | 0.02898 | 0.03829 | 314 | 0.01885 |
 
 I checked frames 111–113 and 367–369 for the two right angles. The target travel per frame was 2.25 CSS px. The shortest and longest measured straight-line distances between consecutive centres across both runs were 2.205 and 2.306 CSS px. The [full measurements](pass-17-raster-ink.json) include the centroids, errors, PNG digests, audit results, package hash and example hash. These tests measure the rendered positions at specified times. They omit video compression and display timing.
+
+### The same ruler after video compression
+
+I passed `--video` to [the check](../../scripts/check-raster-ink.mjs) for two additional 120 fps renders. For each 1920 × 1080 movie I checked all 480 presentation times with ffprobe and decoded each frame with FFmpeg using the BT.709 colour matrix. I raised the red excess threshold from 12 to 48 for both formats to isolate the marker's core after chroma subsampling. Every pixel in the same plot region contributed to the test. In each frame I compared the measured centre with the point at its intended time.
+
+| Movie | Theme | p95 position error | Largest position error | Largest timestamp difference |
+| --- | --- | ---: | ---: | ---: |
+| H.264 MP4 | Obsidian Cinema | 0.0745 px | 0.1427 px | < 0.001 ms |
+| VP9 WebM | Warm Monograph | 0.0698 px | 0.1036 px | < 0.334 ms |
+
+The columns use CSS pixels. The themes, marker colours and encoders vary together, so these measurements describe the two deliverables individually. The [render archive](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-renders-2.0.0.zip) contains both movies and their complete measurements in `ink/video.json`.
