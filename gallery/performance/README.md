@@ -8,7 +8,7 @@ npm run benchmark -- --gallery --both-themes
 npm run benchmark:studio
 ```
 
-See the release measurements for the [player](#pass-16-on-the-release-package) and [Studio](#pass-16-in-studio). Earlier results below show how timings changed during development.
+See the release measurements for the [player](#pass-17-on-the-release-package) and [Studio](#pass-17-in-studio). Earlier results below show how timings changed during development.
 
 ## Player
 
@@ -59,7 +59,7 @@ The [interaction runs](pass-15-interactions.txt) used the same pacing settings a
 | Slider during playback | 16.9 ms | 0.4 ms | Below timer resolution |
 | Fraction transform | 18.3 ms | 0.3 ms | 0.1 ms |
 
-### Pass 16 on the release package
+### Pass 16 after changing the v6 palette
 
 The engine in this pass is `383ea83`. I ran the [interactions](pass-16-interactions-a.txt) and [all studies](pass-16-studies-a.txt), checked the editor and profiled the two heaviest surfaces. I then repeated the [interactions](pass-16-interactions-b.txt) and the [full gallery sweep](pass-16-studies-b.txt). Both sweeps used the same player bytes, warm-ups, controls and sample counts, with the movie jobs stopped. Each contains 17,280 uncapped intervals.
 
@@ -81,7 +81,22 @@ Both sets of interaction tests passed. On the repeat the display-paced rates wer
 
 To investigate those three long p95 intervals, I used the [surface diagnostic](../../scripts/check-surface-cost.mjs) on 21 and 22 with 31 for comparison. It collects Chrome timeline events over 240 seeks, then stops tracing and measures six blocks of 60 calls to each function. The timed functions overlap. For example, seeking to a new torus pose includes computing the visibility of the winding. Adding their times would count some work twice.
 
-The [first trace](pass-16-surfaces.txt) ended with 628 path elements for the saddle and 508 for the torus. In Warm Monograph the mean time attributed to Paint events was 0.365 and 0.330 ms per frame, respectively. In the separate function timings, the median of the last five blocks for the light torus was 2.045 ms per seek, 0.278 ms to project and sort the mesh and 0.898 ms for the winding. The [second trace](pass-16-encoding.txt) ran while exporting movies. Its largest p95 interval was 7.7 ms on the dark torus. The traces include instrumentation overhead. The two complete sweeps above are the release measurements.
+The [first trace](pass-16-surfaces.txt) ended with 628 path elements for the saddle and 508 for the torus. In Warm Monograph the mean time attributed to Paint events was 0.365 and 0.330 ms per frame, respectively. In the separate function timings, the median of the last five blocks for the light torus was 2.045 ms per seek, 0.278 ms to project and sort the mesh and 0.898 ms for the winding. The [second trace](pass-16-encoding.txt) ran while exporting movies. Its largest p95 interval was 7.7 ms on the dark torus. The traces include instrumentation overhead. The two complete sweeps above are the measurements for pass 16.
+
+### Pass 17 on the release package
+
+I tested the engine from `c548ead` after the changes to TikZ coordinates and the package layout. I ran the [interactions](pass-17-interactions.txt), [full gallery](pass-17-studies.txt) and [editor](#pass-17-in-studio) in succession, before starting the video renders. The 72 study and theme runs covered 17,280 measured intervals. All 72 met the 60 callbacks per second and both 8 ms p95 targets.
+
+The lowest mean rate was 214.73 callbacks per second for the torus (22). The largest p95 interval was 5.6 ms for the saddle (21). The largest p95 handler time was 3.2 ms for the Möbius walk (26). These three measurements were all in Warm Monograph.
+
+| Interaction | Default average per second | Default p95 | Uncapped p95 | Uncapped handler p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Triangle redraw | 60.00 | 18.1 ms | 2.5 ms | 1.2 ms |
+| Drag during playback | 60.02 | 18.4 ms | 1.7 ms | 0.2 ms |
+| Slider during playback | 60.00 | 17.6 ms | 0.4 ms | below timer resolution |
+| Fraction transform | 60.03 | 18.0 ms | 0.2 ms | 0.1 ms |
+
+The default intervals include the wait for the next display tick. A fast handler can still give a long interval when the display, browser or host delays the next callback.
 
 ### Effect of host load
 
@@ -99,7 +114,7 @@ With those changes in place I ran the same pass 13 renderer twice. The [first in
 
 The [layer check](../../scripts/check-compositor.mjs) uses a 960 × 540 page at device scale two, without visible controls. It runs a fraction, distribution, substitution, matrix row exchange, scripts, nested fractions, marked terms and a highlighted rewrite. The clock stays within the match during measurement. It samples 240 interior times in both directions per example. The check measures layout independently of the JavaScript geometry-read counters.
 
-The [previous bundle](compositor-before.txt) had all 39 moving terms on separate compositor layers. It still triggered 19 layouts and 217 paint events in 3,840 updates. The fraction trace showed a partial layout of the line containing the arriving operator when its opacity reached one. Keeping fading spans composited for the whole cue eliminated the layout. The [updated trace](compositor.txt) shows all 39 terms on layers, with zero layouts, zero paint events and only style mutations to the formula. Style recalculation still occurs. I repeated the trace on [pass 15](pass-15-compositor.txt) and [pass 16](pass-16-compositor.txt). Each covered 3,840 updates with 39 composited terms and zero layout and paint events.
+The [previous bundle](compositor-before.txt) had all 39 moving terms on separate compositor layers. It still triggered 19 layouts and 217 paint events in 3,840 updates. The fraction trace showed a partial layout of the line containing the arriving operator when its opacity reached one. Keeping fading spans composited for the whole cue eliminated the layout. The [updated trace](compositor.txt) shows all 39 terms on layers, with zero layouts, zero paint events and only style mutations to the formula. Style recalculation still occurs. I repeated the trace on [pass 15](pass-15-compositor.txt), [pass 16](pass-16-compositor.txt) and [pass 17](pass-17-compositor.txt). Each covered 3,840 updates with 39 composited terms and zero layout and paint events.
 
 ## Editor
 
@@ -194,11 +209,24 @@ I measured the [installed package](pass-16-installed.txt) and the [source checko
 
 The [multiline run](pass-16-multiline.txt) used the 36 formatted lessons from the release. Across all 1,440 native changes the median was 1.9 ms, p95 was 5.1 ms and maximum was 10.3 ms. The highest individual p95 was 9.0 ms in the 7,051-line phase example. The [complete recording](pass-16-native.json) also contains the warm-ups. The compact and formatted files gave identical inspector results across 144 frames each. Each set included 12,087 rendered elements, 3,683 source selections and 288 mouse clicks on the artwork.
 
+### Pass 17 in Studio
+
+I ran the editor both [from source](pass-17-source.txt) and [from the installed tarball](pass-17-installed.txt). There were 100 measured edits per row and build, 800 edits in all. Both declaration tests required 110 TypeScript transforms including the warm-ups. No formula edit required an additional transform.
+
+| Edit | Installed p95 | Installed maximum | Source p95 | Source maximum |
+| --- | ---: | ---: | ---: | ---: |
+| TikZ | 4.5 ms | 6.4 ms | 4.3 ms | 4.8 ms |
+| TypeScript formula | 5.8 ms | 8.6 ms | 4.0 ms | 5.1 ms |
+| JSON | 2.6 ms | 2.8 ms | 2.7 ms | 2.9 ms |
+| TypeScript declaration | 6.6 ms | 7.8 ms | 7.7 ms | 13.0 ms |
+
+I tested the inspector on the compact and formatted copies of all 36 lessons. Each set covered 144 frames, 12,087 rendered elements, 3,683 source selections and 288 clicks on the canvas. For the [formatted lessons](pass-17-multiline.txt) I measured 40 changes to a fixed label per file after six warm-ups. The [1,440 measured edits](pass-17-native.json) had a median of 2.2 ms and a p95 of 6.0 ms. The highest per-file p95 was 14.1 ms on the 7,051-line phase plot (10). The longest individual edit took 17.1 ms in study 16. All 2,240 timed edits finished in under 25 ms.
+
 ## Drawing by distance
 
 I ran `node scripts/check-ink.mjs` on the compiled ESM bundle. The [coordinate measurements](ink.json) cover six routes over five seconds. I tested a corner with stationary ends, a reversal along a line, a loop, a tight bend, a Hobby spline and a centripetal Catmull–Rom spline.
 
-The [pass 15 measurements](pass-15-ink.json) and [pass 16 measurements](pass-16-ink.json) have different bundle digests after the changes to pen lighting and the v6 palette. The position counts and error measurements are identical.
+The [pass 15](pass-15-ink.json), [pass 16](pass-16-ink.json) and [pass 17 measurements](pass-17-ink.json) have different bundle digests after changes to pen lighting, the v6 palette and TikZ. The position counts and error measurements are identical.
 
 The reference calculation repeatedly halves a cubic and adds up its chord and control polygon lengths as lower and upper bounds. The sum of the half-gaps was under 0.000003 CSS px on each route. The reference chooses a point by bisecting the remaining short span 48 times. It does not use the engine's quadrature or Newton iteration.
 

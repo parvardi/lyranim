@@ -1,0 +1,16 @@
+
+> lyranim@2.0.0 benchmark
+> npm run compile && node scripts/benchmark.mjs
+
+
+> lyranim@2.0.0 compile
+> tsc && node scripts/compile.mjs
+
+{"mode":"default","name":"triangle","controls":false,"samples":240,"fps":59.99999999999999,"p95FrameMs":18.099999964237213,"meanHandlerMs":1.0912499991556008,"p95HandlerMs":1.5}
+{"mode":"default","name":"drag","controls":true,"samples":240,"fps":60.01800540233617,"p95FrameMs":18.399999976158142,"meanHandlerMs":0.2862499994536241,"p95HandlerMs":0.40000003576278687}
+{"mode":"default","name":"slider","controls":true,"samples":240,"fps":59.99700014927731,"p95FrameMs":17.600000023841858,"meanHandlerMs":0.01708333318432172,"p95HandlerMs":0.10000002384185791}
+{"mode":"default","name":"fraction","controls":false,"samples":240,"fps":60.02551084192893,"p95FrameMs":18,"meanHandlerMs":0.13375000183780988,"p95HandlerMs":0.20000004768371582}
+{"mode":"uncapped","name":"triangle","controls":false,"samples":240,"fps":526.3157894736843,"p95FrameMs":2.5,"meanHandlerMs":0.8691666672627131,"p95HandlerMs":1.199999988079071}
+{"mode":"uncapped","name":"drag","controls":true,"samples":240,"fps":766.5282656714294,"p95FrameMs":1.699999988079071,"meanHandlerMs":0.09791666467984518,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"slider","controls":true,"samples":240,"fps":4494.382019461955,"p95FrameMs":0.3999999761581421,"meanHandlerMs":0.003750000149011612,"p95HandlerMs":0}
+{"mode":"uncapped","name":"fraction","controls":false,"samples":240,"fps":8219.178085547268,"p95FrameMs":0.19999998807907104,"meanHandlerMs":0.03125000099341075,"p95HandlerMs":0.10000002384185791}
