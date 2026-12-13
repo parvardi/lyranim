@@ -1,0 +1,81 @@
+{"id":"01","warmups":6,"samples":40,"median":1.9000000357627869,"p95":2.400000035762787,"max":5.100000023841858,"overruns":0}
+01 From secant to tangent 28 / 30 / 31 / 28
+{"id":"02","warmups":6,"samples":40,"median":1.300000011920929,"p95":1.600000023841858,"max":1.7000000476837158,"overruns":0}
+02 A sum becomes an integral 17 / 19 / 19 / 17
+{"id":"03","warmups":6,"samples":40,"median":1.5,"p95":1.600000023841858,"max":2.199999988079071,"overruns":0}
+03 Two poles, three branches 36 / 41 / 41 / 36
+{"id":"04","warmups":6,"samples":40,"median":1.5,"p95":1.9000000357627869,"max":2.300000011920929,"overruns":0}
+04 A line meets a cubic 30 / 38 / 39 / 30
+{"id":"05","warmups":6,"samples":40,"median":2.800000011920929,"p95":5.5,"max":53.19999998807907,"overruns":1}
+05 The five-petal rose 33 / 35 / 35 / 33
+{"id":"06","warmups":6,"samples":40,"median":4,"p95":5.699999988079071,"max":6.199999988079071,"overruns":0}
+06 Spiralling to equilibrium 160 / 162 / 162 / 160
+{"id":"07","warmups":6,"samples":40,"median":7.300000011920929,"p95":9.100000023841858,"max":9.800000011920929,"overruns":0}
+07 Contours of a dipole 12 / 22 / 22 / 12
+{"id":"08","warmups":6,"samples":40,"median":3.099999964237213,"p95":5.199999988079071,"max":5.5,"overruns":0}
+08 Squaring the complex plane 18 / 20 / 20 / 18
+{"id":"09","warmups":6,"samples":40,"median":3.300000011920929,"p95":4.699999988079071,"max":5.599999964237213,"overruns":0}
+09 Turning the plane inside out 18 / 20 / 20 / 18
+{"id":"10","warmups":6,"samples":40,"median":10.199999988079071,"p95":12.400000035762787,"max":15.5,"overruns":0}
+10 Phase around a zero 15 / 17 / 17 / 15
+{"id":"11","warmups":6,"samples":40,"median":2.099999964237213,"p95":4.5,"max":5.899999976158142,"overruns":0}
+11 The rotating Dirichlet sum 29 / 31 / 31 / 29
+{"id":"12","warmups":6,"samples":40,"median":3.099999964237213,"p95":4.699999988079071,"max":5.199999988079071,"overruns":0}
+12 Neighbours in the Farey sequence 24 / 51 / 61 / 24
+{"id":"13","warmups":6,"samples":40,"median":2.300000011920929,"p95":3.300000011920929,"max":5.800000011920929,"overruns":0}
+13 The nine-point circle 11 / 15 / 16 / 11
+{"id":"14","warmups":6,"samples":40,"median":2.300000011920929,"p95":2.800000011920929,"max":3,"overruns":0}
+14 Inversion in a circle 19 / 21 / 21 / 19
+{"id":"15","warmups":6,"samples":40,"median":2.299999952316284,"p95":3.800000011920929,"max":4.800000011920929,"overruns":0}
+15 Reflections in the disk 12 / 24 / 54 / 12
+{"id":"16","warmups":6,"samples":40,"median":2.5,"p95":3.399999976158142,"max":3.899999976158142,"overruns":0}
+16 A triangle with three right angles 52 / 56 / 59 / 52
+{"id":"17","warmups":6,"samples":40,"median":1.2999999523162842,"p95":1.5,"max":1.5,"overruns":0}
+17 The area multiplier 24 / 26 / 26 / 24
+{"id":"18","warmups":6,"samples":40,"median":1.5,"p95":2,"max":2.099999964237213,"overruns":0}
+18 Breadth-first search 48 / 65 / 77 / 48
+{"id":"19","warmups":6,"samples":40,"median":2,"p95":2.199999988079071,"max":2.299999952316284,"overruns":0}
+19 Finding a maximum flow 31 / 42 / 51 / 31
+{"id":"20","warmups":6,"samples":40,"median":1.199999988079071,"p95":1.300000011920929,"max":1.399999976158142,"overruns":0}
+20 Six points force a triangle 19 / 32 / 33 / 19
+{"id":"21","warmups":6,"samples":40,"median":2.100000023841858,"p95":2.400000035762787,"max":2.5,"overruns":0}
+21 A saddle at the origin 10 / 12 / 12 / 10
+{"id":"22","warmups":6,"samples":40,"median":3.199999988079071,"p95":3.5,"max":3.5,"overruns":0}
+22 Winding around a torus 10 / 12 / 12 / 10
+{"id":"23","warmups":6,"samples":40,"median":1.4000000357627869,"p95":1.5999999642372131,"max":1.7000000476837158,"overruns":0}
+23 The simple cubic lattice 10 / 12 / 12 / 10
+{"id":"24","warmups":6,"samples":40,"median":1.199999988079071,"p95":1.300000011920929,"max":1.5,"overruns":0}
+24 The distributive law 7 / 6 / 9 / 7
+{"id":"25","warmups":6,"samples":40,"median":2,"p95":2.199999988079071,"max":2.200000047683716,"overruns":0}
+25 Three medians on the sphere 12 / 14 / 14 / 12
+{"id":"26","warmups":6,"samples":40,"median":2.800000011920929,"p95":3.099999964237213,"max":3.100000023841858,"overruns":0}
+26 A Möbius walk 10 / 12 / 12 / 10
+{"id":"27","warmups":6,"samples":40,"median":1.5,"p95":1.600000023841858,"max":1.7000000476837158,"overruns":0}
+27 Drawing π with circles 10 / 12 / 12 / 10
+{"id":"28","warmups":6,"samples":40,"median":1.199999988079071,"p95":1.300000011920929,"max":1.4000000357627869,"overruns":0}
+28 Solving for one term 10 / 13 / 13 / 10
+{"id":"29","warmups":6,"samples":40,"median":1.4000000357627869,"p95":1.5999999642372131,"max":1.600000023841858,"overruns":0}
+29 The snake lemma 13 / 19 / 23 / 13
+{"id":"30","warmups":6,"samples":40,"median":1.699999988079071,"p95":2,"max":2.300000011920929,"overruns":0}
+30 Stereographic projection 10 / 12 / 12 / 10
+{"id":"31","warmups":6,"samples":40,"median":1.5,"p95":1.600000023841858,"max":1.699999988079071,"overruns":0}
+31 The Lorenz attractor 10 / 12 / 12 / 10
+{"id":"32","warmups":6,"samples":40,"median":1.899999976158142,"p95":2,"max":2.100000023841858,"overruns":0}
+32 A plane through perovskite 16 / 18 / 18 / 16
+{"id":"33","warmups":6,"samples":40,"median":1.800000011920929,"p95":2,"max":2.100000023841858,"overruns":0}
+33 Where attention flows 8 / 9 / 9 / 8
+{"id":"34","warmups":6,"samples":40,"median":1.5999999642372131,"p95":1.800000011920929,"max":1.899999976158142,"overruns":0}
+34 A sharp lower bound 14 / 21 / 27 / 14
+{"id":"35","warmups":6,"samples":40,"median":2.899999976158142,"p95":3.099999964237213,"max":3.399999976158142,"overruns":0}
+35 Opposite pulses 15 / 15 / 15 / 15
+{"id":"36","warmups":6,"samples":40,"median":1.800000011920929,"p95":2.099999964237213,"max":2.199999988079071,"overruns":0}
+36 Matching closed curves 16 / 18 / 18 / 16
+{
+  frames: 144,
+  items: 3683,
+  nodes: 12087,
+  labels: 144,
+  paths: 144,
+  math: 144,
+  twoAxes: 139
+}

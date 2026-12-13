@@ -23,7 +23,7 @@ See [all eight runs](interactions.txt). Values round to 0.1 ms. The slider handl
 
 I measured all [72 study and theme pairs](studies.txt) on engine commit `037fec2`. The lowest mean throughput was 219.92 callbacks per second (22, Obsidian Cinema). The highest p95 interval was 5.7 ms (31, Warm Monograph). The highest p95 handler cost was 2.8 ms (22, Obsidian Cinema). The full sweep contains 17,280 measured intervals. All 72 runs met both timing tests and the throughput test. I took this measurement alongside the expanded editor benchmark below. The one-minute system load average on the ten-core host was 10.40 shortly before the first command and 6.29 when the last one finished.
 
-### Pass 14 on the release package
+### Pass 14 after the compositing change
 
 I measured [the four interactions](pass-14-interactions.txt) on `39acf20` after the compositing change. The paced runs averaged 60.0 callbacks per second. Each uncapped run passed the 60 callbacks per second and 8 ms p95 tests.
 
@@ -44,6 +44,19 @@ I ran the complete study sweep three times on this build. Each measurement below
 
 The first miss was the torus in Warm Monograph. On the second sweep the dark saddle and both tori exceeded the interval target. Between the second and third sweeps I timed the mesh scenes separately in Chromium. Inside a callback, 100 synchronous seeks averaged 0.927 ms for the saddle and 2.093 ms for the torus. This excludes paint and the wait for the next callback. In the third sweep the slowest interval p95 was the Lorenz attractor in Warm Monograph. The code and test settings stayed the same throughout. These measurements show a full passing run and how much frame delivery can vary on a shared machine.
 
+### Pass 15 on the release package
+
+I measured engine `eb6192f` after changing the pen and edge lighting. I stopped the video jobs before testing. In the [full sweep](pass-15-studies.txt), all 72 pairs passed. The slowest average was 232.04 callbacks per second for the torus in Obsidian Cinema. The highest p95 interval was 5.4 ms for the Lorenz attractor in Warm Monograph. The highest handler p95 was 2.6 ms for the dark torus. This covers 17,280 uncapped callback intervals. The one-minute system load average shortly after the sweep was 5.67.
+
+The [interaction runs](pass-15-interactions.txt) used the same pacing settings as pass 14. The four display-paced rates were between 59.98 and 60.03 callbacks per second. Uncapped throughput ranged from 530 to 6,916 callbacks per second on these smaller scenes.
+
+| Workload | Default p95 interval | Uncapped p95 interval | Uncapped p95 handler |
+| --- | ---: | ---: | ---: |
+| Triangle redraw | 18.2 ms | 2.3 ms | 1.2 ms |
+| Drag during playback | 17.6 ms | 1.6 ms | 0.2 ms |
+| Slider during playback | 16.9 ms | 0.4 ms | Below timer resolution |
+| Fraction transform | 18.3 ms | 0.3 ms | 0.1 ms |
+
 ### Effect of host load
 
 On the [earlier build under load](pass-10-loaded.txt) eight runs in 21, 22, 26 and 31 failed the 8 ms interval test, with a worst p95 of 12.4 ms. A [second run on that same build](pass-10.txt) passed with a maximum p95 of 5.4 ms. CPU availability and power management can affect callback timing. I ran the new optimizations after both measurements. See the [visual comparison](../VISUAL_AUDIT_V2.md#pass-11--geometry-and-rendering-cost) for geometry and image checks.
@@ -60,7 +73,7 @@ With those changes in place I ran the same pass 13 renderer twice. The [first in
 
 The [layer check](../../scripts/check-compositor.mjs) uses a 960 × 540 page at device scale two, without visible controls. It runs a fraction, distribution, substitution, matrix row exchange, scripts, nested fractions, marked terms and a highlighted rewrite. The clock stays within the match during measurement. It samples 240 interior times in both directions per example. The check measures layout independently of the JavaScript geometry-read counters.
 
-The [previous bundle](compositor-before.txt) had all 39 moving terms on separate compositor layers. It still triggered 19 layouts and 217 paint events in 3,840 updates. The fraction trace showed a partial layout of the line containing the arriving operator when its opacity reached one. Keeping fading spans composited for the whole cue eliminated the layout. The [updated trace](compositor.txt) shows all 39 terms on layers, with zero layouts, zero paint events and only style mutations to the formula. Style recalculation still occurs.
+The [previous bundle](compositor-before.txt) had all 39 moving terms on separate compositor layers. It still triggered 19 layouts and 217 paint events in 3,840 updates. The fraction trace showed a partial layout of the line containing the arriving operator when its opacity reached one. Keeping fading spans composited for the whole cue eliminated the layout. The [updated trace](compositor.txt) shows all 39 terms on layers, with zero layouts, zero paint events and only style mutations to the formula. Style recalculation still occurs. I repeated the [trace on the final engine](pass-15-compositor.txt) with the same 3,840 updates, 39 composited terms and zero layout and paint events.
 
 ## Editor
 
@@ -109,7 +122,7 @@ For the [36 formatted lessons](verified-multiline.txt), I used Studio's file pic
 
 The [lesson archive](../../docs/RELEASE.md) includes the individual measurements, including warm-ups, in `studio-report.json`. These timings apply to the tested changes on this host. A structural edit can still require a new simulation, typesetting pass or full layout plan.
 
-### Last verification after the layer change
+### Pass 14 after the layer change
 
 On `39acf20` I repeated the [installed](pass-14-installed.txt) and [source](pass-14-source.txt) runs. Each includes 400 edits. In both environments the formula edits used the existing type erasure and the declaration test required 110 transformations including warm-ups.
 
@@ -122,9 +135,31 @@ On `39acf20` I repeated the [installed](pass-14-installed.txt) and [source](pass
 
 The [formatted lessons](pass-14-multiline.txt) gave a median of 2.0 ms, a p95 of 5.4 ms and a maximum of 9.1 ms across 1,440 native changes to the study number. The 7,051-line phase lesson had the highest individual p95 at 8.6 ms. I also repeated the 3,683 source selections and 288 artwork clicks on both the formatted and compact sets. In each set the 144 inspected frames contained 12,086 rendered elements.
 
+### Pass 15 in Studio
+
+I ran the four standard workloads on `eb6192f` in the [installed editor](pass-15-installed.txt) and [source checkout](pass-15-source.txt). The times below cover 100 edits per cell pair. Every declaration change required a new TypeScript transformation. The 800 timed edits all finished in under 25 ms.
+
+| Edit | Installed p95 | Installed maximum | Source p95 | Source maximum |
+| --- | ---: | ---: | ---: | ---: |
+| TikZ | 4.1 ms | 5.4 ms | 3.5 ms | 3.9 ms |
+| TypeScript formula | 5.2 ms | 6.3 ms | 3.6 ms | 4.2 ms |
+| JSON | 2.7 ms | 2.9 ms | 2.6 ms | 2.9 ms |
+| TypeScript declaration | 7.0 ms | 8.6 ms | 8.7 ms | 10.5 ms |
+
+I loaded the compact and multiline versions of all 36 lessons from the installed package. Each complete run inspected 12,087 rendered elements across 144 frames, checked 3,683 source selections and clicked 288 paths and labels. I timed 40 native edits per study after six warm-ups. I repeated the full multiline test because one change in 05 took 53.2 ms. The edits before and after that one took 2.8 ms and 8.8 ms. On the repeat the slowest change in 05 took 2.1 ms. I could not establish the cause of the outlier. The package checksum, sources, inspector results and test settings stayed the same.
+
+| 1,440 changes per run | Median | p95 | Maximum | Highest individual study p95 | Changes at or above 25 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [First](pass-15-multiline-a.txt) | 1.9 ms | 6.6 ms | 53.2 ms | 12.4 ms | 1 |
+| [Repeat](pass-15-multiline-b.txt) | 1.7 ms | 5.2 ms | 8.6 ms | 8.4 ms | 0 |
+
+The [first recording](pass-15-native-a.json) includes every sample. The second is in `studio-report.json` in the lesson archive and `studio.json` in the render archive. These results support a p95 target for the stated edits. They cannot guarantee a maximum time on every keystroke.
+
 ## Drawing by distance
 
 I ran `node scripts/check-ink.mjs` on the compiled ESM bundle. The [coordinate measurements](ink.json) cover six routes over five seconds. I tested a corner with stationary ends, a reversal along a line, a loop, a tight bend, a Hobby spline and a centripetal Catmull–Rom spline.
+
+The [repeat on the final engine](pass-15-ink.json) has a different bundle digest after the change in pen lighting. All positions and error measurements are identical.
 
 The reference calculation repeatedly halves a cubic and adds up its chord and control polygon lengths as lower and upper bounds. The sum of the half-gaps was under 0.000003 CSS px on each route. The reference chooses a point by bisecting the remaining short span 48 times. It does not use the engine's quadrature or Newton iteration.
 
