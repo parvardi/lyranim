@@ -1,0 +1,80 @@
+
+> lyranim@2.0.0 benchmark
+> npm run compile && node scripts/benchmark.mjs --gallery --both-themes
+
+
+> lyranim@2.0.0 compile
+> tsc && node scripts/compile.mjs
+
+{"mode":"uncapped","name":"1 From secant to tangent • obsidian-cinema","controls":true,"samples":240,"fps":3269.7547694544555,"p95FrameMs":0.6000000238418579,"meanHandlerMs":0.10500000069538752,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"2 A sum becomes an integral • obsidian-cinema","controls":true,"samples":240,"fps":2371.541502255642,"p95FrameMs":1,"meanHandlerMs":0.12666666557391484,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"3 Two poles, three branches • obsidian-cinema","controls":true,"samples":240,"fps":1675.9776537708046,"p95FrameMs":1,"meanHandlerMs":0.12916666492819787,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"4 A line meets a cubic • obsidian-cinema","controls":true,"samples":240,"fps":2216.0664817505303,"p95FrameMs":0.800000011920929,"meanHandlerMs":0.11833333422740301,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"5 The five-petal rose • obsidian-cinema","controls":true,"samples":240,"fps":1123.5955054925628,"p95FrameMs":1.899999976158142,"meanHandlerMs":0.2687499992549419,"p95HandlerMs":0.6000000238418579}
+{"mode":"uncapped","name":"6 Spiralling to equilibrium • obsidian-cinema","controls":true,"samples":240,"fps":513.3689839572193,"p95FrameMs":2.600000023841858,"meanHandlerMs":0.5354166674117248,"p95HandlerMs":0.699999988079071}
+{"mode":"uncapped","name":"7 Contours of a dipole • obsidian-cinema","controls":true,"samples":240,"fps":1639.3442618946208,"p95FrameMs":1.100000023841858,"meanHandlerMs":0.18166666875282925,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"8 Squaring the complex plane • obsidian-cinema","controls":true,"samples":240,"fps":420.31523642732043,"p95FrameMs":4.800000011920929,"meanHandlerMs":1.322500001390775,"p95HandlerMs":2.399999976158142}
+{"mode":"uncapped","name":"9 Turning the plane inside out • obsidian-cinema","controls":true,"samples":240,"fps":571.156592115204,"p95FrameMs":2.599999964237213,"meanHandlerMs":1.4079166663189728,"p95HandlerMs":2}
+{"mode":"uncapped","name":"10 Phase around a zero • obsidian-cinema","controls":true,"samples":240,"fps":2484.4720506092303,"p95FrameMs":0.6000000238418579,"meanHandlerMs":0.10124999880790711,"p95HandlerMs":0.20000004768371582}
+{"mode":"uncapped","name":"11 The rotating Dirichlet sum • obsidian-cinema","controls":true,"samples":240,"fps":1011.3780024776378,"p95FrameMs":1.2000000476837158,"meanHandlerMs":0.39541666756073635,"p95HandlerMs":0.5}
+{"mode":"uncapped","name":"12 Neighbours in the Farey sequence • obsidian-cinema","controls":true,"samples":240,"fps":833.6227857585103,"p95FrameMs":2,"meanHandlerMs":0.48124999975164734,"p95HandlerMs":0.800000011920929}
+{"mode":"uncapped","name":"13 The nine-point circle • obsidian-cinema","controls":true,"samples":240,"fps":989.2827701375907,"p95FrameMs":1.399999976158142,"meanHandlerMs":0.6370833352208137,"p95HandlerMs":0.800000011920929}
+{"mode":"uncapped","name":"14 Inversion in a circle • obsidian-cinema","controls":true,"samples":240,"fps":2631.578945992506,"p95FrameMs":0.5,"meanHandlerMs":0.13791666701436042,"p95HandlerMs":0.20000004768371582}
+{"mode":"uncapped","name":"15 Reflections in the disk • obsidian-cinema","controls":true,"samples":240,"fps":1336.3028955890306,"p95FrameMs":1.5,"meanHandlerMs":0.1862499989569187,"p95HandlerMs":0.3999999761581421}
+{"mode":"uncapped","name":"16 A triangle with three right angles • obsidian-cinema","controls":true,"samples":240,"fps":1423.4875442826892,"p95FrameMs":1,"meanHandlerMs":0.2591666683554649,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"17 The area multiplier • obsidian-cinema","controls":true,"samples":240,"fps":2339.1812860061364,"p95FrameMs":0.5,"meanHandlerMs":0.07958333566784859,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"18 Breadth-first search • obsidian-cinema","controls":true,"samples":240,"fps":1768.6072219681905,"p95FrameMs":0.8999999761581421,"meanHandlerMs":0.22416666969656945,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"19 Finding a maximum flow • obsidian-cinema","controls":true,"samples":240,"fps":1444.9127035019512,"p95FrameMs":1,"meanHandlerMs":0.36749999995032945,"p95HandlerMs":0.5}
+{"mode":"uncapped","name":"20 Six points force a triangle • obsidian-cinema","controls":true,"samples":240,"fps":1507.5376885550957,"p95FrameMs":1.100000023841858,"meanHandlerMs":0.10708333080013593,"p95HandlerMs":0.20000004768371582}
+{"mode":"uncapped","name":"21 A saddle at the origin • obsidian-cinema","controls":true,"samples":240,"fps":303.2983697895392,"p95FrameMs":3.899999976158142,"meanHandlerMs":1.5783333338797092,"p95HandlerMs":1.9000000357627869}
+{"mode":"uncapped","name":"22 Winding around a torus • obsidian-cinema","controls":true,"samples":240,"fps":232.55813953488374,"p95FrameMs":5.100000023841858,"meanHandlerMs":2.603333334624767,"p95HandlerMs":3}
+{"mode":"uncapped","name":"23 The simple cubic lattice • obsidian-cinema","controls":true,"samples":240,"fps":1114.7236416774463,"p95FrameMs":1.100000023841858,"meanHandlerMs":0.3308333332339923,"p95HandlerMs":0.40000003576278687}
+{"mode":"uncapped","name":"24 The distributive law • obsidian-cinema","controls":true,"samples":240,"fps":4270.462634357792,"p95FrameMs":0.40000003576278687,"meanHandlerMs":0.049166667461395266,"p95HandlerMs":0.10000002384185791}
+{"mode":"uncapped","name":"25 Three medians on the sphere • obsidian-cinema","controls":true,"samples":240,"fps":622.4066389656657,"p95FrameMs":1.800000011920929,"meanHandlerMs":0.8475000003973643,"p95HandlerMs":1}
+{"mode":"uncapped","name":"26 A Möbius walk • obsidian-cinema","controls":true,"samples":240,"fps":338.31406823804065,"p95FrameMs":3.199999988079071,"meanHandlerMs":2.35541666696469,"p95HandlerMs":2.599999964237213}
+{"mode":"uncapped","name":"27 Drawing π with circles • obsidian-cinema","controls":true,"samples":240,"fps":1102.9411766518579,"p95FrameMs":1,"meanHandlerMs":0.2595833346247673,"p95HandlerMs":0.40000003576278687}
+{"mode":"uncapped","name":"28 Solving for one term • obsidian-cinema","controls":true,"samples":240,"fps":4116.638078060478,"p95FrameMs":0.5,"meanHandlerMs":0.04291666646798452,"p95HandlerMs":0.10000002384185791}
+{"mode":"uncapped","name":"29 The snake lemma • obsidian-cinema","controls":true,"samples":240,"fps":2977.667495117738,"p95FrameMs":0.5,"meanHandlerMs":0.13708333323399227,"p95HandlerMs":0.20000004768371582}
+{"mode":"uncapped","name":"30 Stereographic projection • obsidian-cinema","controls":true,"samples":240,"fps":780.7417045285572,"p95FrameMs":1.899999976158142,"meanHandlerMs":0.671249999354283,"p95HandlerMs":0.8999999761581421}
+{"mode":"uncapped","name":"31 The Lorenz attractor • obsidian-cinema","controls":true,"samples":240,"fps":269.78417265464014,"p95FrameMs":5.399999976158142,"meanHandlerMs":0.7862499977151552,"p95HandlerMs":1.100000023841858}
+{"mode":"uncapped","name":"32 A plane through perovskite • obsidian-cinema","controls":true,"samples":240,"fps":841.8098913718186,"p95FrameMs":1.399999976158142,"meanHandlerMs":0.6650000003476938,"p95HandlerMs":0.800000011920929}
+{"mode":"uncapped","name":"33 Where attention flows • obsidian-cinema","controls":true,"samples":240,"fps":1539.4483645715413,"p95FrameMs":1,"meanHandlerMs":0.2704166680574417,"p95HandlerMs":0.40000003576278687}
+{"mode":"uncapped","name":"34 A sharp lower bound • obsidian-cinema","controls":true,"samples":240,"fps":3636.363636363636,"p95FrameMs":0.699999988079071,"meanHandlerMs":0.07624999756614367,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"35 Opposite pulses • obsidian-cinema","controls":true,"samples":240,"fps":537.7548733891765,"p95FrameMs":2,"meanHandlerMs":1.7349999994039536,"p95HandlerMs":1.9000000357627869}
+{"mode":"uncapped","name":"36 Matching closed curves • obsidian-cinema","controls":true,"samples":240,"fps":1943.3198380566803,"p95FrameMs":0.699999988079071,"meanHandlerMs":0.1537499986588955,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"1 From secant to tangent • warm-monograph","controls":true,"samples":240,"fps":3839.9999999999995,"p95FrameMs":0.3999999761581421,"meanHandlerMs":0.060000001142422356,"p95HandlerMs":0.10000002384185791}
+{"mode":"uncapped","name":"2 A sum becomes an integral • warm-monograph","controls":true,"samples":240,"fps":3187.250995511355,"p95FrameMs":0.800000011920929,"meanHandlerMs":0.10541666572292646,"p95HandlerMs":0.20000004768371582}
+{"mode":"uncapped","name":"3 Two poles, three branches • warm-monograph","controls":true,"samples":240,"fps":3149.6062972416676,"p95FrameMs":0.5,"meanHandlerMs":0.09125000114242236,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"4 A line meets a cubic • warm-monograph","controls":true,"samples":240,"fps":4232.804229244518,"p95FrameMs":0.3999999761581421,"meanHandlerMs":0.07458333298563957,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"5 The five-petal rose • warm-monograph","controls":true,"samples":240,"fps":1470.5882354015366,"p95FrameMs":1,"meanHandlerMs":0.1491666647295157,"p95HandlerMs":0.2999999523162842}
+{"mode":"uncapped","name":"6 Spiralling to equilibrium • warm-monograph","controls":true,"samples":240,"fps":579.1505791838997,"p95FrameMs":3,"meanHandlerMs":0.537499999254942,"p95HandlerMs":0.800000011920929}
+{"mode":"uncapped","name":"7 Contours of a dipole • warm-monograph","controls":true,"samples":240,"fps":1677.1488473793117,"p95FrameMs":1.100000023841858,"meanHandlerMs":0.20083333452542623,"p95HandlerMs":0.40000003576278687}
+{"mode":"uncapped","name":"8 Squaring the complex plane • warm-monograph","controls":true,"samples":240,"fps":461.7160446749064,"p95FrameMs":3,"meanHandlerMs":0.9695833345254262,"p95HandlerMs":1.399999976158142}
+{"mode":"uncapped","name":"9 Turning the plane inside out • warm-monograph","controls":true,"samples":240,"fps":617.4427578352406,"p95FrameMs":1.9000000357627869,"meanHandlerMs":1.4041666659216085,"p95HandlerMs":1.7000000476837158}
+{"mode":"uncapped","name":"10 Phase around a zero • warm-monograph","controls":true,"samples":240,"fps":3675.344566236663,"p95FrameMs":0.40000003576278687,"meanHandlerMs":0.09333333273728689,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"11 The rotating Dirichlet sum • warm-monograph","controls":true,"samples":240,"fps":1227.621483375959,"p95FrameMs":1,"meanHandlerMs":0.3612500011920929,"p95HandlerMs":0.5}
+{"mode":"uncapped","name":"12 Neighbours in the Farey sequence • warm-monograph","controls":true,"samples":240,"fps":1094.391244810551,"p95FrameMs":1.5,"meanHandlerMs":0.4633333335320155,"p95HandlerMs":0.800000011920929}
+{"mode":"uncapped","name":"13 The nine-point circle • warm-monograph","controls":true,"samples":240,"fps":1164.483260418421,"p95FrameMs":1,"meanHandlerMs":0.6033333326379459,"p95HandlerMs":0.699999988079071}
+{"mode":"uncapped","name":"14 Inversion in a circle • warm-monograph","controls":true,"samples":240,"fps":3539.823008227169,"p95FrameMs":0.40000003576278687,"meanHandlerMs":0.12000000278155008,"p95HandlerMs":0.20000004768371582}
+{"mode":"uncapped","name":"15 Reflections in the disk • warm-monograph","controls":true,"samples":240,"fps":3413.94025546661,"p95FrameMs":0.5,"meanHandlerMs":0.15083333353201547,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"16 A triangle with three right angles • warm-monograph","controls":true,"samples":240,"fps":1540.4364568782835,"p95FrameMs":0.9000000357627869,"meanHandlerMs":0.2679166677097479,"p95HandlerMs":0.3999999761581421}
+{"mode":"uncapped","name":"17 The area multiplier • warm-monograph","controls":true,"samples":240,"fps":2171.945701357466,"p95FrameMs":0.6000000238418579,"meanHandlerMs":0.09041666959722837,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"18 Breadth-first search • warm-monograph","controls":true,"samples":240,"fps":2597.402598072802,"p95FrameMs":0.5,"meanHandlerMs":0.21124999870856603,"p95HandlerMs":0.30000001192092896}
+{"mode":"uncapped","name":"19 Finding a maximum flow • warm-monograph","controls":true,"samples":240,"fps":1976.9357499763905,"p95FrameMs":0.6000000238418579,"meanHandlerMs":0.34541666780908903,"p95HandlerMs":0.40000003576278687}
+{"mode":"uncapped","name":"20 Six points force a triangle • warm-monograph","controls":true,"samples":240,"fps":3529.4117647058824,"p95FrameMs":0.40000003576278687,"meanHandlerMs":0.09041666562358538,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"21 A saddle at the origin • warm-monograph","controls":true,"samples":240,"fps":304.80060958737556,"p95FrameMs":4,"meanHandlerMs":1.643749997516473,"p95HandlerMs":2.099999964237213}
+{"mode":"uncapped","name":"22 Winding around a torus • warm-monograph","controls":true,"samples":240,"fps":216.52832911607393,"p95FrameMs":5.199999988079071,"meanHandlerMs":2.7679166669646897,"p95HandlerMs":3}
+{"mode":"uncapped","name":"23 The simple cubic lattice • warm-monograph","controls":true,"samples":240,"fps":1117.3184356921813,"p95FrameMs":1,"meanHandlerMs":0.32708333308498067,"p95HandlerMs":0.40000003576278687}
+{"mode":"uncapped","name":"24 The distributive law • warm-monograph","controls":true,"samples":240,"fps":4633.204632138377,"p95FrameMs":0.3999999761581421,"meanHandlerMs":0.044999999056259794,"p95HandlerMs":0.10000002384185791}
+{"mode":"uncapped","name":"25 Three medians on the sphere • warm-monograph","controls":true,"samples":240,"fps":669.6428570760371,"p95FrameMs":1.699999988079071,"meanHandlerMs":0.903749999900659,"p95HandlerMs":1}
+{"mode":"uncapped","name":"26 A Möbius walk • warm-monograph","controls":true,"samples":240,"fps":268.0366316622898,"p95FrameMs":4.199999988079071,"meanHandlerMs":2.3416666684051353,"p95HandlerMs":2.600000023841858}
+{"mode":"uncapped","name":"27 Drawing π with circles • warm-monograph","controls":true,"samples":240,"fps":1103.448275862069,"p95FrameMs":1.100000023841858,"meanHandlerMs":0.2774999996026357,"p95HandlerMs":0.40000003576278687}
+{"mode":"uncapped","name":"28 Solving for one term • warm-monograph","controls":true,"samples":240,"fps":3571.4285720621237,"p95FrameMs":0.5,"meanHandlerMs":0.04333333298563957,"p95HandlerMs":0.10000002384185791}
+{"mode":"uncapped","name":"29 The snake lemma • warm-monograph","controls":true,"samples":240,"fps":3260.8695668018718,"p95FrameMs":0.40000003576278687,"meanHandlerMs":0.1262499988079071,"p95HandlerMs":0.20000004768371582}
+{"mode":"uncapped","name":"30 Stereographic projection • warm-monograph","controls":true,"samples":240,"fps":735.2941177007683,"p95FrameMs":2.099999964237213,"meanHandlerMs":0.7570833337803682,"p95HandlerMs":1}
+{"mode":"uncapped","name":"31 The Lorenz attractor • warm-monograph","controls":true,"samples":240,"fps":300.1500750285691,"p95FrameMs":4.900000035762787,"meanHandlerMs":0.7412500018874805,"p95HandlerMs":1}
+{"mode":"uncapped","name":"32 A plane through perovskite • warm-monograph","controls":true,"samples":240,"fps":887.573964379652,"p95FrameMs":1.300000011920929,"meanHandlerMs":0.6370833352208137,"p95HandlerMs":0.7000000476837158}
+{"mode":"uncapped","name":"33 Where attention flows • warm-monograph","controls":true,"samples":240,"fps":1877.9342721252995,"p95FrameMs":0.800000011920929,"meanHandlerMs":0.26125000019868216,"p95HandlerMs":0.3999999761581421}
+{"mode":"uncapped","name":"34 A sharp lower bound • warm-monograph","controls":true,"samples":240,"fps":3809.523809523809,"p95FrameMs":0.699999988079071,"meanHandlerMs":0.07291666716337204,"p95HandlerMs":0.19999998807907104}
+{"mode":"uncapped","name":"35 Opposite pulses • warm-monograph","controls":true,"samples":240,"fps":520.9463859479274,"p95FrameMs":2.099999964237213,"meanHandlerMs":1.8070833337803682,"p95HandlerMs":1.9000000357627869}
+{"mode":"uncapped","name":"36 Matching closed curves • warm-monograph","controls":true,"samples":240,"fps":2096.069868995633,"p95FrameMs":0.6000000238418579,"meanHandlerMs":0.1470833403368791,"p95HandlerMs":0.2999999523162842}

@@ -109,6 +109,8 @@ For live placement the solver reserves the completed geometry, including the pen
 
 ## Timing protocol
 
+See the [v2.0.0 timing measurements](../gallery/performance/README.md) for all gallery runs, the interaction benchmarks, the three Studio editors and the effect of host load.
+
 `npm run benchmark` uses Chromium at 960 logical pixels. It retains the direct triangle redraw and adds a captured pointer drag, an input event on the live sum slider and a seek through the fraction transfer. Each runs for 20 warm-up and 240 measured animation callbacks with the default clock and again with Chromium’s frame cap and GPU vsync disabled. The live controls use a taller viewport to include the controls below the 960 × 540 stage. No sample is discarded after warm-up. Both the elapsed interval and synchronous handler cost are reported. The 60 FPS and 8 ms p95 gates apply to the uncapped run. Default display pacing is about 16.7 ms on a 60 Hz display. Callback throughput is not a measurement of monitor refresh or a guarantee for every device.
 
 A diagnostic with playback frozen and controls hidden produced a 17.6 ms p95 on the discrete sum slider. In a 180-frame trace all 21 slow callbacks followed values rounding to the same rectangle count. The live-control benchmark changes the goal during actual playback and includes repeated input values. CPU timing alone does not measure delivery cadence.
