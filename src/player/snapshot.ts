@@ -15,7 +15,7 @@ import {
   drawnPath,
   path,
 } from "../tape.js"
-import { type Dock, dockPath } from "../geometry/ink.js"
+import { type Dock, dockPath, arrowGeometry } from "../geometry/ink.js"
 import { measured } from "../geometry/arc-length.js"
 import { type State, expandModel } from "../models.js"
 import { portableTikz } from "../adapters/lyran-ai-v6.js"
@@ -81,7 +81,7 @@ export function positionedPath(q: Path, offset: XY, docks: Map<string, Dock>) {
 /** A partial closed stroke has no closing chord. Fade the complete
  * silhouette independently so SVG and TikZ never invent that edge. */
 export function paintLayers(p: Path, k: number, paint: (q: Path, draw: number) => void) {
-  if (p.fill && k > 0 && k < 1) {
+  if (p.fill && k > 0 && (k < 1 || p.arrow)) {
     paint(
       {
         ...p,
@@ -95,7 +95,26 @@ export function paintLayers(p: Path, k: number, paint: (q: Path, draw: number) =
     if (p.width === 0) return
     p = { ...p, fill: undefined }
   }
-  paint(p, k)
+  if (!p.arrow || p.points.length < 2 || k <= 0) return paint(p, k)
+  const { shaft, heads, width } = arrowGeometry(
+    drawnPath(p, k),
+    p.width ?? 2.5,
+    p.tip,
+    p.arrow === "both",
+  )
+  if (shaft.points.length < 2) return
+  paint({ ...p, cubics: undefined, closed: false, ...shaft, width, arrow: false }, 1)
+  for (const { points, filled } of heads)
+    paint(
+      path(points, {
+        width: filled ? 0 : width,
+        color: p.color,
+        closed: filled,
+        fill: filled ? (p.color ?? "ink") : undefined,
+        glow: filled && k < 1,
+      }),
+      1,
+    )
 }
 
 /** Separate placement envelopes from the actual, possibly incomplete ink

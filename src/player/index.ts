@@ -13,7 +13,8 @@ import {
 } from "../tape.js"
 import { adaptTape, type LyranVectorTapeV6 } from "../adapters/lyran-ai-v6.js"
 import { state, modelValue, canOrbit } from "../models.js"
-import { Frame, html, svg, arrowHead, reasons, rich } from "./frame.js"
+import { Frame, html, svg, reasons, rich } from "./frame.js"
+import { arrowGeometry } from "../geometry/ink.js"
 import { download, worksheet } from "./worksheet.js"
 import { typeset } from "../tex/index.js"
 export type { FrameOptions } from "./still.js"
@@ -345,6 +346,15 @@ export function player(
         if (a && b) {
           const y = a.y + a.h / 2 + 7,
             v = b.y - b.h / 2 - 7
+          const { shaft, heads } = arrowGeometry(
+            {
+              points: [
+                [38, v],
+                [b.x, v],
+              ],
+            },
+            2,
+          )
           svg("path", arrows, {
             d:
               "M" +
@@ -362,15 +372,16 @@ export function player(
               " 38 " +
               v +
               " H" +
-              b.x,
+              (shaft.points.at(-1)?.[0] ?? b.x),
             stroke: themes[theme].amber,
             fill: "none",
             "stroke-width": 2,
           })
-          svg("path", arrows, {
-            d: pathData(arrowHead([38, v], [b.x, v]), true),
-            fill: themes[theme].amber,
-          })
+          for (const head of heads)
+            svg("path", arrows, {
+              d: pathData(head.points, true),
+              fill: themes[theme].amber,
+            })
         }
       }
       // V6 action captions interrupt the block introduction, then return to it.

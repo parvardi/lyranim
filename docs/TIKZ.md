@@ -25,6 +25,8 @@ A named math node reserves its measured rectangle. An arrow between two draggabl
 
 `dockPath` clips each end at the first exit from its pad, starting at that end. A grazing contact that returns inside does not count. For a Bézier the calculation isolates the roots of a cubic on each rectangle edge or of a degree-six squared distance on a circular rim. When the two pads cover the entire connection the result has an empty point array. The shaft grows again when the anchors separate. The calculation does not reroute interior parts of the path around other obstacles. Check the audit for those crossings.
 
+The arrow tip follows the original length clock all the way to that docking point. The round shaft ends inside the head. For a head of length *L* the cut lies on a circle of radius 0.70 *L* around the tip. This keeps the point sharp even when the line is thick. A short span reduces the head length and, if necessary, the shaft width. The [arrow tests](../tests/arrows.test.mjs) exercise a double-headed cubic at 600 positions and compare the live paths with SVG and reimported TikZ.
+
 ## Freeze one scene for publication
 
 ```sh

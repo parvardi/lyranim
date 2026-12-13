@@ -264,6 +264,6 @@ export function sphericalExcess(tri: SphericalTriangle) {
 }
 export * from "./arc-length.js"
 export * from "./hobby.js"
-export * from "./ink.js"
+export { type Dock, type ArrowTip, dockPath, arrowShapes, bend } from "./ink.js"
 export * from "./non-euclidean.js"
 export * from "./svg-path.js"

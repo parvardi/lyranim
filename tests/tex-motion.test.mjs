@@ -342,13 +342,21 @@ for (const align of ["left", "center", "right"])
           const terms = L.terms(root, root)
           const line = root.querySelector('path[data-item="2"]')
           const start = line.getPointAtLength(0),
-            end = line.getPointAtLength(line.getTotalLength())
+            shaft = line.getPointAtLength(line.getTotalLength())
+          // The apex docks at the original endpoint. Keep the cap buried under the head.
+          const [x, y] = line.nextElementSibling
+            .getAttribute("d")
+            .split("L")[1]
+            .split(" ")
+            .map(Number)
+          const end = { x, y }
           const a = terms.find((v) => v.id === "lhs"),
             b = terms.find((v) => v.id === "rhs")
           minX = Math.min(minX, start.x)
           maxX = Math.max(maxX, start.x)
           max = Math.max(
             max,
+            Math.abs(Math.hypot(end.x - shaft.x, end.y - shaft.y) - 6.3),
             Math.abs(start.x - a.at[0]),
             Math.abs(start.y - (a.box.y + a.box.h + 12)),
             Math.abs(end.x - b.at[0]),
@@ -428,11 +436,18 @@ for (const theme of ["obsidian-cinema", "warm-monograph"]) {
         const a = terms.find((t) => t.id === "lhs"),
           b = terms.find((t) => t.id === "rhs")
         const start = line.getPointAtLength(0),
-          end = line.getPointAtLength(line.getTotalLength())
+          shaft = line.getPointAtLength(line.getTotalLength())
+        const [x, y] = line.nextElementSibling
+          .getAttribute("d")
+          .split("L")[1]
+          .split(" ")
+          .map(Number)
+        const end = { x, y }
         return {
           reads,
           color: getComputedStyle(a.node).color,
           err: Math.max(
+            Math.abs(Math.hypot(end.x - shaft.x, end.y - shaft.y) - 6.3),
             Math.abs(start.x - a.at[0]),
             Math.abs(start.y - a.box.y - a.box.h - 7),
             Math.abs(end.x - b.at[0]),

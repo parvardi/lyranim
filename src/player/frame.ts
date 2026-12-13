@@ -8,7 +8,7 @@ import {
   strokeAt,
   textMotion,
 } from "./snapshot.js"
-import { type Dock, arrowShapes } from "../geometry/ink.js"
+import type { Dock } from "../geometry/ink.js"
 import { kineticLayout } from "../layout/kinetic.js"
 import {
   prepareTex,
@@ -19,7 +19,7 @@ import {
   type Mark,
 } from "../tex/morph-v2.js"
 import { cubicData, measured } from "../geometry/arc-length.js"
-import { hexMix, type XY, add, scale, mix, sub, dist, arc, pathData } from "../math.js"
+import { hexMix, type XY, add, mix, dist, arc, pathData } from "../math.js"
 import {
   type Block,
   type Primitive,
@@ -96,12 +96,6 @@ export type Report = {
 }
 export function partial(pts: XY[], k: number) {
   return k >= 1 || pts.length < 2 ? pts : measured({ points: pts }).draw(k)
-}
-export function arrowHead(a: XY, b: XY, len = 10) {
-  const v = scale(sub(b, a), len / (dist(a, b) || 1)),
-    o = sub(b, v),
-    w: XY = [v[1] * 0.45, -v[0] * 0.45]
-  return [add(o, w), b, sub(o, w)]
 }
 type Entry = { el: HTMLElement; item: TextItem; box: Box; scale: number; metric?: Metrics }
 function anchor(item: TextItem) {
@@ -468,23 +462,6 @@ export class Frame {
       )
         this.#pathsClipped.push("path " + this.#used)
     }
-    if (item.arrow && visible.length > 1) {
-      for (const head of arrowShapes(visible, width, item.tip, item.arrow === "both")) {
-        this.#paint(
-          head.points,
-          {
-            kind: "path",
-            points: head.points,
-            width: head.filled ? 1 : width,
-            closed: head.filled,
-            fill: head.filled ? (item.color ?? "ink") : undefined,
-          },
-          1,
-          alpha,
-          color,
-        )
-      }
-    }
     if (k < 1 && width > 0)
       this.#disc(visible.at(-1)!, Math.max(2, width * 1.25), item.color ?? "ink", alpha, true)
   }
@@ -832,12 +809,10 @@ export class Frame {
             ...arc([margin, v - r], Math.abs(r), Math.PI, (-dir * Math.PI) / 2, 12),
             [u, v],
           )
-          this.#paint(
-            p,
+          paintLayers(
             { kind: "path", points: p, color: link.color, width: 2, arrow: true },
             link.k,
-            link.alpha,
-            resolve(theme, link.color),
+            (q, k) => this.#paint(q.points, q, k, link.alpha, resolve(theme, link.color)),
           )
         }
       }

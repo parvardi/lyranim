@@ -513,7 +513,9 @@ test("Dock • short arrowheads stay inside a shrinking span", () => {
 test("Dock • a live TikZ arrow retracts through overlapping endpoint pads, then returns", async () => {
   const s = r`\coordinate (A) at (0,0);\coordinate (B) at (6,0);\draw[twoheadrightarrow,blue] (A)--(B);`
   const t = L.fromTikz(s, { origin: [160, 270], scale: 100, animate: false })
-  assert.ok(L.toTikzTex(t).includes("(173.5,270) -- (746.5,270)"))
+  const diagram = L.toTikzTex(t)
+  assert.ok(diagram.includes("(173.5,270) -- (740.13,270)"))
+  assert.ok(diagram.includes("(737.4,273.913) -- (746.5,270) -- (737.4,266.087)"))
   const state = L.state()
   state.points.B = [180, 270]
   assert.doesNotMatch(L.toTikzTex(t, 5000, { state }), /draw=lycyan/)
@@ -529,21 +531,27 @@ test("Dock • a live TikZ arrow retracts through overlapping endpoint pads, the
         const el = paths[0]
         series.push([
           paths.length,
-          ...(el ? [el.getPointAtLength(0).x, el.getPointAtLength(el.getTotalLength()).x] : []),
+          ...(el
+            ? [
+                el.getPointAtLength(0).x,
+                Number(el.getPointAtLength(el.getTotalLength()).x.toFixed(3)),
+                Number(paths[1].getAttribute("d").split("L")[1].split(" ")[0]),
+              ]
+            : []),
           p.root.querySelectorAll("[data-drag]").length,
         ])
       }
       return series
     }, t)
     assert.deepEqual(result, [
-      [3, 173.5, 746.5, 2],
-      [3, 173.5, 176.5, 2],
+      [3, 173.5, 740.13, 746.5, 2],
+      [3, 173.5, 175.462, 176.5, 2],
       [0, 2],
       [0, 2],
       [0, 2],
       [0, 2],
-      [3, 146.5, 143.5, 2],
-      [3, 173.5, 746.5, 2],
+      [3, 146.5, 144.538, 143.5, 2],
+      [3, 173.5, 740.13, 746.5, 2],
     ])
     assert.deepEqual(session.errors, [])
   } finally {

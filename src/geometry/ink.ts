@@ -26,6 +26,8 @@ export function dockPath(g: PathGeometry, from?: Dock, to?: Dock, pad = 7): Path
       if (reverse) c.reverse()
       const at = (u: number) => ({ index, u: reverse ? 1 - u : u })
       if (!inside(c[0])) return at(0)
+      // A straight segment leaving the centre meets the rim at r/length.
+      if (box.radius && c.length === 2 && !c[0][0] && !c[0][1]) return at(r / Math.hypot(...c[1]))
       const x = coordinatePolynomial(c, 0),
         y = coordinatePolynomial(c, 1)
       const edges = box.radius
@@ -53,38 +55,69 @@ export function dockPath(g: PathGeometry, from?: Dock, to?: Dock, pad = 7): Path
   const position = ({ index, u }: typeof a) => mix(points[index], points[index + 1], u)
   return { points: [position(a), ...points.slice(a.index + 1, b.index + 1), position(b)] }
 }
-/** Use a full head-length tangent, independent of tessellation density. */
+/** The arrow apex is the last point. Keep the round shaft cap behind it. */
 export function arrowShapes(points: XY[], width: number, tip: ArrowTip = "latex", both = false) {
-  const shapes: { points: XY[]; filled: boolean }[] = []
+  return arrowGeometry({ points }, width, tip, both).heads
+}
+
+/** Inset each shaft on a circle around its intended tip. Use the exact
+ * exit on a cubic to orient the arrow, even during a partial reveal.
+ * The round cap has radius ≤ 0.25L. At x = 0.70L the distance to either
+ * edge is 0.70L sin(atan(0.43)) > 0.27L. Both caps fit inside the heads. */
+export function arrowGeometry(
+  g: PathGeometry,
+  width: number,
+  tip: ArrowTip = "latex",
+  both = false,
+) {
+  const heads: { points: XY[]; filled: boolean }[] = []
+  const pts = g.points
+  const start = pts[0],
+    end = g.closed ? start : pts.at(-1)!
+  const fraction = 0.85 / ((both ? 2 : 1) + (tip === "twohead" || tip === "hook" ? 0.72 : 0))
+  let length = Math.max(7 + width, 2 * width)
+  // Bound the span of short and folded strokes by the furthest point
+  // reached in each direction. Do not use a whole loop's perimeter.
+  function fit(at: XY, first: boolean) {
+    let span = 0
+    for (let j = 0; j < pts.length && span < length; j++)
+      span = Math.max(span, dist(at, pts[first ? j : pts.length - 1 - j]) * fraction)
+    length = Math.min(length, span)
+  }
+  fit(end, false)
+  if (both || tip === "hook") fit(start, true)
+  width = Math.min(width, length / 2)
+  const pad = (at: XY) => ({ at, w: 0, h: 0, radius: 0.7 * length })
+  const shaft =
+    length > 1e-9 ? dockPath(g, both ? pad(start) : undefined, pad(end), 0) : { points: [] }
   function head(reverse: boolean) {
-    const b = points[reverse ? 0 : points.length - 1],
-      length = 7 + width,
-      fraction = 0.85 / ((both ? 2 : 1) + (tip === "twohead" || tip === "hook" ? 0.72 : 0))
-    let a = b
-    for (let j = 1; j < points.length && dist(a, b) < length / fraction; j++)
-      a = points[reverse ? j : points.length - 1 - j]
-    if (!dist(a, b)) return
-    const v = scale(unit(sub(b, a)), Math.min(length, dist(a, b) * fraction))
-    const w = scale(perp(v), 0.43),
-      o = sub(b, v)
+    const b = reverse ? start : end
+    const a = reverse
+      ? both
+        ? shaft.points[0]
+        : shaft.points.find((p) => dist(p, b) > 1e-9)
+      : shaft.points.at(-1)
+    if (!a) return
+    const v = scale(unit(sub(b, a)), length),
+      w = scale(perp(v), 0.43)
     const triangle = (q: XY) => {
       const p = sub(q, v),
         shape = [add(p, w), q, sub(p, w)]
       if (tip === "stealth") shape.push(mix(p, q, 0.25))
-      shapes.push({ points: shape, filled: true })
+      heads.push({ points: shape, filled: true })
     }
     if (!reverse || both) triangle(b)
-    if (!reverse && tip === "twohead") triangle(mix(b, o, 0.72))
-    if (reverse && tip === "mapsto") shapes.push({ points: [add(b, w), sub(b, w)], filled: false })
+    if (!reverse && tip === "twohead") triangle(sub(b, scale(v, 0.72)))
+    if (reverse && tip === "mapsto") heads.push({ points: [add(b, w), sub(b, w)], filled: false })
     if (reverse && tip === "hook")
-      shapes.push({
-        points: arc(add(b, w), dist(b, add(b, w)), angle(scale(w, -1)), -Math.PI, 12),
+      heads.push({
+        points: arc(add(b, w), 0.43 * length, angle(scale(w, -1)), -Math.PI, 12),
         filled: false,
       })
   }
   head(false)
   if (both || tip === "mapsto" || tip === "hook") head(true)
-  return shapes
+  return { width, shaft, heads }
 }
 export function bend(a: XY, b: XY, radians: number): Cubic {
   const u = perp(sub(b, a)),

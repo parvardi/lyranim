@@ -31,7 +31,7 @@ import {
   positionedPath,
   strokeAt,
 } from "../player/snapshot.js"
-import { type Dock, arrowShapes } from "../geometry/ink.js"
+import type { Dock } from "../geometry/ink.js"
 import { cubicData } from "../geometry/arc-length.js"
 import { solve, boxAt } from "../layout/index.js"
 import { checkedOptions, markTex, copyTex, logicalBox, markup } from "../tex/typeset.js"
@@ -508,18 +508,6 @@ class Picture {
         p.dash,
         p.ball,
       )
-      if (p.arrow)
-        for (const head of arrowShapes(g.points, w, p.tip, p.arrow === "both"))
-          emit(
-            path(head.points, {
-              width: head.filled ? 1 : w,
-              color: p.color,
-              fill: head.filled ? (p.color ?? "ink") : undefined,
-              closed: head.filled,
-            }),
-            1,
-            a,
-          )
       if (k < 1 && w) this.circle(g.points.at(-1)!, Math.max(2, w * 1.25), p.color, a)
     }
     for (const item of raw) {
@@ -577,7 +565,7 @@ class Picture {
           y = a.at[1] + sign * (a.height! / 2 + 12),
           v = b.at[1] - sign * (b.height! / 2 + 12)
         const x = Math.max(30, Math.min(a.at[0] - a.width! / 2, b.at[0] - b.width! / 2) - 64)
-        emit(
+        paintLayers(
           path(
             [
               [a.at[0], y],
@@ -588,7 +576,7 @@ class Picture {
             { arrow: true, width: 2, color: p.color ?? "amber" },
           ),
           draw,
-          alpha,
+          (q, k) => emit(q, k, alpha),
         )
       }
     labels.forEach((l) => this.label(l))
