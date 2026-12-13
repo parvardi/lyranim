@@ -48,6 +48,21 @@ The [400 measured editor changes](studio.txt) start at the input event and end a
 
 The first Studio run on pass 13 had a TypeScript p95 of 21.7 ms and a maximum of 50.9 ms. A separate instrumented run with 400 changes timed the transform request, the sandbox worker and the player mount. The two edits at or above 25 ms spent 21.9 and 27.2 ms on the loopback transform. Studio can now reuse a matching type erasure for ordinary string edits. I repeated the trace with 200 alternating edits and 200 distinct formula values. The maximum was 4.7 ms. These runs took place under different system loads. The expanded benchmark therefore counts actual transform requests as well. It saw zero extra requests during the formula test and all 110 expected requests during the declaration test. Every edit still ran the program in the sandbox and required a change on screen.
 
+### Checking the packaged editor
+
+The final change to Studio brings the selected source into view on long lines. I measured both the [installed package](installed-studio.txt) and the [source checkout](release-studio.txt) after that change. They use the [same four edits](../../scripts/measure-edits.mjs) and a fresh editor in each run. The table covers 400 timed changes in each environment. The slowest edit across both runs took 20.7 ms. These are observations on the release machine.
+
+| Edit | Installed p95 | Installed maximum | Source p95 | Source maximum |
+| --- | ---: | ---: | ---: | ---: |
+| TikZ | 6.5 ms | 8.5 ms | 7.0 ms | 8.6 ms |
+| TypeScript formula | 5.5 ms | 6.2 ms | 4.1 ms | 5.4 ms |
+| JSON | 11.9 ms | 16.1 ms | 10.1 ms | 15.0 ms |
+| TypeScript declaration | 8.0 ms | 12.5 ms | 9.3 ms | 20.7 ms |
+
+I also used the [installed inspector](../../scripts/check-inspector.mjs) to open each of the 36 compact JSON lessons. At 1, 5, 9 and again 1 second I moved the cursor to every displayed source item. The player highlighted the corresponding item [3,683 times](inspector.txt). Several items generate more than one piece of ink, for a total of 12,086 rendered elements across the 144 frames.
+
+I clicked a formula and a path in every frame. The first version of the click test often picked a separator simply because it came last. I repeated the check with priority given to shapes spanning both axes. In 139 frames the path spanned more than two logical pixels in each direction. In the five remaining frames in 24 and 28 it was a vertical rule. Each of the 288 mouse clicks selected the expected object in the JSON. An independent text range check confirmed that the start of each selection was visible to the right of the line numbers.
+
 ## Drawing by distance
 
 I ran `node scripts/check-ink.mjs` on the compiled ESM bundle. The [coordinate measurements](ink.json) cover six routes over five seconds. I tested a corner with stationary ends, a reversal along a line, a loop, a tight bend, a Hobby spline and a centripetal Catmull–Rom spline.
