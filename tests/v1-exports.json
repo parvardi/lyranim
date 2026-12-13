@@ -275,11 +275,7 @@
     "sub",
     "unit"
   ],
-  "lyranim/models": [
-    "expandModel",
-    "modelValue",
-    "state"
-  ],
+  "lyranim/models": ["expandModel", "modelValue", "state"],
   "lyranim/tape": [
     "arcMix",
     "atTime",
@@ -298,12 +294,7 @@
     "text",
     "themes"
   ],
-  "lyranim/adapters/lyran-ai-v6": [
-    "adaptTape",
-    "fromLyranV6",
-    "portableTikz",
-    "sliders"
-  ],
+  "lyranim/adapters/lyran-ai-v6": ["adaptTape", "fromLyranV6", "portableTikz", "sliders"],
   "lyranim/complex": [
     "ConformalGrid",
     "criticalStrip",
@@ -426,14 +417,8 @@
     "overlaps",
     "solve"
   ],
-  "lyranim/player": [
-    "player",
-    "worksheet"
-  ],
-  "lyranim/showcase": [
-    "classroomShowcase",
-    "showcase"
-  ],
+  "lyranim/player": ["player", "worksheet"],
+  "lyranim/showcase": ["classroomShowcase", "showcase"],
   "lyranim/spatial3d": [
     "ThreeDStage",
     "camera",

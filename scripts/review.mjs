@@ -64,6 +64,7 @@ export function reviewIndex(root, passes) {
     "docs/TIKZ.md",
     "docs/seam.png",
     "docs/arrows.png",
+    "docs/arrowproof.png",
     "examples/chase.tex",
     "examples/bell.tex",
     "examples/projection.tex",
