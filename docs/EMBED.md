@@ -19,7 +19,10 @@ Use `mode="cinema"` for a responsive 16:9 aperture and `mode="scroll"` for a cla
 ```js
 await customElements.whenDefined("lyranim-player")
 const el = document.querySelector("lyranim-player")
-el.addEventListener("lyranim-error", event => console.error(event.detail))
+if (!el) throw Error("Missing lesson element")
+el.addEventListener("lyranim-error", event => {
+  if (event instanceof CustomEvent) console.error(event.detail)
+})
 const player = await el.ready
 el.currentTime = 2
 el.playbackRate = 0.5

@@ -79,6 +79,9 @@ Scalar colors interpolate between hex palette stops and clamp at the specified l
 `probabilityDensity(x, law)` takes a normal (default), Laplace, uniform or exponential law, or a Gaussian kernel estimate from samples and a positive bandwidth. A normal scale is its standard deviation. `densityCurve(law, [left, right])` samples a plotting window. `probabilityMass(k, law)` accepts binomial and Poisson laws, with log factorials to avoid intermediate overflow.
 
 ```ts
+import { stationaryDistribution, markovDistribution, model } from "lyranim"
+
+const timing = { start: 0, duration: 10, ease: "linear" } as const
 const transition = [[0.75,0.25],[0.5,0.5]]
 const pi = stationaryDistribution(transition) // [2/3, 1/3]
 const after = markovDistribution([1,0], transition, 8)
@@ -97,6 +100,9 @@ Rows hold probabilities leaving one state. Input mass must sum to one within 1eâ
 ## Attention and tensor routing
 
 ```ts
+import { scaledDotProductAttention, model, tensorFlow } from "lyranim"
+
+const timing = { start: 0, duration: 10, ease: "linear" } as const
 const queries = [[1,0], [0,1]]
 const keys = [[2,0], [0,2]]
 const values = [[1,-1,0], [0,1,1]]
@@ -114,9 +120,14 @@ A tensor stage accepts a matrix or equal-size stacked slices. Specify routes in 
 
 ## Molecular projections and Miller planes
 
+Serve the two example data files alongside the page running this code. Pass the file contents directly if the text is already available in your application.
+
 ```ts
 import { parseCIF, parsePDB, crystalUnitCell, millerPlane, model } from "lyranim"
 
+const timing = { start: 0, duration: 10, ease: "linear" } as const
+const cifText = await fetch("./perovskite.cif").then(r => r.text())
+const pdbText = await fetch("./water.pdb").then(r => r.text())
 const cell = crystalUnitCell(parseCIF(cifText), { cutoff: 2.04 })
 const section = millerPlane(cell.basis!, [1,1,0])
 const orbit = model({

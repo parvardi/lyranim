@@ -48,6 +48,8 @@ Use `parseTape` for v1 input, `adaptTape` for v1 or v6, `JSON.stringify` for wri
 `scene(title, function*(){...}, options?)` returns a tape. Yield `play(...animations)` for parallel actions, `Succession(...animations)` for consecutive actions or `LaggedStart(animations, ratio)` for a stagger. `AnimationGroup` is equivalent to `play`. `yield wait(seconds)` holds the view. `yield block(id,title,height)` starts the next classroom row. `yield focus(center,zoom,duration)` reframes cinema.
 
 ```ts
+import * as L from "lyranim"
+
 const n = new L.ValueTracker(3, "N")
 const axes = new L.Axes({ range: [0, 1], step: 0.25 }, { range: [0, 1], step: 0.25 })
 const tape = L.scene("Midpoint rule", function* () {
@@ -61,7 +63,7 @@ const tape = L.scene("Midpoint rule", function* () {
 }, { sliders: [{ name: "N", min: 3, max: 20, step: 1, value: 3 }] })
 ```
 
-Here `L` is `import * as L from "lyranim"`. `alwaysRedraw` samples the callback during authoring. Adjacent equal-topology polylines interpolate positions. Adjacent nonempty path lists with Bézier spans, changing point or component counts or a change of closure use optical morphing. Mixed primitive lists of different lengths step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
+`alwaysRedraw` samples the callback during authoring. Adjacent equal-topology polylines interpolate positions. Adjacent nonempty path lists with Bézier spans, changing point or component counts or a change of closure use optical morphing. Mixed primitive lists of different lengths step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
 
 ## Mathematical coordinates
 

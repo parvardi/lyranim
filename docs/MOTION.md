@@ -40,8 +40,12 @@ Use `criticallyDampedSpring(position, velocity, target, elapsedSeconds, angularF
 ## Selectable math in motion
 
 ```ts
-const eq = tex(String.raw`\frac{a+b}{c}=d`, [480, 250], { size: 64 })
-yield TransformMatchingTex(eq, String.raw`a+b=c\cdot d`, { duration: 3, trail: true })
+import { scene, tex, TransformMatchingTex } from "lyranim"
+
+const tape = scene("Clear the denominator", function* () {
+  const eq = tex(String.raw`\frac{a+b}{c}=d`, [480, 250], { size: 64 })
+  yield TransformMatchingTex(eq, String.raw`a+b=c\cdot d`, { duration: 3, trail: true })
+})
 ```
 
 The parser reads the pinned KaTeX syntax tree and matches the largest identical groups before individual atoms. Repeated targets can depart from one source. Supply `substitutions: { a: "z" }` for renamed atoms or `pathArc` in radians for a specific path. A displayed fraction's denominator gets a separate lower lane by default. Explicit `{{...}}` marks at expression level and `\htmlId{...}{...}` retain v1 precedence. In `\frac{a}{{b+c}}`, the outer braces of the denominator are a required argument, so `b`, `+` and `c` can move separately. To move a whole fraction as one unit, use `{{\frac{a}{b+c}}}`. Macro-generated ranges are left alone. Unmapped material (including a fraction rule) fades. The original trust and expansion limits apply to both formulas.
@@ -51,10 +55,14 @@ Use `unmatched: "scale"` on a match to contract retiring atoms and grow incoming
 For an entire sentence or equation, `reveal: "scale"` on the text item makes `Write` expand it from the chosen alignment anchor. A second `Write` with reversed Bézier ordinates takes it out again. The ordinary left-to-right wipe remains the default.
 
 ```ts
-const cue = text("Why does this order hold?", [480, 372], { reveal: "scale" })
-yield Write(cue, { duration: 0.3 })
-yield wait(1.5)
-yield Write(cue, { duration: 0.3, ease: [1, 1, 1, 0, 0, 0] })
+import { scene, text, Write, wait } from "lyranim"
+
+const tape = scene("Hold a question", function* () {
+  const cue = text("Why does this order hold?", [480, 372], { reveal: "scale" })
+  yield Write(cue, { duration: 0.3 })
+  yield wait(1.5)
+  yield Write(cue, { duration: 0.3, ease: [1, 1, 1, 0, 0, 0] })
+})
 ```
 
 For up to 48 matched terms the automatic path planner reserves shorter moves first. It samples 127 interior positions, finds the vertical offsets excluded by earlier glyph rectangles and takes a short clear lane when one fits within 2.25 em. A clone grows as it separates from its source. New operators wait for the previous occupant to leave. This is a sampled heuristic, so check tightly spaced or heavily scripted expressions. An explicit `pathArc` overrides the lane planner. Goal cards use a local rewrite on the available line. The common prefix stays visible while the changed subtree is replaced.
@@ -62,8 +70,12 @@ For up to 48 matched terms the automatic path planner reserves shorter moves fir
 A row of a KaTeX matrix is a subtree, so a repeated entry can stay with its row during an exchange. In a standalone matrix permutation, Lyranim gives neighbouring cells room by opening the grid, scaling the letters and using a wider arc for transfers longer than three em. The fences retire before the exchange and return once the entries are in place. For a large matrix leave room around the equation for the outer arcs and inspect the intermediate positions. This is a layout heuristic. Set `pathArc` to choose the trajectory explicitly.
 
 ```ts
-const a = tex(String.raw`\begin{pmatrix}p&q\\p&r\end{pmatrix}`, [480, 270])
-yield TransformMatchingTex(a, String.raw`\begin{pmatrix}p&r\\p&q\end{pmatrix}`, { duration: 2 })
+import { scene, tex, TransformMatchingTex } from "lyranim"
+
+const tape = scene("Exchange two rows", function* () {
+  const a = tex(String.raw`\begin{pmatrix}p&q\\p&r\end{pmatrix}`, [480, 270])
+  yield TransformMatchingTex(a, String.raw`\begin{pmatrix}p&r\\p&q\end{pmatrix}`, { duration: 2 })
+})
 ```
 
 The parser distinguishes a subscript from an exponent even when both have the same source letter. If a small right-hand script and its base travel by the same vector, the planner reserves their shared footprint. The browser regression checks nine examples forward and backward at 60 Hz, including 2 × 2 and 3 × 3 transpositions, repeated rows, mixed scripts and bare accent arguments. The tolerance for two adjoining KaTeX ranges is 0.001 logical pixel.
@@ -75,6 +87,8 @@ A `connect("source", "target")` arrow follows explicit `\htmlId` marks during a 
 ## Plan for a moving obstacle
 
 ```ts
+import { TemporalLayoutSolver } from "lyranim"
+
 const layout = new TemporalLayoutSolver({ fps: 24, gap: 3 }).solve(1, t => ({
   labels: [{ anchor: [480, 270], w: 50, h: 24, preserve: true }],
   ink: [{ a: [144 + 800*t, 245], b: [144 + 800*t, 295], radius: 3 }]

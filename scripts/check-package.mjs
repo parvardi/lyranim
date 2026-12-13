@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs"
+import { globSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { resolve, join } from "node:path"
 import { spawnSync, spawn } from "node:child_process"
@@ -78,6 +78,25 @@ const p:Promise<Player>=el.ready
 `,
   )
   symlinkSync(resolve("node_modules/@types"), join(dir, "node_modules/@types"), "dir")
+  // Compile the documentation as independent consumer modules. The two
+  // Studio programs run inside the editor's implicit function and namespace.
+  // Do not run programs extracted from Markdown.
+  const examples = []
+  for (const file of ["README.md", "SKILL.md", ...globSync("docs/*.md").sort()]) {
+    for (const [, lang, source] of readFileSync(file, "utf8").matchAll(
+      /^```(tsx?|js)\r?\n([\s\S]*?)^```\r?$/gm,
+    )) {
+      const name =
+        file.replace(/^docs\//, "").replace(/\.md$/, "") + "-" + examples.length + "." + lang
+      examples.push(name)
+      const program =
+        file === "README.md" || file === "docs/STUDIO.md"
+          ? 'import * as L from "lyranim"\nfunction main(): L.LyranimTapeV1 {\n' + source + "\n}"
+          : source
+      writeFileSync(join(dir, name), program)
+    }
+  }
+  console.log("Checking", examples.length, "code samples from the documentation")
   command(process.execPath, [
     resolve("node_modules/typescript/bin/tsc"),
     "--target",
@@ -87,7 +106,12 @@ const p:Promise<Player>=el.ready
     "--strict",
     "--noEmit",
     "--verbatimModuleSyntax",
+    "--allowJs",
+    "--checkJs",
+    "--jsx",
+    "react-jsx",
     "consumer.ts",
+    ...examples,
   ])
   command(process.execPath, [
     "--input-type=module",

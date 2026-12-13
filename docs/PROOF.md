@@ -37,6 +37,8 @@ Calculation steps use fixed relation and expression columns with optional boundi
 ## Branching and scope
 
 ```ts
+import { InductionTree, QuantifierScope } from "lyranim"
+
 const branches = InductionTree({
   theorem:{tex:"\\forall n, P(n)"},
   base:{tex:"P(0)",closed:true},

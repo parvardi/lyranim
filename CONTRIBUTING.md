@@ -33,5 +33,7 @@ For visual changes inspect the actual four frames and contact sheet for each aff
 
 Use `npm run benchmark` after changing projection, DOM measurement or placement. For end-to-end checks start `npm run dev -- --port 5194 --strictPort` and run `npm run check:dev` in a second terminal. Override the test URL with `LYRANIM_URL`. After a production build, `npm run check:dev -- --built` serves the static files briefly under a nested URL and checks the same interactions. Run `npm run check:dev -- --offline` to open the single HTML file from disk, test all 36 studies and the sandbox with browser networking disabled, and check for resource requests. Bridge contributors with a sibling checkout should also run `npm run bridge`. A clean open-source checkout can run all standard tests independently.
 
+`npm run check:package` tests a clean, offline installation of the tarball. It type checks the TypeScript, TSX and JavaScript examples in the README, skill and guides as separate modules. Keep imports and setup in each example. The two Studio examples get the editor’s `L` namespace and a function body. The test never executes code from Markdown.
+
 Submit a focused pull request explaining behavior, tests and known numerical limits. Keep credentials, private proofs and unpublished datasets out of examples, logs, screenshots and generated tapes.
 
