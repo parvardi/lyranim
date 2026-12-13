@@ -344,3 +344,69 @@ test("Studio • full erasure on complex lexical changes and string-valued types
     }
     assert.deepEqual(requests, programs)
   }, "ts"))
+
+test("Studio • reveal the selected item in a long line without scrolling through the gutter", () =>
+  visit(async (p) => {
+    const data = {
+      version: 1,
+      title: "A wide source line",
+      duration: 4,
+      blocks: [
+        {
+          id: "demo",
+          start: 0,
+          height: 540,
+          items: [
+            { kind: "tex", value: "x", at: [230, 248] },
+            { kind: "tex", value: "y", at: [490, 248] },
+            { kind: "tex", value: "z", at: [740, 248] },
+          ],
+        },
+      ],
+    }
+    const [first, focal, last] = data.blocks[0].items
+    data.blocks[0].items = [
+      first,
+      { kind: "path", points: Array.from({ length: 2100 }, (_, i) => [80 + i / 3, 430]) },
+      focal,
+      last,
+    ]
+    const json = JSON.stringify(data)
+    await p.fill("#code", json)
+    await p.waitForSelector('[data-latex="y"]')
+    for (const item of [focal, last, first, focal]) {
+      await p.locator('[data-latex="' + item.value + '"]').click()
+      assert.deepEqual(JSON.parse(await selected(p)), item)
+      const metrics = await p.evaluate(() => {
+        const editor = document.getElementById("code"),
+          ink = document.getElementById("highlight")
+        let n = editor.selectionStart
+        for (const node of ink.childNodes) {
+          const t = node.firstChild ?? node
+          if (t.length <= n) {
+            n -= t.length
+            continue
+          }
+          const range = document.createRange()
+          range.setStart(t, n)
+          range.setEnd(t, n + 1)
+          const bounds = range.getBoundingClientRect()
+          const gutter = document.getElementById("numbers").getBoundingClientRect().right
+          return {
+            x: bounds.left,
+            left: editor.getBoundingClientRect().left,
+            right: editor.getBoundingClientRect().right,
+            gutter,
+            offset: editor.scrollLeft - ink.scrollLeft,
+          }
+        }
+        throw Error("No ink at source offset")
+      })
+      assert.ok(
+        metrics.x >= metrics.gutter && metrics.x < metrics.right - 12,
+        JSON.stringify(metrics),
+      )
+      assert.ok(metrics.left >= metrics.gutter, JSON.stringify(metrics))
+      assert.equal(metrics.offset, 0)
+    }
+  }, "json"))

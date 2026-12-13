@@ -68,7 +68,11 @@ async function cli() {
       // Preserve newlines in script strings and generated template literals.
       body = compact(html) + "<script>" + code + "</script>" + compact(tail)
     } else if (file.endsWith(".html")) body = compact(body)
-    else
+    else if (file.endsWith("/app.js")) {
+      // This client is a standalone ESM entry. Keep names shared between
+      // sandbox scripts intact and only optimize local bindings in the app.
+      body = (await minify(body, { module: true, ecma: 2022, compress: { passes: 3 } })).code
+    } else
       body = (
         await transform(body, {
           loader: file.endsWith(".css") ? "css" : "js",

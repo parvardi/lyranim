@@ -188,7 +188,22 @@ function mark(el, select = false) {
     code.focus({ preventScroll: true })
     code.setSelectionRange(start, end)
     code.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle(code).lineHeight))
-    code.scrollLeft = 0
+    // A compact JSON tape may have thousands of columns. Locate the actual
+    // start glyph in the syntax layer so tabs and Unicode retain their width.
+    let at = start
+    const cursor = document.createRange()
+    for (const child of ink.childNodes) {
+      const text = child.firstChild ?? child
+      if (at < text.length) {
+        cursor.setStart(text, at)
+        cursor.setEnd(text, at + 1)
+        const x =
+          cursor.getBoundingClientRect().left + ink.scrollLeft - ink.getBoundingClientRect().left
+        code.scrollLeft = Math.max(0, x - Math.min(70, code.clientWidth / 5))
+        break
+      }
+      at -= text.length
+    }
     scroll()
     position()
   }

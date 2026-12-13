@@ -216,16 +216,17 @@ main {
 }
 #editor > * {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 46px;
   tab-size: 2;
   white-space: pre;
   overflow: hidden;
   font: 13px/1.8 var(--mono);
   margin: 0;
-  padding: 19px 14px 22px 54px;
+  padding: 19px 14px 22px 8px;
   border: 0;
 }
 #editor #numbers {
+  left: 0;
   width: 46px;
   color: #748297;
   text-align: right;
@@ -239,7 +240,7 @@ main {
   caret-color: white;
   resize: none;
   outline: none;
-  width: 100%;
+  width: calc(100% - 46px);
   height: 100%;
 }
 #code::selection {
