@@ -408,6 +408,33 @@ window.addEventListener("message", ({ source: from, data }) => {
   request = undefined
   if (data.fatal) stop()
 })
+// Reuse the type erasure when only ordinary quoted strings change. Require
+// the literal stream to survive stripping, including the exact line comments.
+// Any template, slash outside a string or line comment, stray quote, change
+// of delimiter or erased string type sends the full source back to Node.
+let previous, stripped
+async function erase(source) {
+  const parts = (s) =>
+    s.split(/(\/\/[^\r\n\u2028\u2029]*|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|[\x60"'\/])/)
+  if (source.length > 100000) return send("/strip", { source })
+  const raw = parts(source)
+  if (
+    previous?.length === raw.length &&
+    raw.every(
+      (s, i) =>
+        s === previous[i] || (i % 2 && s.length > 1 && s[0] !== "/" && s[0] === previous[i][0]),
+    )
+  )
+    return stripped.map((s, i) => (i % 2 ? raw[i] : s)).join("")
+  const code = await send("/strip", { source })
+  const js = parts(code)
+  if (js.length === raw.length && raw.every((s, i) => !(i % 2) || (s.length > 1 && s === js[i]))) {
+    previous = raw
+    stripped = js
+  }
+  return code
+}
+
 async function run(source, id) {
   kernel ??= fetch("/kernel").then((r) => r.json())
   if (!frame) {
@@ -418,7 +445,7 @@ async function run(source, id) {
     workerReady = new Promise((resolve) => (frame.onload = () => resolve()))
     document.body.append(frame)
   }
-  const [code, assets] = await Promise.all([send("/strip", { source }), kernel, workerReady])
+  const [code, assets] = await Promise.all([erase(source), kernel, workerReady])
   if (id !== serial) return
   const init = !frame.dataset.loaded
   frame.dataset.loaded = "1"
@@ -499,7 +526,10 @@ async function refresh() {
     if (id === serial) report(e)
   }
 }
-code.oninput = refresh
+// A paste with line breaks can dispatch several identical input events.
+code.oninput = () => {
+  if (documents[lang] !== code.value) refresh()
+}
 code.onkeydown = (e) => {
   if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
     e.preventDefault()

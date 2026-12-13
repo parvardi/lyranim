@@ -276,3 +276,71 @@ test("Studio • loop instances select the generating statement, including dragg
     await p.mouse.click(x, y)
     assert.equal(await selected(p), String.raw`\draw (P\i)--++(0,1);`)
   }))
+
+test("Studio • quoted text edits preserve annotations, escapes and shifted source columns", () =>
+  visit(async (p) => {
+    const requests = []
+    p.on("request", (r) => {
+      if (r.url().endsWith("/strip")) requests.push(r.postDataJSON().source)
+    })
+    const source = (title, formula, kind = "number") =>
+      "// Other quotes ' and \" do not count\n" +
+      "const n:" +
+      kind +
+      "=40; return L.scene(" +
+      JSON.stringify(title) +
+      ",function*(){yield L.Write(L.tex(" +
+      JSON.stringify(formula) +
+      ",[480,200],{size:n}))})"
+    const edit = async (title, formula, kind, first = false) => {
+      const s = source(title, formula, kind)
+      await p.fill("#code", s)
+      if (first) await p.locator("#run").click()
+      const math = p.locator("#preview [data-latex]").first()
+      await p.waitForFunction(
+        (value) => document.querySelector("#preview [data-latex]")?.dataset.latex === value,
+        formula,
+      )
+      await math.click()
+      assert.equal(await selected(p), "L.tex(" + JSON.stringify(formula) + ",[480,200],{size:n})")
+      return s
+    }
+    const initial = await edit("a", "x", undefined, true)
+    await edit('A longer "title" // text', "\\frac{b}{c}")
+    await edit("Quote ' 🧮", "y^2")
+    assert.deepEqual(requests, [initial])
+    const changed = await edit("a", "z", "number | undefined")
+    assert.deepEqual(requests, [initial, changed])
+  }, "ts"))
+
+test("Studio • full erasure on complex lexical changes and string-valued types", () =>
+  visit(async (p) => {
+    const requests = []
+    p.on("request", (r) => {
+      if (r.url().endsWith("/strip")) requests.push(r.postDataJSON().source)
+    })
+    const programs = [
+      'const title: "a" = "a";',
+      'const title: "b" = "b";',
+      "const title = `x`;",
+      'const title = 6 / 2 + "x";',
+      '/* " */ const title: string="a";',
+      '/* " */ const title: string="b";',
+      "const title: string='a';",
+      'const title: string="a";',
+      '// first\nconst title: string="a";',
+      '// second\nconst title: string="b";',
+    ].map(
+      (pre, i) =>
+        pre + ' return L.scene(title,function*(){ yield L.Write(L.tex("u_{' + i + '}")) })',
+    )
+    for (const [i, s] of programs.entries()) {
+      await p.fill("#code", s)
+      if (!i) await p.locator("#run").click()
+      await p.waitForFunction(
+        (i) => document.querySelector("#preview [data-latex]")?.dataset.latex === "u_{" + i + "}",
+        i,
+      )
+    }
+    assert.deepEqual(requests, programs)
+  }, "ts"))

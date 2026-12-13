@@ -55,8 +55,7 @@ export async function declarations(files) {
     const name = statement.name?.text ?? statement.declarationList?.declarations[0]?.name?.text
     let line = ""
     if (symbols.has(name)) {
-      // Terse, public one-line notes stay attached to the symbol. Emitting
-      // trivia between "export" and "declare" breaks TypeScript quick info.
+      // Keep short public notes adjacent to the exported declaration.
       const doc = ts.displayPartsToString(symbols.get(name).getDocumentationComment(check))
       const summary = doc && !doc.includes("\n") && doc.length <= 88 ? "/** " + doc + " */" : ""
       line = summary + "export "
@@ -65,6 +64,10 @@ export async function declarations(files) {
     // The TS parser, not a text regex, owns literals and template types.
     function token(n) {
       if (ts.isJSDoc(n)) return
+      // An exported declaration is already ambient in .d.ts. Private
+      // top-level declarations still need their explicit modifier.
+      if (n.kind === ts.SyntaxKind.DeclareKeyword && n.parent === statement && symbols.has(name))
+        return
       if (!n.getChildCount(file)) {
         const s = n.getText(file)
         if (/[\w$]$/.test(line) && /^[\w$]/.test(s)) line += " "
