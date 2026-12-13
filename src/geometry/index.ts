@@ -163,18 +163,40 @@ export class TracedPath {
     this.points = []
   }
 }
-function through(a: XY, b: XY, o: XY, valid: (p: XY) => boolean) {
+function through(a: XY, b: XY, o: XY, valid: (p: XY) => boolean, tolerance?: number) {
+  const r = dist(a, o)
+  if (tolerance !== undefined) {
+    // The geodesic in the disk is the minor arc. Test a single chord
+    // first to avoid trigonometry for the shortest sides near the rim.
+    const q = sub(a, b)
+    if (tolerance >= r || dot(q, q) <= 4 * tolerance * (2 * r - tolerance)) return [a, b]
+  }
   const start = angle(sub(a, o)),
-    delta = mod(angle(sub(b, o)) - start, TAU),
-    r = dist(a, o)
-  return arc(o, r, start, valid(add(o, cis(start + delta / 2, r))) ? delta : delta - TAU)
+    delta = mod(angle(sub(b, o)) - start, TAU)
+  const sweep = valid(add(o, cis(start + delta / 2, r))) ? delta : delta - TAU
+  if (tolerance === undefined) return arc(o, r, start, sweep)
+  // The sagitta of a span of angle h is 2r sin²(h/4). The sine
+  // formulation stays accurate near a diameter (huge circle radius).
+  const h = 4 * Math.asin(Math.sqrt(Math.min(1, tolerance / (2 * r))))
+  const n = Math.max(1, Math.ceil(Math.abs(sweep) / h))
+  if (n === 1) return [a, b]
+  // Most edges of a tessellation are short. Keep the exact shared
+  // endpoints and only evaluate trigonometric functions for interior knots.
+  return seq(n + 1, (i) => (i === 0 ? a : i === n ? b : add(o, cis(start + sweep * (i / n), r))))
 }
-export function diskGeodesic(a: XY, b: XY) {
+export function diskGeodesic(a: XY, b: XY, tolerance: number | undefined = undefined) {
+  if (tolerance !== undefined && !(Number.isFinite(tolerance) && tolerance > 0))
+    throw RangeError("Invalid chord tolerance")
   if (Math.max(norm(a), norm(b)) > 1 + EPS) throw RangeError("Outside unit disk")
   const d = 2 * cross(a, b)
   if (Math.abs(d) < EPS) return [a, b]
-  const o = scale(sub(scale(perp(a), 1 + dot(b, b)), scale(perp(b), 1 + dot(a, a))), 1 / d)
-  return through(a, b, o, (p) => norm(p) <= 1)
+  // Solve 2a·o = 1+|a|² and 2b·o = 1+|b|² without allocating
+  // temporary vectors per edge. Keep the same rounding at the disk rim.
+  const u = 1 + dot(a, a),
+    v = 1 + dot(b, b),
+    s = 1 / d
+  const o: XY = [(b[1] * u - a[1] * v) * s, (a[0] * v - b[0] * u) * s]
+  return through(a, b, o, (p) => norm(p) <= 1, tolerance)
 }
 export const hyperbolicPolygon = (v: XY[]) =>
   v.flatMap((a, i) => diskGeodesic(a, v[(i + 1) % v.length]))
@@ -200,8 +222,10 @@ export function diskIsometry(z: XY, p: XY, theta = 0): XY {
   if (norm(p) >= 1) throw RangeError("Center must be inside disk")
   const u = sub(z, p),
     d: XY = [1 - dot(p, z), -cross(p, z)],
-    a = cis(theta, 1 / dot(d, d))
-  return add(scale(a, dot(u, d)), scale(perp(a), cross(d, u)))
+    [c, s] = cis(theta, 1 / dot(d, d)),
+    x = dot(u, d),
+    y = cross(d, u)
+  return [c * x - s * y, s * x + c * y]
 }
 export const dot3 = (a: XYZ, b: XYZ) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 export const scale3 = ([x, y, z]: XYZ, s: number): XYZ => [x * s, y * s, z * s]
@@ -238,3 +262,8 @@ export function sphericalExcess(tri: SphericalTriangle) {
   const [a, b, c] = tri.map(unit3)
   return 2 * Math.atan2(Math.abs(dot3(a, cross3(b, c))), 1 + dot3(a, b) + dot3(b, c) + dot3(c, a))
 }
+export * from "./arc-length.js"
+export * from "./hobby.js"
+export { type Dock, type ArrowTip, dockPath, arrowShapes, bend } from "./ink.js"
+export * from "./non-euclidean.js"
+export * from "./svg-path.js"

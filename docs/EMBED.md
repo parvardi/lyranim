@@ -1,0 +1,74 @@
+# Embed a lesson
+
+Upload the standalone script and your JSON tape to your own static site. A standards-mode HTML page needs two lines. The script includes the engine, KaTeX, styles and WOFF2 fonts. It registers one custom element, exposes the engine on `window.Lyranim` and isolates player styles in an open shadow root. A second embed reuses the same font faces. Lyranim lays out the mathematics from left to right even inside a right-to-left article. Inherited casing, italics and word spacing stay outside the player. The standalone script also measures vector exports and glyph outlines in an isolated root so other math styles on your site stay in place.
+
+```html
+<script defer src="./lyranim-embed.global.js"></script>
+<lyranim-player src="./lesson.json" mode="cinema" theme="obsidian-cinema"></lyranim-player>
+```
+
+Download [the v2 script](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-embed.global.js) or build it with `npm run compile`. It lives in `dist/` in a source checkout. Keep the script and tape on the same origin or configure CORS on the tape host. The browser can also load supported TikZ source with a .tex or .tikz extension. For a standalone local file, run the command below. It works offline without a web server.
+
+```sh
+npx lyranim bundle-html lesson.json -o lesson.html --mode scroll
+npx lyranim export lesson.tex -o lesson.html --time 1.5 --theme warm-monograph
+```
+
+Use `mode="cinema"` for a responsive 16:9 aperture and `mode="scroll"` for a classroom replay at fixed logical scale. `classroom` is an alias. The player shows controls by default. Use `controls="false"` to drive it externally. Other attributes include `autoplay`, `loop`, `captions`, initial `time` in seconds, and a positive `rate`. Changing controls or captions keeps the same player, classroom annotations, slider values and playhead. Use `player.setControls(visible, showCaptions)` for the same change on a plain player. Hiding the toolbar exits pen mode. Captions appear below the stage while the controls are visible. Prefer opt-in playback for readers sensitive to motion. An inline `<script type="application/json">` child can carry a tape instead of a URL. Encode literal less-than signs as JSON Unicode escapes inside HTML. The CLI handles this automatically.
+
+```js
+await customElements.whenDefined("lyranim-player")
+const el = document.querySelector("lyranim-player")
+if (!el) throw Error("Missing lesson element")
+el.addEventListener("lyranim-error", event => {
+  if (event instanceof CustomEvent) console.error(event.detail)
+})
+const player = await el.ready
+el.currentTime = 2
+el.playbackRate = 0.5
+el.theme = "warm-monograph"
+player.setSlider("angle", 1)
+await el.play()
+```
+
+Assigning a new `el.tape` accepts a v1 object, a Lyran.AI v6 tape, or a JSON string. Each load supplies a new `ready` promise. Calling `pause()` while a request is pending cancels autoplay and any queued `play()` for that load. Scrubbing the timeline also pauses playback, including during font loading. The underlying replay is available as `el.player`. Listen for `lyranim-ready`, `lyranim-timeupdate`, `lyranim-ended` and `lyranim-error`. Their detail values are respectively the player, time in seconds, the player and the error. Removing the element aborts an active fetch and stops playback. A source without JavaScript cannot register an element. Markdown hosts that strip custom HTML or scripts should link to the standalone HTML file.
+
+## ESM and React
+
+When bundling your site, import the two stylesheets and `lyranim/element` for a light-DOM player. You can also call `defineLyranim()` from the root module. The React entry point is a factory. Pass the host's React instance once at module scope. The package imports no second React runtime.
+
+```tsx
+import * as React from "react"
+import { createLyranimPlayer } from "lyranim/react"
+import "katex/dist/katex.min.css"
+import "lyranim/style.css"
+
+const Lesson = createLyranimPlayer(React)
+
+export default function Example() {
+  return <Lesson src="/lesson.json" theme="warm-monograph" mode="scroll"
+    onReady={p => p.seek(1.5)} />
+}
+```
+
+This wrapper also accepts a tape object, `className`, `style`, a forwarded element ref and `onTimeUpdate` or `onError` handlers. Use a client component when your framework separates server and browser code. Server rendering emits a placeholder. Supply React and the corresponding types in that app.
+
+The HTML export contains inline styles, scripts, font data and a module import map. On hosts enforcing a restrictive content security policy, bundle the ESM entry with your own assets and policy. Always review author-provided formulas and prose before publishing a lesson.
+
+## Video and stills
+
+```sh
+npm install --save-dev playwright
+npx playwright install chromium
+npx lyranim export lesson.json -o still.svg --time 2.4
+npx lyranim export lesson.json -o print.tex --time 2.4 --theme warm-monograph
+npx lyranim export lesson.json -o lesson.mp4
+npx lyranim render-video lesson.json -o detail.webm --from 2 --to 5
+npx lyranim render-video lesson.json -o sequence.mp4 --png --fps 120
+```
+
+The CLI accepts v1 or v6 JSON, or a .tex or .tikz file in the [supported dialect](TIKZ.md). Pipe JSON to `lyranim export - -o film.mp4` from an existing authoring script. The CLI parses data without evaluating its contents. Install Playwright in your project to capture measured stills, audit tapes and export video. The pure Node `to-tikz --portable` path estimates label metrics.
+
+Both video commands seek to `from + frame / fps` in seconds, starting at frame zero and excluding the end time. They use one cinema viewport at 2× pixel density and preload KaTeX faces. The default is 1920×1080 at 60 fps. Choose an integer between 1 and 240. Source tapes may carry audio metadata, and the encoded video is silent. FFmpeg receives lossless PNGs through a pipe. It converts the RGB samples to limited-range YUV 4:2:0 using the BT.709 matrix. The frames carry BT.709 primaries and the original [sRGB transfer curve](https://www.w3.org/TR/css-color-4/#predefined-sRGB), marked with [FFmpeg setparams](https://ffmpeg.org/ffmpeg-filters.html#setparams). This keeps dark shades closer to the browser presentation. Chroma subsampling and compression can still change fine coloured details. The encoding targets are 20 Mbit/s for H.264 MP4 and 16 Mbit/s for VP9 WebM. Simple scenes can use fewer bits.
+
+Set `LYRANIM_FFMPEG` to the FFmpeg executable if it is outside PATH. Without the requested encoder, or with `--png`, look for a sibling `.frames` folder with numbered frames and a JSON manifest. An existing nonempty folder is preserved. Check the path reported on stdout. The final file is moved into place only after a successful render. Pixel-level comparisons should use the same Chromium build, fonts, viewport, operating system and hardware.

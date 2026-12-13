@@ -14,7 +14,7 @@ try {
   })
   await page.exposeFunction("printCollection", async () => {
     await page.pdf({
-      path: join(dir, "lyranim-worksheets-1.0.0.pdf"),
+      path: join(dir, "lyranim-worksheets-2.0.0.pdf"),
       format: "A4",
       landscape: true,
       printBackground: true,
@@ -22,7 +22,7 @@ try {
     })
   })
   await page.evaluate(async (tape) => {
-    document.title = "Lyranim · 24 mathematical studies"
+    document.title = "Lyranim · " + tape.blocks.length + " mathematical studies"
     await window.load(tape)
     window.print = window.printCollection
     await p.exportPage("pdf")

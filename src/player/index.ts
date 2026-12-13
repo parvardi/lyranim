@@ -1,4 +1,7 @@
-import { type XY, clamp, mix, lerp, pathData, add, sub } from "../math.js"
+import { phaseDragBounds } from "../science/phase.js"
+import { cameraAt } from "./snapshot.js"
+import { SpringTrack } from "../easing.js"
+import { type XY, clamp, lerp, pathData, add, sub, round } from "../math.js"
 import {
   type Block,
   type LyranimTapeV1,
@@ -9,21 +12,28 @@ import {
   parseTape,
 } from "../tape.js"
 import { adaptTape, type LyranVectorTapeV6 } from "../adapters/lyran-ai-v6.js"
-import { state, modelValue } from "../models.js"
-import { Frame, html, svg, arrowHead } from "./frame.js"
+import { state, modelValue, canOrbit } from "../models.js"
+import { Frame, html, svg, reasons, rich } from "./frame.js"
+import { arrowGeometry } from "../geometry/ink.js"
 import { download, worksheet } from "./worksheet.js"
-import { typeset, terms } from "../tex/index.js"
-export { worksheet } from "./worksheet.js"
+import { typeset } from "../tex/index.js"
+export type { FrameOptions } from "./still.js"
+export { worksheet, toSVG } from "./worksheet.js"
 export type Mode = "classroom" | "cinema"
 export type PlayerOptions = {
   mode?: Mode
   theme?: Theme
   controls?: boolean
   autoplay?: boolean
+  onTimeUpdate?: (time: number) => void
+  onEnd?: () => void
+  springFrequency?: number
+  playbackRate?: number
   time?: number
   captions?: boolean
   notes?: Stroke[]
 }
+/** Mount a tape. Await ready for font metrics and call destroy on unmount. */
 export function player(
   parent: HTMLElement,
   input: LyranimTapeV1 | LyranVectorTapeV6 | unknown,
@@ -37,11 +47,13 @@ export function player(
     page = html("div", "ly-page", viewport)
   viewport.tabIndex = 0
   viewport.setAttribute("aria-label", tape.title)
-  const controls = options.controls !== false
+  let controls = options.controls !== false,
+    captions = options.captions
+  let currentCaption: NonNullable<LyranimTapeV1["cues"]>[number] | undefined
   const caption = html("div", "ly-caption", root)
   const sliders = html("div", "ly-sliders", root),
     bar = html("div", "ly-controls", root)
-  const button = (name: string, fn: () => void, parent = bar) => {
+  const button = (name: string, fn: () => void, parent: HTMLElement = bar) => {
     const el = html("button", "", parent, name)
     el.type = "button"
     el.onclick = fn
@@ -49,6 +61,7 @@ export function player(
   }
   let time = options.time ?? 0,
     playing = false,
+    startOnReady = options.autoplay,
     follow = true,
     pen = false,
     raf = 0,
@@ -135,19 +148,43 @@ export function player(
   sliders.hidden = !controls || !tape.sliders?.length
   caption.hidden = true
   const store = state()
+  const omega = options.springFrequency ?? 42
+  let rate = options.playbackRate ?? 1
+  if (!(omega > 0 && rate > 0 && Number.isFinite(rate + omega)))
+    throw RangeError("Invalid playback parameters")
+  const sliding = new Map<string, SpringTrack>()
+  const dragging = new Map<string, [SpringTrack, SpringTrack]>()
+  function advance(dt: number) {
+    for (const [key, motion] of sliding) {
+      const x = tape.sliders!.find((x) => x.name === key)!
+      store.params[key] = clamp(motion.advance(dt), x.min, x.max)
+      if (motion.settled) {
+        store.params[key] = motion.target
+        sliding.delete(key)
+      }
+    }
+    for (const [id, [x, y]] of dragging) {
+      store.points[id] = [x.advance(dt), y.advance(dt)]
+      if (x.settled && y.settled) {
+        store.points[id] = [x.target, y.target]
+        dragging.delete(id)
+      }
+    }
+  }
   const ranges = (tape.sliders ?? []).map((x) => {
     const el = html("label", "", sliders, x.label ?? x.name),
       range = html("input", "", el),
       output = html("output", "", el)
     Object.assign(range, { type: "range", min: x.min, max: x.max, step: x.step, value: x.value })
     range.setAttribute("aria-label", x.name)
-    range.oninput = () => setSlider(x.name, +range.value)
+    range.oninput = () => setSlider(x.name, +range.value, playing)
     return { range, output, x }
   })
   if (ranges.length)
     button(
       "Reset",
       () => {
+        sliding.clear()
         for (const k of Object.keys(store.params)) delete store.params[k]
         seek(time)
       },
@@ -178,6 +215,7 @@ export function player(
       holders.push(el)
     })
     arrows = svg("svg", page, { width: 960, height: heights.at(-1)!, class: "ly-arrows" })
+    resize()
     seek(time, true)
   }
   function resize() {
@@ -194,7 +232,7 @@ export function player(
   viewport.addEventListener("touchmove", detach, { passive: true })
   viewport.addEventListener("keydown", (e) => {
     if (["PageDown", "PageUp", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key)) detach()
-    if (e.key === " ") {
+    if (e.key === " " && !(e.target as Element).closest("[data-reason]")) {
       e.preventDefault()
       playing ? pause() : play()
     }
@@ -204,11 +242,42 @@ export function player(
   })
   const observer = new ResizeObserver(resize)
   observer.observe(viewport)
-  function setSlider(name: string, value: number) {
+  function setSlider(name: string, value: number, animate = playing) {
     const x = tape.sliders?.find((x) => x.name === name)
     if (!x || !Number.isFinite(value)) throw Error("Invalid slider")
-    store.params[name] = clamp(value, x.min, x.max)
-    seek(time)
+    const goal = clamp(value, x.min, x.max)
+    if (animate && playing) {
+      let motion = sliding.get(name)
+      if (!motion) {
+        const item = tape.blocks[active()].items.find((p) =>
+          p.kind === "model"
+            ? p.model.slider === name
+            : p.kind === "field"
+              ? p.evolution?.slider === name
+              : p.kind === "redraw" && p.slider === name,
+        )
+        const sample = (s: number) =>
+          store.params[name] ??
+          (item?.kind === "model"
+            ? modelValue(item.model, s, store.params)
+            : item?.kind === "redraw"
+              ? lerp(...item.range, progress(s, item.timing))
+              : item?.kind === "field" && item.evolution
+                ? progress(s, item.evolution.timing)
+                : x.value)
+        motion = new SpringTrack(
+          sample(time),
+          (rate * (sample(time + 1e-4) - sample(time - 1e-4))) / 2e-4,
+          omega,
+        )
+        sliding.set(name, motion)
+      }
+      motion.retarget(goal)
+    } else {
+      sliding.delete(name)
+      store.params[name] = goal
+      seek(time)
+    }
   }
   function seek(seconds: number, snap = false, audit = false) {
     if (destroyed) return
@@ -220,14 +289,12 @@ export function player(
       if (!cinema && follow) viewport.scrollTop = heights[index]
       lastIndex = index
     }
-    resize()
+    const top = cinema ? 0 : viewport.scrollTop,
+      bottom = cinema ? 0 : top + viewport.clientHeight
     for (let i = 0; i < holders.length; i++) {
       const b = tape.blocks[i]
       const visible =
-        i === index ||
-        (!cinema &&
-          heights[i + 1] >= viewport.scrollTop - 600 &&
-          heights[i] < viewport.scrollTop + viewport.clientHeight + 600)
+        i === index || (!cinema && heights[i + 1] >= top - 600 && heights[i] < bottom + 600)
       if (!visible) {
         frames.get(i)?.root.remove()
         frames.delete(i)
@@ -239,10 +306,9 @@ export function player(
         frames.set(i, f)
         f.root.classList.toggle(
           "ly-orbit",
-          b.items.some((x) => x.kind === "model" && x.model.type === "mesh"),
+          b.items.some((x) => x.kind === "model" && canOrbit(x.model)),
         )
       }
-      f.root.style.transform = ""
       f.render(
         !cinema && i > index ? (tape.blocks[i + 1]?.start ?? tape.duration) : time,
         store,
@@ -250,41 +316,51 @@ export function player(
         audit,
       )
       if (cinema) {
-        let center: XY = [480, b.height / 2],
-          zoom = Math.min(1, 540 / b.height)
-        for (const cue of b.focus ?? [])
-          if (time >= cue.start) {
-            const k = progress(time, cue)
-            center = mix(center, cue.center, k)
-            zoom = lerp(zoom, cue.zoom, k)
-          }
-        f.root.style.transform =
-          "translate(" +
-          (480 - center[0] * zoom) +
-          "px," +
-          (270 - center[1] * zoom) +
-          "px) scale(" +
-          zoom +
-          ")"
+        const { x, y, zoom } = cameraAt(b, time)
+        f.root.style.transform = "translate(" + x + "px," + y + "px) scale(" + zoom + ")"
       }
     }
     arrows.replaceChildren()
     if (tape.cues) {
-      const cues = tape.cues.filter((c) => c.tStartMs <= time * 1000 && time * 1000 < c.tEndMs)
+      // Use the same conversion as seeking. 1.001 * 1000 rounds below 1001.
+      const cues = tape.cues.filter((c) => c.tStartMs / 1000 <= time && time < c.tEndMs / 1000)
       const ids = cues.flatMap((c) => c.termIds ?? [])
       for (const el of page.querySelectorAll<HTMLElement>("[data-term]"))
         el.classList.toggle("ly-focus", ids.includes(el.dataset.term!))
       const arrow = cues.find((c) => c.action === "connect_terms_arrow")
       if (arrow?.termIds?.length) {
-        const tokens = terms(page, page),
+        const tokens = holders.flatMap((_, i) => {
+            const frame = frames.get(i)
+            if (!frame) return []
+            const { x, y, zoom } = cinema
+              ? cameraAt(frame.block, time)
+              : { x: 0, y: heights[i], zoom: 1 }
+            return frame.marks.map((m) => ({
+              id: m.id,
+              x: x + m.x * zoom,
+              y: y + m.y * zoom,
+              h: m.h * zoom,
+            }))
+          }),
           [a, b] = arrow.termIds.map((id) => tokens.find((x) => x.id === id))
         if (a && b) {
-          const y = a.box.y + a.box.h + 7,
-            v = b.box.y - 7
+          // A virtualized block can be measured at different scroll offsets.
+          // Use the same 0.001 px precision as the head for both dock heights.
+          const y = round(a.y + a.h / 2 + 7),
+            v = round(b.y - b.h / 2 - 7)
+          const { shaft, heads } = arrowGeometry(
+            {
+              points: [
+                [38, v],
+                [b.x, v],
+              ],
+            },
+            2,
+          )
           svg("path", arrows, {
             d:
               "M" +
-              a.at[0] +
+              a.x +
               " " +
               y +
               "H38 Q20 " +
@@ -298,22 +374,30 @@ export function player(
               " 38 " +
               v +
               " H" +
-              b.at[0],
+              (shaft.points.at(-1)?.[0] ?? b.x),
             stroke: themes[theme].amber,
             fill: "none",
             "stroke-width": 2,
           })
-          svg("path", arrows, {
-            d: pathData(arrowHead([38, v], [b.at[0], v]), true),
-            fill: themes[theme].amber,
-          })
+          for (const head of heads)
+            svg("path", arrows, {
+              d: pathData(head.points, true),
+              fill: themes[theme].amber,
+            })
         }
       }
-      const cue = cues.find((c) => c.subtitleTex || c.narrationText)
-      caption.hidden = !controls || !options.captions || !cue
-      if (!caption.hidden && cue) {
-        if (cue.subtitleTex) typeset(caption, cue.subtitleTex, frames.get(index)?.macros, false)
+      // V6 action captions interrupt the block introduction, then return to it.
+      const cue = cues.findLast((c) => c.subtitleTex || c.narrationText)
+      caption.hidden = !controls || !captions || !cue
+      // A selection in a subtitle must survive both replay and a pause.
+      if (!caption.hidden && cue && currentCaption !== cue) {
+        caption.replaceChildren()
+        const macros = frames.get(index)!.macros
+        if (cue.subtitleTex) typeset(html("span", "", caption), cue.subtitleTex, macros, false)
+        else if (tape.blocks[index].items.some((item) => item.kind === "legacy"))
+          rich(caption, cue.narrationText!, macros)
         else caption.textContent = cue.narrationText!
+        currentCaption = cue
       }
     }
     scrub.value = String(time)
@@ -325,7 +409,8 @@ export function player(
       const p = tape.blocks[index].items.find(
         (p) =>
           (p.kind === "model" && p.model.slider === x.name) ||
-          (p.kind === "redraw" && p.slider === x.name),
+          (p.kind === "redraw" && p.slider === x.name) ||
+          (p.kind === "field" && p.evolution?.slider === x.name),
       )
       const v =
         store.params[x.name] ??
@@ -333,12 +418,17 @@ export function player(
           ? modelValue(p.model, time, store.params)
           : p?.kind === "redraw"
             ? lerp(p.range[0], p.range[1], progress(time, p.timing))
-            : x.value)
-      range.value = String(v)
+            : p?.kind === "field" && p.evolution
+              ? progress(time, p.evolution.timing)
+              : x.value)
+      range.value = String(sliding.get(x.name)?.target ?? v)
       output.value = range.value
     }
+    options.onTimeUpdate?.(time)
   }
   function pause() {
+    // A scrub or explicit pause may arrive before the first font layout.
+    startOnReady = false
     playing = false
     cancelAnimationFrame(raf)
     toggle.textContent = "Play"
@@ -351,10 +441,15 @@ export function player(
     stamp = performance.now()
     function step(now: number) {
       if (!playing) return
-      seek(time + Math.max(0, now - stamp) / 1000)
+      const dt = Math.max(0, now - stamp) / 1000
+      advance(dt)
+      seek(time + dt * rate)
       stamp = now
       if (time < tape.duration) raf = requestAnimationFrame(step)
-      else pause()
+      else {
+        pause()
+        options.onEnd?.()
+      }
     }
     raf = requestAnimationFrame(step)
   }
@@ -398,11 +493,31 @@ export function player(
       stroke.points.push({ localX: p[0], localY: p[1] })
       frame.annotate(time, notes)
     } else if (id) {
-      const item = frame.block.items.find((x) => x.kind === "model" && x.model.type === "triangle")
+      const item = frame.block.items.find(
+        (x) =>
+          x.kind === "model" &&
+          (x.model.type === "ode"
+            ? x.model.handle === id
+            : x.model.type === "triangle" && (x.model.handles ?? ["A", "B", "C"]).includes(id)),
+      )
+      const m = item?.kind === "model" ? item.model : undefined
       const b =
-        item?.kind === "model" && item.model.type === "triangle" ? item.model.bounds : undefined
-      store.points[id] = b ? [clamp(p[0], b[0], b[1]), clamp(p[1], b[2], b[3])] : p
-      seek(time)
+        m?.type === "ode" ? phaseDragBounds(m) : m?.type === "triangle" ? m.bounds : undefined
+      const target: XY = b ? [clamp(p[0], b[0], b[1]), clamp(p[1], b[2], b[3])] : p
+      if (playing) {
+        let pair = dragging.get(id)
+        if (!pair) {
+          const start = store.points[id] ?? last
+          pair = [new SpringTrack(start[0], 0, omega), new SpringTrack(start[1], 0, omega)]
+          dragging.set(id, pair)
+        }
+        pair[0].retarget(target[0])
+        pair[1].retarget(target[1])
+      } else {
+        dragging.delete(id)
+        store.points[id] = target
+        seek(time)
+      }
     } else if (orbit) {
       if (tape.blocks.length === 1) store.orbit = add(store.orbit, sub(p, last))
       else
@@ -417,7 +532,56 @@ export function player(
   viewport.onlostpointercapture = () => {
     drag = undefined
   }
+  function explain(target: EventTarget | null) {
+    const el = (target as Element)?.closest<HTMLElement>("[data-reason]")
+    const note = el && reasons.get(el)
+    if (!note) return false
+    pause()
+    copy.hidden = true
+    const dialog = html("dialog", "ly-reason", root)
+    dialog.setAttribute("aria-label", note.title)
+    dialog.style.color = themes[theme].ink
+    dialog.style.backgroundColor = themes[theme].paper
+    const close = button("Close", () => dialog.close(), dialog)
+    close.style.color = "#f3f6fc"
+    html("h3", "", dialog, note.title)
+    if (note.body) html("p", "", dialog, note.body)
+    if (note.tex) {
+      const macros = (tape.metadata?.continuity as { macros?: Record<string, string> })?.macros
+      typeset(html("div", "", dialog), note.tex, macros)
+    }
+    const r = note.lines,
+      source = (tape.metadata?.lean as { source?: string })?.source
+    if (r)
+      html(
+        "small",
+        "",
+        dialog,
+        "Lean · " + (r.start === r.end ? "line " + r.start : "lines " + r.start + "–" + r.end),
+      )
+    const code =
+      note.lean ??
+      (r && typeof source === "string"
+        ? source
+            .split("\n")
+            .slice(r.start - 1, r.end)
+            .join("\n")
+        : undefined)
+    if (code) html("pre", "", dialog, code)
+    dialog.onclose = () => dialog.remove()
+    dialog.showModal()
+    return true
+  }
+  viewport.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && explain(e.target)) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  })
   viewport.onclick = (e) => {
+    const range = root.ownerDocument.getSelection()
+    if ((!range || range.isCollapsed || !root.contains(range.anchorNode)) && explain(e.target))
+      return
     const math = (e.target as Element).closest<HTMLElement>("[data-latex]")
     copy.hidden = !math
     if (math) {
@@ -448,7 +612,7 @@ export function player(
   mount()
   const ready = document.fonts.ready.then(() => {
     seek(time)
-    if (options.autoplay) play()
+    if (startOnReady) play()
   })
   return {
     root,
@@ -459,9 +623,23 @@ export function player(
     seek,
     setMode,
     setSlider,
+    setControls(visible: boolean, showCaptions = captions) {
+      controls = visible
+      captions = showCaptions
+      bar.hidden = !controls
+      if (!controls) penMode(false)
+      seek(time)
+    },
     exportPage,
     audit,
     destroy,
+    get playbackRate() {
+      return rate
+    },
+    set playbackRate(v: number) {
+      if (!(v > 0 && Number.isFinite(v))) throw RangeError("Invalid rate")
+      rate = v
+    },
     get time() {
       return time
     },

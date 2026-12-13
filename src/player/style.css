@@ -1,3 +1,11 @@
+/* Inherited typography can change the case and order of math in an embed. */
+:where(:host > :is(.ly-paper, .ly-frame, [part="player"]), lyranim-player > [part="player"]) {
+  all: initial;
+  display: block;
+  visibility: inherit;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
 .ly-player,
 .ly-paper,
 .ly-frame {
@@ -87,19 +95,29 @@
   pointer-events: auto;
 }
 .ly-frame .ly-focus {
-  color: #ffca73;
+  color: var(--ly-focus, #ffca73);
   text-shadow: 0 0 14px #ffbc4566;
 }
 .ly-cancel:after {
   content: "";
   height: 0.055em;
-  background: #ff887a;
+  background: var(--ly-cancel, #ff887a);
   position: absolute;
   left: -7%;
   width: 114%;
   top: 50%;
-  transform: translateY(-50%) rotate(-32deg);
-  clip-path: inset(0 calc(100% - var(--strike) * 100%) 0 0);
+  transform-origin: 50% 50%;
+  transform: translateY(-50%) rotate(-32deg) scaleX(var(--strike, 1));
+}
+.ly-trail {
+  pointer-events: none;
+  position: absolute;
+  width: 0.085em;
+  height: 0.085em;
+  background: currentColor;
+  border-radius: 50%;
+  margin: -0.0425em 0 0 -0.0425em;
+  will-change: transform, opacity;
 }
 .ly-old {
   position: absolute;
@@ -249,6 +267,7 @@
   color: #54defa;
 }
 .ly-caption {
+  overflow-x: auto;
   padding: 10px 16px;
   text-align: center;
 }
@@ -296,4 +315,54 @@
   .ly-paper {
     margin: 0 auto;
   }
+}
+.ly-frame .ly-type[data-reason] {
+  cursor: pointer;
+  text-decoration: underline dashed;
+  text-underline-offset: 0.23em;
+}
+.ly-frame [data-reason]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
+}
+.ly-player .ly-reason {
+  width: min(480px, 90vw);
+  max-height: 80vh;
+  overflow: auto;
+  line-height: 1.55;
+  font: 16px/1.5 var(--sans);
+  padding: 28px 32px;
+  border: 1px solid #8594a965;
+  border-radius: 14px;
+  box-shadow: 0 24px 90px #060b1460;
+}
+.ly-reason::backdrop {
+  background: #060b1499;
+}
+.ly-reason button {
+  float: right;
+  margin-left: 18px;
+}
+.ly-reason h3 {
+  font-size: 21px;
+  margin: 0.18em 0 0.6em;
+}
+.ly-reason p {
+  clear: both;
+}
+.ly-reason pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 14px/1.5 var(--mono);
+  margin: 4px 0;
+}
+.ly-reason .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.ly-reason .katex * {
+  user-select: text;
+}
+lyranim-player {
+  display: block;
 }

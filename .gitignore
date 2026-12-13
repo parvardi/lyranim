@@ -7,5 +7,9 @@ gallery/renders/
 .env*
 gallery/public/kernel.js
 gallery/public/NOTICES.txt
+gallery/public/KaTeX-FONTS.txt
 output/pdf/
 tmp/pdfs/
+output/v2/
+output/tex/
+output/contrast/

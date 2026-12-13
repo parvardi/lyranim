@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Lyranim 2 · Visual review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --edge: #273546;
+        --accent: #63e2fb;
+        --gold: #ffcd7c;
+        --muted: #b1c2d4;
+        --panel: #101a29;
+        --base: #0a111d;
+        --code: ui-monospace, Menlo, monospace;
+      }
+      body {
+        margin: 0;
+        background: var(--base);
+        color: #f3f6fc;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+      }
+      button,
+      input,
+      select {
+        color: inherit;
+        font: inherit;
+      }
+      button,
+      select,
+      a {
+        cursor: pointer;
+      }
+      button,
+      input,
+      select {
+        border: 1px solid var(--edge);
+        background: var(--panel);
+        border-radius: 6px;
+        min-height: 36px;
+        padding: 6px 12px;
+      }
+      select {
+        max-width: 100%;
+      }
+      button:hover,
+      select:hover {
+        border-color: #57718d;
+      }
+      button[disabled] {
+        cursor: default;
+        opacity: 0.6;
+      }
+      button[aria-pressed="true"] {
+        background: #193d4f;
+        color: var(--accent);
+        border-color: #365c70;
+      }
+      :focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+        text-underline-offset: 0.24em;
+      }
+      a.out::after {
+        content: " ↗";
+        font: 13px system-ui;
+      }
+      b {
+        font-weight: 600;
+      }
+      header,
+      .row,
+      .group,
+      .heading,
+      .tool,
+      .brand,
+      .facts,
+      .controls {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 64px;
+        border-bottom: 1px solid var(--edge);
+        padding: 0 24px;
+        justify-content: space-between;
+      }
+      .brand {
+        font:
+          24px Georgia,
+          serif;
+        gap: 12px;
+      }
+      .brand b {
+        color: var(--gold);
+        font-weight: 400;
+      }
+      .brand span {
+        font: 500 14px system-ui;
+        letter-spacing: 0.01em;
+        border-left: 1px solid #40546b;
+        padding-left: 16px;
+        margin-left: 4px;
+        color: var(--muted);
+      }
+      header nav {
+        display: flex;
+        gap: 20px;
+        font-size: 13px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: clamp(245px, 22vw, 340px) minmax(0, 1fr);
+      }
+      aside {
+        height: calc(100dvh - 64px);
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid var(--edge);
+        background: #0c1421;
+      }
+      .search {
+        padding: 21px 16px 13px;
+      }
+      input {
+        width: 100%;
+        padding-left: 12px;
+      }
+      input::placeholder {
+        color: #a9bcd1;
+      }
+      .eyebrow,
+      .num,
+      .stamp,
+      .key {
+        font: 12px var(--code);
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .eyebrow {
+        display: block;
+        margin-bottom: 13px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      #studies {
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding-bottom: 10px;
+        scrollbar-width: thin;
+        scrollbar-color: #405570 transparent;
+      }
+      #studies button {
+        background: transparent;
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr);
+        gap: 4px;
+        align-items: baseline;
+        width: 100%;
+        border: 0;
+        border-left: 3px solid transparent;
+        text-align: left;
+        padding: 10px 12px;
+        font-size: 13px;
+        line-height: 1.42;
+        border-radius: 0;
+      }
+      #studies button:hover {
+        background: #172535;
+      }
+      #studies [aria-current="true"] {
+        border-left-color: var(--accent);
+        color: #efffff;
+        background: #163040;
+      }
+      #studies [aria-current="true"] .num {
+        color: var(--accent);
+      }
+      #studies p {
+        margin: 14px 20px;
+        color: var(--muted);
+      }
+      article {
+        min-width: 0;
+        width: 100%;
+        max-width: 1460px;
+        margin: 0 auto;
+        padding: 22px clamp(18px, 3.5vw, 62px) 34px;
+      }
+      .row,
+      .heading,
+      .tool,
+      .controls {
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .group {
+        gap: 8px;
+        max-width: 100%;
+      }
+      .heading {
+        margin: clamp(16px, 2.6vh, 36px) 0 15px;
+      }
+      h1 {
+        font:
+          400 clamp(23px, 2.45vw, 41px)/1.1 Georgia,
+          serif;
+        margin: 0;
+        letter-spacing: -0.022em;
+      }
+      .stamp {
+        display: block;
+        letter-spacing: 0.13em;
+        color: var(--gold);
+        margin-bottom: 6px;
+      }
+      .key {
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+      #theme,
+      .modes {
+        display: flex;
+        max-width: 100%;
+        align-items: center;
+        border: 1px solid var(--edge);
+        background: #080f1b;
+        border-radius: 8px;
+        padding: 3px;
+      }
+      .modes button,
+      #theme button {
+        font-size: 13px;
+        white-space: nowrap;
+        background: transparent;
+        border: 1px solid transparent;
+        color: var(--muted);
+        min-height: 30px;
+        padding: 4px 10px;
+      }
+      .modes [aria-pressed="true"],
+      #theme [aria-pressed="true"] {
+        color: #fff;
+        background: #233549;
+        border-color: #40546b;
+      }
+      #theme i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 7px;
+        border: 1px solid #8ba0b9;
+        background: #070b14;
+      }
+      #theme button + button i {
+        background: #faf7f2;
+        border-color: #fbedd9;
+      }
+      .view {
+        position: relative;
+        aspect-ratio: 16/9;
+        background: #070b14;
+        outline: 1px solid #334356;
+        border-radius: 5px;
+        overflow: hidden;
+        display: block;
+      }
+      #single {
+        max-width: min(100%, max(670px, calc((100dvh - 387px) * 16 / 9)));
+        margin: auto;
+      }
+      .view img {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #overlay {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        width: 100%;
+        pointer-events: none;
+      }
+      #overlay rect {
+        fill: #fa5573;
+        fill-opacity: 0.115;
+        stroke: #ff5279;
+        stroke-width: 1;
+        vector-effect: non-scaling-stroke;
+      }
+      #paired {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+      .crop {
+        position: relative;
+        overflow: hidden;
+        display: block;
+        aspect-ratio: 16/9;
+      }
+      .crop img {
+        position: absolute;
+        width: 600%;
+        height: 600%;
+        max-width: none;
+      }
+      .pane {
+        min-width: 0;
+      }
+      .pane .row {
+        font-size: 13px;
+        margin: 0 0 12px;
+      }
+      .pane .facts {
+        margin-top: 12px;
+      }
+      .facts {
+        gap: 8px 19px;
+        flex-wrap: wrap;
+        font: 12px var(--code);
+        color: var(--muted);
+      }
+      .facts b {
+        font: 500 13px var(--code);
+        color: #fff;
+      }
+      .facts .ok {
+        color: #86e6c3;
+      }
+      .facts .flag {
+        color: #ff987e;
+      }
+      .tool {
+        margin: 15px 0;
+        font-size: 13px;
+      }
+      .tool button,
+      .controls button {
+        font-size: 13px;
+        min-height: 32px;
+      }
+      #thumbs {
+        display: grid;
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+        gap: 7px;
+      }
+      #thumbs.pairs {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      #thumbs button {
+        min-width: 0;
+        overflow: hidden;
+        padding: 2px 2px 5px;
+        border-radius: 5px;
+        background: #101b2a;
+        color: var(--muted);
+      }
+      #thumbs button[aria-pressed="true"] {
+        color: var(--accent);
+        border-color: var(--accent);
+        background: #163040;
+      }
+      #thumbs img {
+        display: block;
+        max-width: 100%;
+        aspect-ratio: 16/9;
+      }
+      #thumbs .crop img {
+        max-width: none;
+      }
+      #thumbs span:last-child {
+        display: block;
+        font: 12px var(--code);
+        margin-top: 6px;
+      }
+      .controls {
+        border-top: 1px solid var(--edge);
+        margin-top: 20px;
+        padding-top: 14px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .controls .group {
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      .small,
+      .mobile {
+        display: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #footage {
+        max-width: 1040px;
+        margin-inline: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 640px) minmax(258px, 1fr);
+        gap: 26px;
+      }
+      #footage .crop img {
+        width: 300%;
+        height: 300%;
+      }
+      #filmArt {
+        outline: 1px solid #425064;
+        border-radius: 5px;
+      }
+      #neighbors {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-top: 12px;
+        gap: 9px;
+      }
+      #neighbors button {
+        overflow: hidden;
+        padding: 2px 2px 7px;
+        color: var(--muted);
+        font: 12px var(--code);
+      }
+      #neighbors button[aria-pressed="true"] {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      #neighbors .crop {
+        margin-bottom: 7px;
+      }
+      .details {
+        min-width: 0;
+      }
+      .details p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.52;
+        margin: 12px 0;
+      }
+      #reasonButtons {
+        display: grid;
+        gap: 6px;
+      }
+      #reasonButtons button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        text-align: left;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      #reasonButtons span {
+        font: 12px var(--code);
+        color: var(--gold);
+      }
+      #quality {
+        justify-content: space-between;
+        line-height: 1.7;
+        margin: 10px 0;
+      }
+      .chart {
+        border-top: 1px solid var(--edge);
+        margin-top: 18px;
+        padding-top: 16px;
+      }
+      .chart svg {
+        width: 100%;
+        height: 90px;
+        display: block;
+        background: linear-gradient(#0b1421, #111e31);
+        border-bottom: 1px solid #39516e;
+        margin: 10px 0 5px;
+      }
+      #trace {
+        stroke: var(--accent);
+        fill: #63e2fb29;
+        vector-effect: non-scaling-stroke;
+      }
+      #locator {
+        stroke: var(--gold);
+        stroke-width: 2;
+        vector-effect: non-scaling-stroke;
+      }
+      .details .group {
+        gap: 15px;
+        font-size: 13px;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 810px) {
+        #footage {
+          grid-template-columns: minmax(0, 1fr);
+          max-width: 640px;
+          gap: 18px;
+        }
+        .chart svg {
+          height: 72px;
+        }
+      }
+      @media (max-width: 1100px) {
+        aside {
+          display: none;
+        }
+        main {
+          display: block;
+        }
+        .mobile {
+          display: block;
+          margin: 0 0 14px;
+          width: 100%;
+        }
+        #single {
+          max-width: 100%;
+        }
+        article {
+          padding: 18px 28px;
+        }
+      }
+      @media (max-width: 735px) {
+        header {
+          height: 54px;
+          padding: 0 15px;
+        }
+        .brand {
+          font-size: 20px;
+          gap: 7px;
+        }
+        .brand span,
+        .long {
+          display: none;
+        }
+        .small {
+          display: inline;
+        }
+        article {
+          padding: 12px 14px 20px;
+        }
+        .heading {
+          margin-top: 19px;
+        }
+        h1 {
+          font-size: 25px;
+        }
+        .row,
+        .heading,
+        .tool,
+        .controls {
+          gap: 9px;
+        }
+        #paired {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+        #thumbs,
+        #thumbs.pairs {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 6px;
+        }
+        .facts {
+          gap: 7px 13px;
+        }
+        #theme button,
+        .modes button {
+          font-size: 12px;
+          padding: 4px 7px;
+        }
+        .controls .group {
+          gap: 10px;
+        }
+        .controls {
+          margin-top: 12px;
+        }
+        #actions {
+          justify-content: space-between;
+          width: 100%;
+        }
+      }
+      @media (max-width: 425px) {
+        #theme,
+        .modes {
+          width: 100%;
+        }
+        #theme button,
+        .modes button {
+          flex: 1;
+        }
+        header nav {
+          gap: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="32" height="32" viewBox="-22 -22 44 44" aria-hidden="true">
+          <g fill="none" stroke="#63e2fb" stroke-width="2.2">
+            <ellipse rx="20" ry="8" transform="rotate(-43)" />
+            <ellipse rx="20" ry="8" transform="rotate(43)" />
+          </g>
+          <circle r="4.5" fill="#ffcd7c" />
+        </svg>
+        <div>Lyranim <b>2</b></div>
+        <span>Visual review</span>
+      </div>
+      <nav>
+        <a href="gallery/VISUAL_AUDIT_V2.md" class="out" target="_blank">Review notes</a
+        ><a href="telemetry.json" target="_blank" class="out long">Frame data</a>
+      </nav>
+    </header>
+    <main>
+      <aside>
+        <div class="search">
+          <label for="find" class="eyebrow" id="count">Studies</label>
+          <input type="search" id="find" placeholder="Find a study" autocomplete="off" />
+        </div>
+        <nav id="studies" aria-label="Choose a study"></nav>
+      </aside>
+      <article>
+        <select class="mobile" id="mobile" aria-label="Study"></select>
+        <div class="row">
+          <div class="modes">
+            <button id="frames">Keyframes</button><button id="compare">Compare passes</button
+            ><button id="film" hidden>Film</button>
+          </div>
+          <span id="format" class="key" hidden></span>
+          <div id="theme">
+            <button id="dark"><i></i>Obsidian<span class="long"> Cinema</span></button
+            ><button id="light"><i></i>Warm<span class="long"> Monograph</span></button>
+          </div>
+        </div>
+        <div class="heading">
+          <div>
+            <span class="stamp" id="stamp"></span>
+            <h1 id="title" aria-live="polite"></h1>
+          </div>
+          <span class="key" id="clock" aria-live="polite"></span>
+        </div>
+        <section id="single" aria-label="Full resolution keyframe">
+          <a class="view" id="full" target="_blank"
+            ><img id="frame" alt="" /><svg
+              aria-hidden="true"
+              id="overlay"
+              viewBox="0 0 960 540"
+            ></svg
+          ></a>
+          <div class="tool">
+            <div class="facts" id="stats"></div>
+            <div class="group" id="actions">
+              <button id="boxes">Label boxes</button
+              ><a class="out" id="original" target="_blank">1920 × 1080</a>
+            </div>
+          </div>
+        </section>
+        <section id="dual" aria-label="Matched frames from contact sheets">
+          <div id="paired"></div>
+          <div class="tool">
+            <span class="key" id="change"></span><button id="difference">Next change →</button>
+          </div>
+        </section>
+        <section id="footage" aria-label="Decoded MP4 frames" hidden>
+          <div>
+            <a id="filmArt" class="crop" target="_blank"><img id="photo" alt="" /></a>
+            <div id="quality" class="facts"></div>
+            <nav id="neighbors" aria-label="Three consecutive frames"></nav>
+          </div>
+          <div class="details">
+            <span class="stamp">Review point</span>
+            <div id="reasonButtons">
+              <button>Largest change<span></span></button>
+              <button>Local spike<span></span></button>
+              <button>Lowest similarity<span></span></button>
+            </div>
+            <p id="why"></p>
+            <div class="chart">
+              <div class="row">
+                <span class="key">Frame change</span><span class="key" id="position"></span>
+              </div>
+              <svg
+                viewBox="0 0 600 100"
+                role="img"
+                aria-label="Change in brightness between frames relative to the film's largest change"
+                preserveAspectRatio="none"
+              >
+                <path id="trace"></path>
+                <line id="locator" y1="0" y2="100"></line>
+              </svg>
+              <div class="row key"><span>0 s</span><span>5 s</span><span>10 s</span></div>
+              <p>The gold line marks the selected frame. Each film uses its own vertical scale.</p>
+            </div>
+            <div class="group">
+              <a class="out" target="_blank" id="sheet">All nine frames</a>
+              <a class="out" target="_blank" id="details">Measurements</a>
+              <a class="out" target="_blank" id="scores">RGB scores</a>
+            </div>
+          </div>
+        </section>
+        <nav id="thumbs" aria-label="Sample times"></nav>
+        <div class="controls">
+          <div class="group">
+            <a id="motion" target="_blank" class="out">Motion strip</a>
+            <a id="contact" target="_blank" class="out">Contact sheet</a>
+            <a id="tape" target="_blank" class="out">Tape JSON</a>
+          </div>
+          <span class="long" id="shortcuts">← → Time &nbsp; ↑ ↓ Study &nbsp; T Theme</span>
+        </div>
+      </article>
+    </main>
+    <script id="data" type="application/json">
+      "__RECORDS__"
+    </script>
+    <script>
+      "use strict"
+      const get = (id) => document.getElementById(id)
+      const { series, checkpoints, colors, studies } = JSON.parse(get("data").textContent)
+      const final = series.length - 1
+      const columns = [10, 30, 50, 70, 90, 100]
+      const names = ["Obsidian Cinema", "Warm Monograph"]
+      const n = checkpoints.length
+      const group = n * colors.length
+      const count = studies.length
+      const choices = [0, final]
+      let study = 24,
+        theme = 0,
+        at = 50,
+        compare = false,
+        reviewing = false,
+        row = 0,
+        column = 1,
+        overlay = false
+      const node = (tag, text, cls) => {
+        const el = document.createElement(tag)
+        if (text !== undefined) el.textContent = text
+        if (cls) el.className = cls
+        return el
+      }
+      function link(text, href) {
+        const a = node("a", text, "out")
+        a.target = "_blank"
+        a.href = href
+        return a
+      }
+      function press(el, active) {
+        el.setAttribute("aria-pressed", String(active))
+      }
+      function index(i = study, t = theme, p = at) {
+        return i * group + t * n + checkpoints.indexOf(p)
+      }
+      function datum(which, i = index()) {
+        return series[which].frames[i]
+      }
+      function describe(percent) {
+        return studies[study].title + ", " + names[theme] + ", " + percent + "%"
+      }
+      function statistics(el, which) {
+        const [, labels, ratio, flags] = datum(which)
+        const item = (caption, value, cls) => {
+          const span = node("span")
+          span.append(node("b", value, cls), " " + caption)
+          return span
+        }
+        el.replaceChildren(
+          item("labels", labels),
+          item("contrast", ratio.toFixed(2) + "∶1"),
+          item(flags === 1 ? "issue" : "issues", flags, flags ? "flag" : "ok"),
+        )
+      }
+      function sheet(which) {
+        const start = study - (study % 3)
+        return (
+          "reviews/" +
+          series[which].pass +
+          "/" +
+          studies[start].id +
+          "-" +
+          studies[start + 2].id +
+          ".png"
+        )
+      }
+      function cell(img, which, percent) {
+        const src = sheet(which)
+        if (img.getAttribute("src") !== src) img.src = src
+        img.style.left = -100 * columns.indexOf(percent) + "%"
+        img.style.top = -100 * (2 * (study % 3) + theme) + "%"
+      }
+      function passName(pass) {
+        return pass.replace(/^pass-/, "Pass ")
+      }
+      function makePane(side) {
+        const pane = node("div", undefined, "pane")
+        const row = node("div", undefined, "row")
+        const selector = node("select")
+        selector.setAttribute("aria-label", (side ? "Right" : "Left") + " pass")
+        series.forEach(({ pass }, key) => selector.add(new Option(passName(pass), String(key))))
+        selector.value = String(choices[side])
+        selector.onchange = () => {
+          choices[side] = Number(selector.value)
+          paint()
+        }
+        const links = node("div", undefined, "group")
+        row.append(selector, links)
+        const crop = link("", "")
+        crop.className = "view crop"
+        const img = node("img")
+        crop.append(img)
+        const info = node("div", undefined, "facts")
+        pane.append(row, crop, info)
+        get("paired").append(pane)
+        return () => {
+          const which = choices[side]
+          const pass = series[which].pass
+          crop.href = sheet(which)
+          img.alt = passName(pass) + ", " + describe(at)
+          cell(img, which, at)
+          links.replaceChildren(
+            link("Sheet", sheet(which)),
+            link("Stills", sheet(which).slice(0, -4) + "-original.png"),
+            link("Data", "reviews/" + pass + "/report.json"),
+          )
+          statistics(info, which)
+        }
+      }
+      const panes = [makePane(0), makePane(1)]
+      const buttons = studies.map(({ id, title }, i) => {
+        const btn = node("button")
+        btn.append(node("span", id, "num"), node("span", title))
+        btn.onclick = () => jump(i)
+        get("studies").append(btn)
+        get("mobile").add(new Option(id + "  " + title, String(i)))
+        return btn
+      })
+      const none = node("p", "No studies match.")
+      get("studies").append(none)
+      function filter() {
+        const q = get("find").value.trim().toLowerCase()
+        let visible = 0
+        buttons.forEach((btn, i) => {
+          btn.hidden = !(studies[i].id + " " + studies[i].title).toLowerCase().includes(q)
+          if (!btn.hidden) visible++
+        })
+        none.hidden = visible > 0
+        get("count").textContent = (q ? visible + " of " : "") + count + " studies"
+      }
+      function highlight() {
+        if (buttons[study].hidden) {
+          get("find").value = ""
+          filter()
+        }
+        buttons.forEach((b, i) => b.setAttribute("aria-current", String(i === study)))
+        get("mobile").value = String(study)
+        // Scroll within the rail without shifting focus or the document.
+        const rail = get("studies"),
+          btn = buttons[study]
+        const d = btn.getBoundingClientRect().top - rail.getBoundingClientRect().top
+        if (d < 0 || d + btn.clientHeight > rail.clientHeight) {
+          let first = study
+          while (
+            first > 0 &&
+            btn.offsetTop - buttons[first - 1].offsetTop < rail.clientHeight * 0.4
+          )
+            first--
+          rail.scrollTop = buttons[first].offsetTop - rail.offsetTop
+        }
+      }
+      function jump(i) {
+        study = (i + count) % count
+        highlight()
+        if (reviewing && studies[study].film) choicesFilm[row].click()
+        else paint()
+      }
+      function steps() {
+        return compare ? columns : checkpoints
+      }
+      function move(d) {
+        const times = steps()
+        at = times[(times.indexOf(at) + times.length + d) % times.length]
+        paint()
+      }
+      function changeAt(i) {
+        const left = datum(choices[0], i),
+          right = datum(choices[1], i)
+        if (left[0] !== right[0]) return "Frame changed"
+        if (left.some((n, j) => n !== right[j])) return "Same pixels · audit changed"
+        return ""
+      }
+      function nextChange() {
+        const total = count * group
+        for (let k = 1; k < total; k++) {
+          const j = (index() + k) % total
+          if (columns.includes(checkpoints[j % n]) && changeAt(j)) return j
+        }
+        return -1
+      }
+      get("difference").onclick = () => {
+        const j = nextChange()
+        if (j < 0) return
+        at = checkpoints[j % n]
+        theme = Math.floor((j % group) / n)
+        jump(Math.floor(j / group))
+      }
+      let strip = ""
+      function thumbnails(folder) {
+        const key = compare ? "pair/" + sheet(choices[1]) + "/" + study + "/" + theme : folder
+        const nav = get("thumbs")
+        if (strip !== key) {
+          strip = key
+          nav.replaceChildren()
+          nav.classList.toggle("pairs", compare)
+          for (const percent of steps()) {
+            const btn = node("button")
+            const img = node("img")
+            img.alt = ""
+            if (compare) {
+              const crop = node("span", undefined, "crop")
+              cell(img, choices[1], percent)
+              crop.append(img)
+              btn.append(crop)
+            } else {
+              img.src = folder + percent + ".png"
+              btn.append(img)
+            }
+            btn.append(node("span", percent + "%"))
+            btn.onclick = () => {
+              at = percent
+              paint()
+            }
+            nav.append(btn)
+          }
+        }
+        steps().forEach((p, i) => press(nav.children[i], p === at))
+      }
+      const criteria = [
+        "The largest brightness change between consecutive frames. A count or a new line of math can make a large step.",
+        "The change that most exceeds the average of its two neighbors. Check for a flash or an abrupt cut.",
+        "The decoded frame least similar to the offline player at the same instant. RGB SSIM is 1 for an exact match.",
+      ]
+      const choicesFilm = Array.from(get("reasonButtons").children)
+      choicesFilm.forEach(
+        (button, i) =>
+          (button.onclick = () => {
+            row = i
+            column = Math.max(
+              0,
+              Math.min(2, studies[study].film.centers[row] - startAt(studies[study].film)),
+            )
+            paint()
+          }),
+      )
+      const views = [0, 1, 2].map((x) => {
+        const button = node("button")
+        const crop = node("span", undefined, "crop")
+        const img = node("img")
+        img.alt = ""
+        crop.append(img)
+        const label = node("span")
+        button.append(crop, label)
+        get("neighbors").append(button)
+        button.onclick = () => {
+          column = x
+          paint()
+        }
+        return { button, img, label }
+      })
+      function startAt(film) {
+        return Math.max(0, Math.min(597, film.centers[row] - 1))
+      }
+      function filmView({ id, title, film }) {
+        const { theme, delta, scores, centers } = film
+        const start = startAt(film),
+          t = start + column
+        const sheet = "transitions/" + id + ".png"
+        const cell = (img, x) => {
+          if (img.getAttribute("src") !== sheet) img.src = sheet
+          img.style.top = -100 * row + "%"
+          img.style.left = -100 * x + "%"
+        }
+        get("clock").textContent = "Frame " + t + " · " + (t / 60).toFixed(3) + " s"
+        get("format").textContent = "H.264 · 60 fps · " + names[colors.indexOf(theme)]
+        get("sheet").href = get("filmArt").href = sheet
+        get("details").href = "transitions/" + id + ".json"
+        get("scores").href = "playback/" + id + ".json"
+        get("photo").alt = title + ", decoded frame " + t
+        cell(get("photo"), column)
+        views.forEach(({ button, img, label }, x) => {
+          cell(img, x)
+          label.textContent = "Frame " + (start + x)
+          press(button, x === column)
+        })
+        choicesFilm.forEach((b, k) => {
+          press(b, k === row)
+          b.firstElementChild.textContent = "#" + centers[k]
+        })
+        get("quality").replaceChildren(
+          node("span", "640 × 360 preview"),
+          node("b", "RGB SSIM " + scores[row][column].toFixed(6)),
+        )
+        get("why").textContent = criteria[row]
+        const high = Math.max(...delta)
+        const path = delta.map((v, i) => i + " " + (99 - (96 * v) / high).toFixed(2)).join(" L")
+        get("trace").setAttribute("d", "M0 100 L" + path + " L599 100 Z")
+        for (const key of ["x1", "x2"]) get("locator").setAttribute(key, t)
+        get("position").textContent = ((delta[t] * 100) / high).toFixed(1) + "% of peak"
+      }
+      function paint() {
+        const { id, title, boxes } = studies[study]
+        const folder = id + "/" + colors[theme] + "/"
+        const png = folder + at + ".png"
+        const hasFilm = !!studies[study].film
+        if (!hasFilm) reviewing = false
+        get("film").hidden = !hasFilm
+        get("footage").hidden = get("format").hidden = !reviewing
+        get("theme").hidden = get("thumbs").hidden = get("contact").hidden = reviewing
+        get("shortcuts").textContent = reviewing
+          ? "← → Frame   ·   ↑ ↓ Study   ·   Esc Keyframes"
+          : "← → Time   ·   ↑ ↓ Study   ·   T Theme"
+        get("title").textContent = title
+        get("stamp").textContent = "Study " + id + " / " + count
+        get("clock").textContent = (compare ? "Comparison" : "Keyframe") + " · " + at + "%"
+        get("motion").href = id + "/motion.png"
+        get("contact").href = folder + "contact.png"
+        get("tape").href = id + "/tape.json"
+        press(get("dark"), !theme)
+        press(get("light"), !!theme)
+        press(get("frames"), !compare && !reviewing)
+        press(get("compare"), compare && !reviewing)
+        press(get("film"), reviewing)
+        get("single").hidden = compare || reviewing
+        get("dual").hidden = !compare || reviewing
+        if (reviewing) return filmView(studies[study])
+        if (compare) {
+          panes.forEach((update) => update())
+          get("change").textContent = changeAt(index()) || "Identical frames"
+          const diff = get("difference")
+          diff.disabled = nextChange() === -1
+          diff.textContent = diff.disabled
+            ? changeAt(index())
+              ? "Only change on the strips"
+              : "No changes on the strips"
+            : "Next change →"
+        } else {
+          press(get("boxes"), overlay)
+          const art = get("frame")
+          if (art.getAttribute("src") !== png) art.src = png
+          art.alt = describe(at)
+          get("original").href = png
+          get("full").href = png
+          const svg = get("overlay")
+          svg.replaceChildren()
+          if (overlay)
+            for (const { x, y, w, h } of boxes[index() % group]) {
+              const rect = document.createElementNS(svg.namespaceURI, "rect")
+              for (const [field, value] of Object.entries({ x, y, width: w, height: h }))
+                rect.setAttribute(field, value)
+              svg.append(rect)
+            }
+          statistics(get("stats"), final)
+        }
+        thumbnails(folder)
+      }
+      get("find").oninput = filter
+      get("find").onkeydown = (e) => {
+        if (e.key === "Enter") {
+          const found = buttons.findIndex((b) => !b.hidden)
+          if (found !== -1) {
+            jump(found)
+            buttons[found].focus()
+          }
+        }
+      }
+      get("mobile").onchange = (e) => jump(Number(e.target.value))
+      get("light").onclick = () => {
+        theme = 1
+        paint()
+      }
+      get("dark").onclick = () => {
+        theme = 0
+        paint()
+      }
+      get("film").onclick = () => {
+        reviewing = true
+        choicesFilm[row].click()
+      }
+      get("frames").onclick = () => {
+        reviewing = false
+        compare = false
+        paint()
+      }
+      get("boxes").onclick = () => {
+        overlay = !overlay
+        paint()
+      }
+      get("compare").hidden = !final
+      get("compare").onclick = () => {
+        reviewing = false
+        compare = true
+        at = columns.reduce((a, b) => (Math.abs(a - at) <= Math.abs(b - at) ? a : b))
+        paint()
+      }
+      document.addEventListener("keydown", (e) => {
+        if (e.target.matches("input,select") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey)
+          return
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          if (reviewing) {
+            column = (column + (e.key === "ArrowRight" ? 1 : 2)) % 3
+            paint()
+            if (e.target.closest("#neighbors")) views[column].button.focus()
+          } else move(e.key === "ArrowRight" ? 1 : -1)
+          if (e.target.closest("#thumbs"))
+            get("thumbs").querySelector('[aria-pressed="true"]').focus()
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          jump(study + (e.key === "ArrowDown" ? 1 : -1))
+          if (e.target.closest("#studies")) buttons[study].focus({ preventScroll: true })
+        } else if (e.key === "Escape" && (reviewing || compare)) {
+          get("frames").click()
+          get("frames").focus()
+        } else if (!reviewing && e.key.toLowerCase() === "t") {
+          theme = 1 - theme
+          paint()
+        } else return
+        e.preventDefault()
+      })
+      filter()
+      jump(study)
+    </script>
+  </body>
+</html>

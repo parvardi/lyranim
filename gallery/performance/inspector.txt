@@ -1,0 +1,45 @@
+01 From secant to tangent 28 / 30 / 31 / 28
+02 A sum becomes an integral 17 / 19 / 19 / 17
+03 Two poles, three branches 36 / 41 / 41 / 36
+04 A line meets a cubic 30 / 38 / 39 / 30
+05 The five-petal rose 33 / 35 / 35 / 33
+06 Spiralling to equilibrium 160 / 162 / 162 / 160
+07 Contours of a dipole 12 / 22 / 22 / 12
+08 Squaring the complex plane 18 / 20 / 20 / 18
+09 Turning the plane inside out 18 / 20 / 20 / 18
+10 Phase around a zero 15 / 17 / 17 / 15
+11 The rotating Dirichlet sum 29 / 31 / 31 / 29
+12 Neighbours in the Farey sequence 24 / 51 / 61 / 24
+13 The nine-point circle 11 / 15 / 16 / 11
+14 Inversion in a circle 19 / 21 / 21 / 19
+15 Reflections in the disk 12 / 24 / 54 / 12
+16 A triangle with three right angles 52 / 56 / 59 / 52
+17 The area multiplier 24 / 26 / 26 / 24
+18 Breadth-first search 48 / 65 / 77 / 48
+19 Finding a maximum flow 31 / 42 / 51 / 31
+20 Six points force a triangle 19 / 32 / 33 / 19
+21 A saddle at the origin 10 / 12 / 12 / 10
+22 Winding around a torus 10 / 12 / 12 / 10
+23 The simple cubic lattice 10 / 12 / 12 / 10
+24 The distributive law 7 / 6 / 9 / 7
+25 Three medians on the sphere 12 / 14 / 14 / 12
+26 A Möbius walk 10 / 12 / 12 / 10
+27 Drawing π with circles 10 / 12 / 12 / 10
+28 Solving for one term 10 / 13 / 13 / 10
+29 The snake lemma 13 / 19 / 23 / 13
+30 Stereographic projection 10 / 12 / 12 / 10
+31 The Lorenz attractor 10 / 12 / 12 / 10
+32 A plane through perovskite 16 / 18 / 18 / 16
+33 Where attention flows 8 / 9 / 9 / 8
+34 A sharp lower bound 14 / 21 / 27 / 14
+35 Opposite pulses 15 / 15 / 15 / 15
+36 Matching closed curves 16 / 18 / 18 / 16
+{
+  frames: 144,
+  items: 3683,
+  nodes: 12086,
+  labels: 144,
+  paths: 144,
+  math: 144,
+  twoAxes: 139
+}

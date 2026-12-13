@@ -3,16 +3,95 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
-import { parseTape, adaptTape, markup, sliders } from "../dist/index.js"
+import { parseTape, adaptTape, markup, sliders, fromTikz, toTikzTex } from "../dist/index.js"
 import { browserSession } from "./browser.mjs"
+import { studio } from "./studio.mjs"
+import { renderVideo } from "./video.mjs"
+import { standaloneHTML } from "./standalone.mjs"
 const [command, file, ...flags] = process.argv.slice(2)
 const flag = (name) => flags[flags.indexOf(name) + 1]
-if (command === "from-manim" && file) {
+function sceneFile(path) {
+  const body = readFileSync(path === "-" ? 0 : path, "utf8")
+  return /\.(tex|tikz)$/i.test(path) ? fromTikz(body) : adaptTape(JSON.parse(body))
+}
+if (command === "studio") {
+  const args = process.argv.slice(3)
+  await studio({
+    file: file?.startsWith("--") ? undefined : file,
+    port: args.includes("--port") ? Number(args[args.indexOf("--port") + 1]) : undefined,
+    open: args.includes("--open") || (!!process.stdout.isTTY && !args.includes("--no-open")),
+  })
+} else if (["export", "to-tikz", "bundle-html", "render-video"].includes(command) && file) {
+  const output = flags.includes("-o") ? flag("-o") : undefined
+  const format =
+    command === "bundle-html"
+      ? "html"
+      : command === "to-tikz"
+        ? "tex"
+        : output?.split(".").pop()?.toLowerCase()
+  const tape = sceneFile(file)
+  const ms = flags.includes("--ms")
+    ? Number(flag("--ms"))
+    : 1000 * (flags.includes("--time") ? Number(flag("--time")) : tape.duration)
+  if (!Number.isFinite(ms) || ms < 0 || ms > tape.duration * 1000)
+    throw RangeError("Timestamp outside the scene")
+  const theme = flags.includes("--theme") ? flag("--theme") : tape.theme
+  const opts = { theme, background: !flags.includes("--transparent") }
+  let data
+  if (command === "render-video" || format === "mp4" || format === "webm") {
+    const seconds = (name) => (flags.includes(name) ? Number(flag(name)) : undefined)
+    const result = await renderVideo(tape, output, {
+      theme,
+      from: seconds("--from"),
+      to: seconds("--to"),
+      fps: seconds("--fps"),
+      png: flags.includes("--png"),
+    })
+    console.log(JSON.stringify(result))
+  } else if (format === "html") {
+    data = standaloneHTML(tape, {
+      theme,
+      time: flags.includes("--time") || flags.includes("--ms") ? ms / 1000 : 0,
+      mode: flags.includes("--mode") ? flag("--mode") : undefined,
+      autoplay: flags.includes("--autoplay"),
+      controls: !flags.includes("--no-controls"),
+    })
+  } else if (format === "json") data = JSON.stringify(tape, null, 2) + "\n"
+  else if (format === "tex" && flags.includes("--portable")) data = toTikzTex(tape, ms, opts)
+  else if (format === "tex" || format === "svg") {
+    const session = await browserSession()
+    try {
+      data = await session.page.evaluate(
+        ([t, ms, opts, format]) =>
+          format === "svg" ? L.toSVG(t, ms, opts) : L.toTikzTexMeasured(t, ms, opts),
+        [tape, ms, opts, format],
+      )
+      if (session.errors.length) throw Error(session.errors.join("\n"))
+    } finally {
+      await session.close()
+    }
+  } else
+    throw Error("Expected -o frame.tex, frame.svg, lesson.html, film.mp4, film.webm or tape.json")
+  if (data !== undefined) {
+    if (output) writeFileSync(output, data)
+    else process.stdout.write(data)
+  }
+} else if (command === "from-tikz" && file) {
+  const tape = fromTikz(readFileSync(file, "utf8"), {
+    title: flags.includes("--title") ? flag("--title") : undefined,
+    draggable: !flags.includes("--static"),
+    animate: !flags.includes("--still"),
+    duration: flags.includes("--duration") ? Number(flag("--duration")) : undefined,
+  })
+  const json = JSON.stringify(tape, null, 2) + "\n"
+  if (flags.includes("-o")) writeFileSync(flag("-o"), json)
+  else process.stdout.write(json)
+} else if (command === "from-manim" && file) {
   const result = spawnSync(
     "python3",
     [
       "-I",
-      fileURLToPath(new URL("./manim.py", import.meta.url)),
+      fileURLToPath(new URL("../scripts/manim.py", import.meta.url)),
       ...(flags.includes("--scene") ? [flag("--scene")] : []),
     ],
     { input: readFileSync(file), encoding: "utf8", timeout: 5000, maxBuffer: 8000000 },
@@ -26,7 +105,7 @@ if (command === "from-manim" && file) {
   const output = flag("-o"),
     format = output.split(".").pop()
   if (!["tex", "svg", "pdf"].includes(format)) throw Error("Expected .tex, .svg or .pdf output")
-  const t = adaptTape(JSON.parse(readFileSync(file, "utf8")))
+  const t = sceneFile(file)
   const session = await browserSession()
   try {
     const { page } = session
@@ -59,7 +138,7 @@ if (command === "from-manim" && file) {
   const both = options.includes("--both-themes")
   const tapes =
     file && !file.startsWith("--")
-      ? [adaptTape(JSON.parse(readFileSync(file, "utf8")))]
+      ? [sceneFile(file)]
       : (await import("../dist/showcase/index.js")).showcase
   const session = await browserSession()
   let failed = 0,
@@ -88,12 +167,14 @@ if (command === "from-manim" && file) {
         }
         function inspect(x) {
           if (x.kind === "tex") formulas.add(x.value)
+          if (x.reason?.tex) formulas.add(x.reason.tex)
           for (const e of x.effects ?? []) checkpoints(e)
           if (x.kind === "redraw") {
             checkpoints(x.timing)
             for (const frame of x.frames) for (const primitive of frame) inspect(primitive)
           }
           if (x.kind === "model") checkpoints(x.model.timing)
+          if (x.kind === "field" && x.evolution) checkpoints(x.evolution.timing)
           if (x.kind === "legacy" && x.block.tex) formulas.add(x.block.tex)
         }
         for (const [i, b] of t.blocks.entries()) {
@@ -112,7 +193,9 @@ if (command === "from-manim" && file) {
                   ? [x.model.slider]
                   : x.kind === "redraw"
                     ? [x.slider]
-                    : [],
+                    : x.kind === "field"
+                      ? [x.evolution?.slider]
+                      : [],
             ),
           )
           for (const x of t.sliders ?? []) {
@@ -195,7 +278,7 @@ if (command === "from-manim" && file) {
   }
 } else {
   console.log(
-    "lyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
+    "lyranim studio [lesson.ts|tape.json|diagram.tex] [--port 4477] [--no-open]\nlyranim export scene.json|diagram.tex -o frame.tex|svg|html|json|mp4|webm [--time seconds] [--theme name] [--transparent]\nlyranim render-video scene.json -o film.mp4|webm [--fps 60] [--from seconds] [--to seconds] [--png]\nlyranim bundle-html scene.json|diagram.tex [-o lesson.html] [--mode cinema|scroll] [--autoplay] [--no-controls]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
   )
   if (command && command !== "--help") process.exitCode = 1
 }

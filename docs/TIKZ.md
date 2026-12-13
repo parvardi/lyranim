@@ -1,0 +1,77 @@
+# TikZ to motion
+
+```sh
+npm run compile
+node scripts/lyranim.mjs from-tikz examples/projection.tex -o /tmp/projection.json
+node scripts/lyranim.mjs audit /tmp/projection.json --both-themes
+```
+
+`fromTikz(source, { duration: 5 })` returns a seekable tape. By default numeric base coordinates get draggable handles and dependent geometry recomputes in the original view. Set `draggable: false` (`--static`) to bake geometry without handles. Set `animate: false` (`--still`) to suppress the staggered ink sequence. A line like `% @slider x 0 3 0.1 1` supplies a live scalar. The portable v6 parser remains a separate API with its own pixel and time conventions.
+
+`compileTikz(source)` returns the primitive items, origin, scale and named coordinates. Coordinates in a picture are in mathematical units, y up. The origin and item geometry are screen pixels, y down. Override `origin` and `scale` to fix the mapping. A unitless distance means a centimetre in the input coordinate system. The fitted illustration uses semantic colours and screen weights. Source ranges are zero-based UTF-16 offsets with an exclusive end. Loop expansion retains the original statement range even when substituting names of different lengths.
+
+The bounded reader covers these constructs.
+
+- [TikZ coordinates and calc](https://tikz.dev/tikz-coordinates) including polar, relative `+` and `++`, orthogonal elbows, vector sums, distance, rotation and perpendicular projection. Angles in TikZ are degrees. PGF expressions support parentheses, arithmetic, powers, trigonometry, radicals, logarithms and exponentials. A postfix `r` converts radians to degrees.
+- Picture, scope and local path transformations, `every path`, `every node`, local named styles, multi-variable `\foreach` lists and numeric ranges, names and intersections, polygonal paths, cubic controls, bends, circles, ellipses, rectangles, arcs and TeX nodes. Line segments and circles intersect analytically. The separate `pathIntersections` API also accepts infinite `Line` and one-sided `Ray` inputs. Curved paths use their tessellated segments. Brace, zigzag, snake and coil decorations follow arc length.
+- [Commutative diagrams](https://tikz.dev/tikz-cd/getting-started) in [chase.tex](../examples/chase.tex) use direction strings or explicit cell indices, quoted labels, dashed, bent or S-shaped connecting arrows. `snake` is a shortcut for the connecting map. The player measures node boxes to dock the arrows. Stealth, latex, mapsto, hook and two-head tips shrink to fit short shafts.
+- A single scientific axis in [bell.tex](../examples/bell.tex) accepts `\addplot` expressions and coordinate lists with marks. Specify axis limits for poles and extrema. Expression curves use adaptive subdivision in screen coordinates. When omitted, limits are estimated from data and a coarse scan.
+
+This is a data compiler for one picture, grid or axis per input. Arbitrary TeX commands, external tables, general macro expansion and library loading are outside the grammar. It rejects unknown drawing commands. Some options such as legend layout and low-level TeX hooks have no screen equivalent. Review the imported result when porting package-specific styles. Use the [projection example](../examples/projection.tex) to test a live construction.
+
+## Reuse a construction in another coordinate system
+
+Names refer to positions in the picture. Inside a transformed scope, the compiler converts them back to the local axes for arithmetic, distances, angles, projections and elbows. The drawing transform then applies once. For example, this places two labels in order along the diameter even when the axis is reflected. Drag the gold point `P` across the diameter. The green dashed segment should stay perpendicular as its foot `H` follows the line.
+
+![Before and after moving P across the diameter, shown on light and dark paper](diameter.png)
+
+Paste this into Studio's TikZ pane, or compile the [standalone example](../examples/diameter.tex) with pdfLaTeX. The LaTeX version loads the `calc` and `intersections` libraries.
+
+```tex
+\begin{tikzpicture}
+  \begin{scope}[shift={(1,-2)},rotate=30,xscale=-1]
+    \coordinate (P) at (1,1);
+    \coordinate (A) at (-3,0);
+    \coordinate (B) at (3,0);
+    \coordinate (H) at ($(A)!(P)!(B)$);
+    \draw[name path=diameter] (A) -- (B);
+    \draw[name path=rim] (0,0) circle (2);
+    \path[name intersections={of=rim and diameter,sort by=diameter,by={U,V}}];
+    \draw[teal,thick,dashed] (P) -- (H);
+    \node[above left] at (P) {$P$};
+    \node[teal,below right] at (H) {$H$};
+    \node[above] at ($(U)!-3mm!(V)$) {$u$};
+    \node[below] at ($(V)!-3mm!(U)$) {$v$};
+  \end{scope}
+\end{tikzpicture}
+```
+
+Use `sort by` when assigning names to several intersections. Without it PGF does not guarantee an order. A line follows its written direction, even with a reverse arrowhead. A circle starts on its local positive x axis. A stretched or skewed circle uses the tessellated ellipse. A `name path` belongs to its scope or loop iteration. Use `name path global` to keep it for the rest of the picture.
+
+For bends between coordinates, `bend left` and `bend right` use angles relative to the chord. `out` and `in` set absolute directions in the current axes. The default control length is 0.3915 times the chord, scaled by `looseness` or the separate `out looseness` and `in looseness` values. Each `edge` leaves the current pen position unchanged. A `node` or `coordinate` with `pos` uses the segment parameter. On an elbow, `pos=.5` is the corner. On a cubic it is the Bézier midpoint, which may differ from the pen position halfway through a constant-speed draw.
+
+The [native comparison](../scripts/check-tikz-coordinates.mjs) checks 93 named points in nine fixed pictures against the PGF coordinates extracted by pdfLaTeX. It allows 0.03 mm of input-space difference in these fixtures. PGF uses fixed-point dimensions and intersects approximate circles. The compiler uses floating point. The tolerance is specific to these examples and does not bound errors for arbitrary near-tangent intersections.
+
+## Docking and moving endpoints
+
+A named math node reserves its measured rectangle. An arrow between two draggable coordinates reserves both handle radii. Ordinary triangle sides still reach their vertices. In the lower-level API, give the items IDs and use a path with `dock: { from: "A", to: "B", pad: 8 }`. The path must already connect the two anchors. A generated TikZ model recomputes those anchors after dragging.
+
+`dockPath` clips each end at the first exit from its pad, starting at that end. A grazing contact that returns inside does not count. For a Bézier the calculation isolates the roots of a cubic on each rectangle edge or of a degree-six squared distance on a circular rim. When the two pads cover the entire connection the result has an empty point array. The shaft grows again when the anchors separate. The calculation does not reroute interior parts of the path around other obstacles. Check the audit for those crossings.
+
+The arrow tip follows the original length clock all the way to that docking point. The round shaft ends inside the head. For a head of length *L* the cut lies on a circle of radius 0.70 *L* around the tip. This keeps the point sharp even when the line is thick. A short span reduces the head length and, if necessary, the shaft width. The [arrow tests](../tests/arrows.test.mjs) exercise a double-headed cubic at 600 positions and compare the live paths with SVG and reimported TikZ.
+
+## Freeze one scene for publication
+
+```sh
+node scripts/lyranim.mjs export examples/chase.tex -o chase.svg --time 5
+node scripts/lyranim.mjs to-tikz examples/first.json --ms 2700 --theme warm-monograph -o terms.tex
+pdflatex -no-shell-escape -halt-on-error terms.tex
+```
+
+`toTikzTex(scene, timestampMs, options)` returns a standalone document, defaulting to the last frame. Supply `{theme, state, notes, background}` to freeze a live player's state or omit the paper with `background: false`. Only this timestamp and CLI `--ms` take milliseconds. CLI `--time` and the animation API use seconds.
+
+The measured CLI path uses Playwright Chromium. In a web page with Lyranim and KaTeX styles loaded, use `await toTikzTexMeasured(scene, ms)` or `await toSVG(scene, ms)` to wait for fonts. The SVG includes paths, an HTML math layer and embedded KaTeX fonts from readable stylesheets. Open it in a browser with SVG foreignObject support. Serve styles from the same origin or inline them for a portable result.
+
+The TikZ picture uses three quarters of a big point per CSS pixel. It retains cubic controls, partial strokes, arrows, camera position, sampled RGB fields and font sizes. At rest a formula remains one editable math node. During a match the browser places measured tokens and fraction rules separately. A growing cancellation stroke uses the measured position, length and angle of the mark on screen. A complete stroke becomes an editable `\cancel{...}` in the scene’s coral ink. TeX fonts, accents, complex radicals and TeX line breaking can differ from browser typography. Glows are display effects. Reimporting the picture reads the frozen vector geometry, color definitions and PGF field stops. It does not reconstruct the original cues, clipping masks or drag dependencies.
+
+In Node without a DOM the synchronous API and CLI `--portable` estimate label and connection metrics. For an in-progress formula or strike they select the nearer complete expression or mark. Prefer measured export for evolving formulas and precise docking. Review foreign TeX sources before compiling them. The CLI only **writes** source. The separate repository check `node scripts/check-tex.mjs` runs pdfLaTeX with shell escape disabled on the project's own gallery and examples.

@@ -1,3 +1,4 @@
+import { createRequire } from "node:module"
 import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { dirname, join } from "node:path"
@@ -24,11 +25,19 @@ window.at=async f=>{
  return p.audit()
 }
 </script>`
-export async function browserSession(hidpi = false) {
+export async function browserSession(hidpi = false, { unlocked = false } = {}) {
   const { chromium } = await import("playwright").catch(() => {
-    throw Error("Install playwright and run npx playwright install chromium to use browser checks.")
+    try {
+      return createRequire(join(process.cwd(), "package.json"))("playwright")
+    } catch {
+      throw Error(
+        "Install playwright and run npx playwright install chromium to use browser checks.",
+      )
+    }
   })
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({
+    args: unlocked ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [],
+  })
   try {
     const page = await browser.newPage({
       viewport: { width: 960, height: 540 },
@@ -45,7 +54,7 @@ export async function browserSession(hidpi = false) {
       if (url.origin !== "http://lyranim.local") return route.abort()
       if (p === "/") return route.fulfill({ body: shell, contentType: "text/html" })
       let file
-      if (p === "/style.css") file = join(root, "src/player/style.css")
+      if (p === "/style.css") file = join(root, "dist/style.css")
       if (/^\/dist\/[\w/-]+\.js$/.test(p)) file = join(root, p)
       if (/^\/katex\/(katex\.mjs|katex\.min\.css|fonts\/[\w-]+\.woff2?)$/.test(p))
         file = join(katex, p.slice(7))

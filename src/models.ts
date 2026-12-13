@@ -1,4 +1,13 @@
-import { type XY, type Bounds, add, sub, scale, mix, clamp, lerp, dist } from "./math.js"
+import { type MoleculeModel, molecularFrame } from "./science/molecules.js"
+import { type ProbabilityModel, probabilityFrame } from "./science/probability.js"
+import { type AttentionModel, type TensorModel, routingFrame } from "./science/attention.js"
+import { type SignalModel, signalFrame } from "./science/visuals.js"
+import { type FourierModel, epicycleFrame } from "./science/fourier.js"
+import { type ODEModel, phasePortrait } from "./science/phase.js"
+import { type WorldModel, expandWorld } from "./spatial3d/constructions.js"
+import { compileTikz } from "./tikz/index.js"
+import { measured } from "./geometry/arc-length.js"
+import { type XY, type Bounds, sub, scale, clamp, lerp, dist, hexMix, arc } from "./math.js"
 import {
   type Primitive,
   type Timing,
@@ -28,7 +37,8 @@ import {
   type Camera,
   type Face,
   crystalLattice,
-  fluxLine,
+  torusFlux,
+  visibilityPaths,
   splitAtLevel,
   tangentPlane,
 } from "./spatial3d/index.js"
@@ -44,11 +54,26 @@ import {
 import { LinearTransformGrid, NonlinearWarpGrid, type Matrix2 } from "./discrete/index.js"
 import { riemann, type SumMode } from "./graphing/index.js"
 
-type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
+export type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
+// Only these fixed, private surfaces share lighting between poses. User
+// meshes can be deformed or relit in place and always get fresh shading.
+const shades = new WeakMap<Face, string>()
+let ringMesh: Face[] | undefined,
+  saddleMesh: Face[] | undefined,
+  saddleHalves: ReturnType<typeof splitAtLevel> | undefined
 export type Model = Reactive &
   (
+    | MoleculeModel
+    | ProbabilityModel
+    | AttentionModel
+    | TensorModel
+    | SignalModel
+    | FourierModel
+    | ODEModel
+    | WorldModel
     | {
         type: "triangle"
+        staged?: boolean
         vertices: [XY, XY, XY]
         draggable?: boolean
         handles?: string[]
@@ -68,6 +93,7 @@ export type Model = Reactive &
         domain: XY
         method: SumMode
         stretch?: number
+        readout?: XY
       }
     | {
         type: "conformal"
@@ -85,7 +111,21 @@ export type Model = Reactive &
         trail?: boolean
         readout?: XY
       }
-    | { type: "walk"; points: XY[]; closed?: boolean; color?: Color; trail?: boolean }
+    | {
+        type: "tikz"
+        source: string
+        draggable?: boolean
+        animate?: boolean
+        defaults?: Record<string, number>
+      }
+    | {
+        type: "walk"
+        points: XY[]
+        rim?: boolean
+        closed?: boolean
+        color?: Color
+        trail?: boolean
+      }
   )
 export type State = {
   params: Record<string, number>
@@ -105,6 +145,7 @@ export function modelValue(m: Model, t: number, params: Record<string, number>) 
     ? params[m.slider]
     : lerp(a, b, progress(t, m.timing))
 }
+const tikzCache = new WeakMap<Model, { params: string; items: Primitive[] }>()
 export function expandModel(
   m: Model,
   t: number,
@@ -117,6 +158,44 @@ export function expandModel(
   const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
   const out: Primitive[] = []
   switch (m.type) {
+    case "crystal":
+    case "molecule":
+      return molecularFrame(m, k, (block && state.orbits?.[block.id]) || state.orbit)
+    case "attention":
+    case "tensor":
+      return routingFrame(m, k)
+    case "density":
+    case "markov":
+      return probabilityFrame(m, k)
+    case "signal":
+      return signalFrame(m, k)
+    case "fourier":
+      return epicycleFrame(m, k)
+    case "ode":
+      return phasePortrait(m, k, state.points)
+    case "sphere":
+    case "honeycomb":
+    case "tusi":
+    case "stereographic":
+      return expandWorld(m, c, s, k, (block && state.orbits?.[block.id]) || state.orbit)
+    case "tikz": {
+      const params = JSON.stringify([state.params, state.points])
+      const cache = tikzCache.get(m)
+      if (cache?.params === params) return cache.items
+      const options = {
+        origin: m.center,
+        scale: m.scale,
+        params: { ...m.defaults, ...state.params },
+        points: state.points,
+        draggable: m.draggable,
+        animate: m.animate,
+        start: m.timing.start,
+        duration: m.timing.duration,
+      }
+      const { items } = compileTikz(m.source, options)
+      tikzCache.set(m, { params, items })
+      return items
+    }
     case "triangle": {
       const origin = block?.start ?? 0
       const handles = m.handles ?? ["A", "B", "C"]
@@ -131,16 +210,59 @@ export function expandModel(
           O = circumcircle(...pts),
           N = ninePointCircle(...pts)
         if (O.radius < 2000) {
+          const cue = (start: number, duration: number) => ({
+            start: m.timing.start + start * m.timing.duration,
+            duration: duration * m.timing.duration,
+          })
           out.unshift(
             ring(O.center, O.radius, { color: "muted", opacity: 0.55, width: 1.4 }),
-            ring(N.center, N.radius, { color: "amber", width: 2.5, glow: true }),
+            ring(N.center, N.radius, {
+              color: "amber",
+              width: 2.5,
+              glow: true,
+              ...(m.staged && { effects: [{ kind: "create", ...cue(0.66, 0.3), ease: "linear" }] }),
+            }),
           )
           for (let i = 0; i < 3; i++) {
             const P = pts[i],
               Q = pts[(i + 1) % 3],
               R = pts[(i + 2) % 3],
               foot = perpendicularFoot(P, Line(Q, R))
-            out.push(path([P, foot], { color: "muted", width: 1.4, dash: "5 6", opacity: 0.85 }))
+            const shift = 0.022 * i
+            out.push(
+              path([P, foot], {
+                color: "muted",
+                width: 1.4,
+                dash: "5 6",
+                opacity: 0.85,
+                ...(m.staged && { effects: [{ kind: "create", ...cue(0.234 + shift, 0.132) }] }),
+              }),
+            )
+            if (m.staged) {
+              const travel = (a: XY, b: XY, color: Color, at: number) =>
+                dotAt(a, {
+                  color,
+                  radius: 5.4,
+                  effects: [
+                    { kind: "create", ...cue(at + shift, 0.035) },
+                    {
+                      kind: "along",
+                      route: { points: [a, midpoint(a, b)] },
+                      ...cue(at + shift, 0.158),
+                    },
+                  ],
+                })
+              out.push(
+                travel(Q, R, "emerald", 0.014),
+                dotAt(foot, {
+                  color: "violet",
+                  radius: 5.4,
+                  effects: [{ kind: "create", ...cue(0.358 + shift, 0.036) }],
+                }),
+                travel(P, H, "ink", 0.45),
+              )
+              continue
+            }
             for (const p of [foot, midpoint(P, H), midpoint(Q, R)])
               out.push(
                 dotAt(p, {
@@ -150,7 +272,16 @@ export function expandModel(
                 }),
               )
             out.push(
-              dotAt(mix(Q, midpoint(Q, R), clamp((t - origin - i * 1.7) / 3.5)), {
+              dotAt(Q, {
+                effects: [
+                  {
+                    kind: "along",
+                    route: { points: [Q, midpoint(Q, R)] },
+                    ease: "linear",
+                    start: origin + i * 1.7,
+                    duration: 3.5,
+                  },
+                ],
                 color: "emerald",
                 radius: 4,
                 glow: true,
@@ -166,7 +297,13 @@ export function expandModel(
             dotAt(N.center, { color: "amber", radius: 4 }),
             label(N.center, "N", { color: "amber" }),
           )
-          out.push(tex("r_{9} = " + (N.radius / s).toFixed(3), c, { color: "amber", size: 24 }))
+          out.push(
+            tex((m.staged ? "r_{9}\\approx " : "r_{9} = ") + (N.radius / s).toFixed(3), c, {
+              color: "amber",
+              size: 24,
+              ...(m.staged && { effects: [{ kind: "write", ...cue(0.7, 0) }] }),
+            }),
+          )
         }
       } catch {
         out.push(text("Collinear vertices", c, { color: "coral" }))
@@ -191,20 +328,26 @@ export function expandModel(
       const stage = new ThreeDStage(view, c, s).orbit(...orbit)
       if (m.shape === "crystal") {
         const cell = crystalLattice(undefined, 2)
-        for (const bond of cell.bonds)
+        for (const bond of cell.bonds) {
+          const near = bond.some((v) => v.every((x) => !x))
           out.push(
             path(
               bond.map((v) => stage.project(v).p),
-              { color: "cyan", opacity: 0.62, width: 1.8 },
+              { color: near ? "amber" : "cyan", opacity: near ? 1 : 0.52, width: near ? 3.5 : 1.6 },
             ),
           )
+        }
         for (const { p, depth } of cell.atoms
           .map((p) => stage.project(p))
           .sort((a, b) => a.depth - b.depth)) {
           const r = 9 + depth * 2
           out.push(
-            dotAt(p, { radius: r, color: depth > 0 ? "amber" : "cyan", glow: depth > 0 }),
-            dotAt(add(p, [-r * 0.25, -r * 0.28]), { radius: r * 0.33, color: "ink", opacity: 0.8 }),
+            path(arc(p, r, 0, Math.PI * 2, 32), {
+              ball: true,
+              closed: true,
+              width: 0,
+              fill: "cyan",
+            }),
           )
         }
         break
@@ -216,9 +359,9 @@ export function expandModel(
       const faces = Array.isArray(m.shape)
         ? m.shape
         : m.shape === "torus"
-          ? torus(1, 0.43)
+          ? (ringMesh ??= torus(1, 0.43, 44, 22))
           : m.shape === "saddle"
-            ? heightField(saddle, [-1, 1, -1, 1], 24, 24, "#61c8ff")
+            ? (saddleMesh ??= heightField(saddle, [-1, 1, -1, 1], 24, 24, "#61c8ff"))
             : heightField(
                 (x, y) =>
                   (0.65 * Math.cos(5 * Math.hypot(x, y) - 3 * k)) / (1 + 2 * (x * x + y * y)),
@@ -228,22 +371,27 @@ export function expandModel(
                 "#b396fa",
               )
       const layersOf = (faces: Face[]) =>
-        stage.mesh(faces).map((f) => ({
-          depth: f.depth,
-          item: path(f.points, {
-            color: (f.stroke ?? f.fill) as Color,
-            width: 0.76,
-            closed: true,
-            fill: f.fill as Color,
-          }),
-        }))
+        stage
+          .mesh(
+            faces,
+            m.shape === "torus",
+            m.shape === "torus" || m.shape === "saddle" ? shades : undefined,
+          )
+          .map((f) =>
+            path(f.points, {
+              color: m.flux ? "#0F344B" : ((f.stroke ?? f.fill) as Color),
+              width: m.flux ? 0.62 : 0.76,
+              closed: true,
+              fill: (m.flux ? hexMix(f.fill, "#073151", 0.28) : f.fill) as Color,
+            }),
+          )
       if (m.shape === "saddle" && m.tangent) {
         // A depth average cannot order intersecting facets. Split at the
         // tangent plane first, then paint each side from far to near.
-        const { above, below } = splitAtLevel(faces, 0)
+        const { above, below } = (saddleHalves ??= splitAtLevel(faces, 0))
         const upper = Math.sin(stage.camera.phi) >= 0
         const sheet = tangentPlane(saddle, [0, 0], 0.59).vertices.map((v) => stage.project(v).p)
-        out.push(...layersOf(upper ? below : above).map((l) => l.item))
+        out.push(...layersOf(upper ? below : above))
         out.push(
           path(sheet, {
             color: "amber",
@@ -253,22 +401,32 @@ export function expandModel(
             fillOpacity: 0.45,
           }),
         )
-        out.push(...layersOf(upper ? above : below).map((l) => l.item))
+        out.push(...layersOf(upper ? above : below))
         out.push(dotAt(c, { radius: 4.5, color: "amber", glow: true }))
         break
       }
-      const layers = layersOf(faces)
-      if (m.flux)
-        for (const phase of [0, Math.PI]) {
-          const line = fluxLine(1, 0.47, 2, 5, phase).map((v) => stage.project(v))
-          line.slice(1).forEach(({ p, depth }, i) =>
-            layers.push({
-              depth: (line[i].depth + depth) / 2 + 0.015,
-              item: path([line[i].p, p], { width: 2.2, color: "amber" }),
+      out.push(...layersOf(faces))
+      if (m.flux) {
+        // For coprime (2,5), adding π to the minor angle retraces the
+        // same line. An extra traversal would obscure the dash pattern.
+        const groups = torusFlux(stage, 1, 0.43, 2, 5)
+        for (const g of groups)
+          out.push(
+            path(g.points, {
+              color: "#071A30",
+              width: g.back ? 3.25 : 6,
+              opacity: g.back ? 0.52 : 0.92,
+              dash: g.back ? "4 6" : undefined,
             }),
           )
-        }
-      out.push(...layers.sort((a, b) => a.depth - b.depth).map((l) => l.item))
+        out.push(
+          ...visibilityPaths(
+            groups,
+            { color: "#FFE19A", width: 3.1 },
+            { dash: "4 6", width: 1.7, opacity: 0.78 },
+          ),
+        )
+      }
       break
     }
     case "conformal": {
@@ -294,7 +452,7 @@ export function expandModel(
           )
         : g.lines
       for (const p of lines)
-        out.push(path(p.map(xy), { color: "cyan", width: 1.55, opacity: 0.68 }))
+        out.push(path(p.map(xy), { color: "cyan", width: 1.45, opacity: 0.62 }))
       if (!m.warp) {
         out.push(
           path(g.polygon.map(xy), { color: "amber", width: 2, fill: "amber", fillOpacity: 0.23 }),
@@ -310,7 +468,8 @@ export function expandModel(
         )
         g.basis.forEach((v, i) =>
           out.push(
-            path([c, xy(v)], { color: i ? "coral" : "emerald", width: 4, glow: true, arrow: true }),
+            path([c, xy(v)], { color: "paper", width: 7, arrow: true }),
+            path([c, xy(v)], { color: i ? "coral" : "emerald", width: 4.5, arrow: true }),
           ),
         )
       }
@@ -334,6 +493,18 @@ export function expandModel(
             closed: true,
           }),
         )
+      if (m.readout)
+        out.push(
+          tex(
+            "N=" +
+              (cells.cells.length < 10 ? "\\hspace{0.5em}" : "") +
+              cells.cells.length +
+              ",\\quad S_N\\approx " +
+              cells.sum.toFixed(5),
+            m.readout,
+            { size: 23, color: "cyan" },
+          ),
+        )
       break
     }
     case "phasors": {
@@ -348,8 +519,9 @@ export function expandModel(
         out.push(
           path([pts[i - 1], pts[i]], {
             color: i % 2 ? "amber" : "cyan",
-            width: 2,
-            arrow: dist(pts[i - 1], pts[i]) > 17,
+            width: i <= 8 ? 2.1 : 1.45,
+            opacity: i <= 8 ? 1 : 0.68,
+            arrow: dist(pts[i - 1], pts[i]) > 40,
           }),
         )
       out.push(dotAt(pts.at(-1)!, { color: "coral", radius: 6, glow: true }))
@@ -371,15 +543,24 @@ export function expandModel(
       break
     }
     case "walk": {
-      const pts = m.closed ? [...m.points, m.points[0]] : m.points
+      const metric = measured(m)
       const u = m.range ? (k - m.range[0]) / (m.range[1] - m.range[0] || 1) : k
-      const x = clamp(u) * (pts.length - 1),
-        i = Math.floor(x),
-        p = mix(pts[i], pts[i + 1] ?? pts[i], x - i)
-      if (m.trail)
-        out.push(path([...pts.slice(0, i + 1), p], { color: m.color ?? "amber", width: 2.7 }))
+      const p = metric.pointAt(u)
+      if (m.trail) out.push(path(metric.draw(u), { color: m.color ?? "amber", width: 2.7 }))
+      if (m.rim) out.push(dotAt(p, { color: "paper", radius: s + 2.1 }))
       out.push(dotAt(p, { color: m.color ?? "amber", radius: s, glow: true }))
     }
   }
   return out
+}
+
+export function canOrbit(m: Model) {
+  return (
+    m.type === "mesh" ||
+    m.type === "molecule" ||
+    m.type === "crystal" ||
+    m.type === "sphere" ||
+    m.type === "stereographic" ||
+    (m.type === "tusi" && !!m.spatial)
+  )
 }

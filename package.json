@@ -1,45 +1,69 @@
 {
   "name": "lyranim",
-  "version": "1.0.0",
-  "description": "Seekable, selectable mathematical animation for the web.",
+  "version": "2.0.0",
+  "description": "Code-driven mathematical animation with selectable KaTeX, interactive geometry, TikZ, scientific models and video export.",
   "type": "module",
   "license": "MIT",
-  "repository": "github:parvardi/lyranim",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parvardi/lyranim.git"
+  },
   "engines": {
     "node": ">=22.13"
   },
   "bin": {
-    "lyranim": "./scripts/lyranim.mjs"
+    "lyranim": "scripts/cli.mjs"
   },
   "files": [
-    "dist",
-    "src/player/style.css",
-    "scripts/browser.mjs",
-    "scripts/lyranim.mjs",
+    "dist/index.d.ts",
+    "dist/react.d.ts",
+    "dist/register.d.ts",
+    "dist/showcase/index.d.ts",
+    "dist/*.d.mts",
+    "dist/*/index.d.mts",
+    "dist/adapters/lyran-ai-v6.d.ts",
+    "dist/studio.br",
+    "dist/index.js",
+    "dist/react.js",
+    "dist/register.js",
+    "dist/showcase/index.js",
+    "dist/showcase/catalog.js",
+    "dist/cli.js",
+    "dist/author.mjs",
+    "dist/easing.mjs",
+    "dist/math.mjs",
+    "dist/models.mjs",
+    "dist/tape.mjs",
+    "dist/*/index.mjs",
+    "dist/adapters/lyran-ai-v6.js",
+    "dist/style.css",
     "scripts/manim.py",
-    "SKILL.md",
-    "examples",
-    "gallery/public/KaTeX-FONTS.txt",
-    "docs/*.md"
+    "licenses/KaTeX-FONTS.txt"
   ],
   "exports": {
     ".": "./dist/index.js",
-    "./style.css": "./src/player/style.css",
+    "./style.css": "./dist/style.css",
     "./adapters/*": "./dist/adapters/*.js",
-    "./*": "./dist/*/index.js",
-    "./math": "./dist/math.js",
-    "./models": "./dist/models.js",
-    "./easing": "./dist/easing.js",
-    "./tape": "./dist/tape.js",
-    "./author": "./dist/author.js"
+    "./*": "./dist/*/index.mjs",
+    "./showcase": "./dist/showcase/index.js",
+    "./math": "./dist/math.mjs",
+    "./models": "./dist/models.mjs",
+    "./easing": "./dist/easing.mjs",
+    "./tape": "./dist/tape.mjs",
+    "./author": "./dist/author.mjs",
+    "./element": "./dist/register.js",
+    "./react": "./dist/react.js",
+    "./dist/adapters/lyran-ai-v6": "./dist/adapters/lyran-ai-v6.js",
+    "./dist/adapters/lyran-ai-v6.js": "./dist/adapters/lyran-ai-v6.js"
   },
   "sideEffects": [
-    "*.css"
+    "*.css",
+    "./dist/register.js"
   ],
   "scripts": {
-    "compile": "tsc",
+    "compile": "tsc && node scripts/compile.mjs",
     "dev": "vite gallery --host 127.0.0.1",
-    "build": "npm run compile && tsc -p gallery && vite build gallery",
+    "build": "npm run compile && tsc -p gallery && vite build gallery && node scripts/offline-gallery.mjs",
     "test": "npm run compile && node --test tests/*.test.mjs",
     "render:gallery": "npm run compile && node scripts/render-gallery.mjs && node scripts/previews.mjs",
     "audit": "node scripts/lyranim.mjs audit",
@@ -49,7 +73,9 @@
     "predev": "node scripts/playground-build.mjs",
     "prebuild": "node scripts/playground-build.mjs",
     "preaudit": "npm run compile",
+    "check:package": "npm run compile && node scripts/check-package.mjs",
     "check:dev": "node scripts/check-dev.mjs",
+    "benchmark:studio": "npm run compile && node scripts/benchmark-studio.mjs",
     "benchmark": "npm run compile && node scripts/benchmark.mjs",
     "worksheets": "npm run compile && node scripts/worksheets.mjs"
   },
@@ -57,10 +83,17 @@
     "katex": "0.19.1"
   },
   "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "0.28.2",
     "playwright": "1.63.0",
     "prettier": "^3.6.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "rollup": "4.70.2",
+    "rollup-plugin-dts": "6.5.1",
     "sucrase": "3.35.1",
+    "terser": "5.51.4",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   },

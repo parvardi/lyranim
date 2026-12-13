@@ -1,0 +1,15 @@
+
+> lyranim@2.0.0 benchmark:studio
+> npm run compile && node scripts/benchmark-studio.mjs
+
+
+> lyranim@2.0.0 compile
+> tsc && node scripts/compile.mjs
+
+Lyranim Studio  http://127.0.0.1:54236/
+{"lang":"tikz","samples":100,"transformsWithWarmup":0,"median":3.200000047683716,"p95":3.800000011920929,"max":4.299999952316284}
+(node:15159) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"lang":"ts","samples":100,"transformsWithWarmup":0,"median":3.699999988079071,"p95":4.699999988079071,"max":5.200000047683716}
+{"lang":"json","samples":100,"transformsWithWarmup":0,"median":2.5,"p95":2.800000011920929,"max":3}
+{"lang":"ts-structure","samples":100,"transformsWithWarmup":110,"median":5.300000011920929,"p95":6.399999976158142,"max":7.100000023841858}

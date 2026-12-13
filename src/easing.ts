@@ -31,3 +31,48 @@ export type Ease = keyof typeof rates | number[]
 export function ease(e: Ease = "smooth", t: number) {
   return (Array.isArray(e) ? bezier(...e) : rates[e])(clamp(t))
 }
+
+/** Exact solution of x''+2ωx'+ω²(x−goal)=0 for a stationary target.
+ * Retarget by passing the returned position and velocity to the next step. */
+export function criticallyDampedSpring(
+  value: number,
+  velocity: number,
+  target: number,
+  dt: number,
+  omega = 32,
+) {
+  if (!(dt >= 0 && omega > 0 && [value, velocity, target, dt, omega].every(Number.isFinite)))
+    throw RangeError("Invalid spring")
+  if (!dt) return { value, velocity }
+  const d = value - target,
+    b = velocity + omega * d,
+    k = Math.exp(-omega * dt)
+  if (!k) return { value: target, velocity: 0 }
+  return { value: target + (d + b * dt) * k, velocity: (velocity - omega * b * dt) * k }
+}
+
+export class SpringTrack {
+  target: number
+  constructor(
+    public value: number,
+    public velocity = 0,
+    public omega = 32,
+  ) {
+    this.target = value
+    criticallyDampedSpring(value, velocity, value, 0, omega)
+  }
+  retarget(goal: number) {
+    if (!Number.isFinite(goal)) throw RangeError("Invalid target")
+    this.target = goal
+    return this
+  }
+  advance(seconds: number) {
+    const p = criticallyDampedSpring(this.value, this.velocity, this.target, seconds, this.omega)
+    this.value = p.value
+    this.velocity = p.velocity
+    return this.value
+  }
+  get settled() {
+    return Math.abs(this.value - this.target) + Math.abs(this.velocity) / this.omega < 1e-6
+  }
+}

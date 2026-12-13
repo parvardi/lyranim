@@ -1,9 +1,11 @@
 import { type XY, lerp, samples } from "./math.js"
+import { geometryOf, type MorphInput } from "./morph/optical-morph.js"
 import type { Ease } from "./easing.js"
 import {
   type Item,
   type Effect,
   type Primitive,
+  type Path,
   type LyranimTapeV1,
   type Block,
   type TextItem,
@@ -11,7 +13,7 @@ import {
 } from "./tape.js"
 
 type Action =
-  { target: Item; effect: Effect } | { run: (at: number, items: Item[]) => void; start: number }
+  { target: Item; effect: Effect } | { run(at: number, items: Item[]): void; start: number }
 export type Animation = { actions: Action[]; duration: number }
 type Options = { duration?: number; ease?: Ease; pathArc?: number }
 type EffectData = Effect extends infer E
@@ -27,15 +29,54 @@ function action(
   return { duration, actions: [{ target, effect: { ...data, start: 0, duration, ease } }] }
 }
 export const Write = (m: Item, o?: Options) => action(m, { kind: "write" }, o)
+/** Draw a path by distance. Use ease 'linear' for uniform speed. */
 export const Create = (m: Item, o?: Options) => action(m, { kind: "create" }, o)
 export const FadeOut = (m: Item, o?: Options) => action(m, { kind: "fade" }, o)
 export const Indicate = (m: Item, o?: Options) => action(m, { kind: "indicate" }, o)
 export const MoveTo = (m: Item, to: XY, o?: Options) =>
   action(m, { kind: "move", to, pathArc: o?.pathArc }, o)
-export function TransformMatchingTex(m: TextItem, to: string | TextItem, o?: Options) {
+function geometry(input: MorphInput, closed?: boolean) {
+  const g = geometryOf(input, closed)
+  return { points: g.points, cubics: g.cubics, closed: g.closed }
+}
+/** Follow a route by distance over the duration in seconds. */
+export const MoveAlongPath = (m: Item, route: MorphInput, o?: Options) =>
+  action(m, { kind: "along", route: geometry(route) }, o)
+export const MorphPath = (m: Path, to: MorphInput, o?: Options) =>
+  action(m, { kind: "morph", to: [geometry(to, Array.isArray(to) ? m.closed : undefined)] }, o)
+/** Match winding and starting points. Pass multiple paths to split the shape. */
+export const MorphShape = (m: Path, to: MorphInput | Path[], o?: Options) =>
+  action(
+    m,
+    {
+      kind: "morph",
+      to:
+        Array.isArray(to) && to.length && !Array.isArray(to[0])
+          ? (to as Path[]).map((p) => geometry(p))
+          : [geometry(to as MorphInput, Array.isArray(to) ? true : undefined)],
+    },
+    o,
+  )
+/** Match LaTeX subtrees, or use {{term}}. Set pathArc in radians. */
+export function TransformMatchingTex(
+  m: TextItem,
+  to: string | TextItem,
+  o?: Options & {
+    trail?: boolean
+    unmatched?: "scale" | "fade"
+    substitutions?: Record<string, string>
+  },
+) {
   const match = action(
     m,
-    { kind: "match", tex: typeof to === "string" ? to : to.value, pathArc: o?.pathArc },
+    {
+      kind: "match",
+      tex: typeof to === "string" ? to : to.value,
+      pathArc: o?.pathArc,
+      trail: o?.trail,
+      unmatched: o?.unmatched,
+      substitutions: o?.substitutions,
+    },
     o,
   )
   return typeof to === "string" ? match : AnimationGroup(match, MoveTo(m, to.at, o))
@@ -61,6 +102,7 @@ export function LaggedStart(animations: Animation[], lagRatio = 0.16): Animation
 }
 export const Succession = (...animations: Animation[]) => LaggedStart(animations, 1)
 export const AnimationGroup = (...animations: Animation[]) => LaggedStart(animations, 0)
+/** Play actions simultaneously, advancing by the longest duration. */
 export const play = AnimationGroup
 export class ValueTracker {
   constructor(
@@ -75,6 +117,7 @@ export class ValueTracker {
     return this
   }
 }
+/** Sample a drawing function at authoring time. Name the tracker for a slider. */
 export function alwaysRedraw(
   tracker: ValueTracker,
   to: number,
@@ -120,6 +163,7 @@ export const block = (id: string, title?: string, height = 540): Beat => ({
   title,
   height,
 })
+/** Yield actions in order from a generator. Durations are in seconds. */
 export function scene(
   title: string,
   script: () => Iterable<Beat>,

@@ -1,0 +1,7 @@
+\begin{tikzpicture}
+  \begin{axis}[xmin=-3,xmax=3,ymin=0,ymax=1.2,ytick distance=0.2,
+      xlabel={$x$},ylabel={$f(x)$},grid=major]
+    \addplot[domain=-3:3,blue,very thick,samples=64] {exp(-x^2)};
+    \addplot[orange,only marks] coordinates {(-1,0.367879) (0,1) (1,0.367879)};
+  \end{axis}
+\end{tikzpicture}

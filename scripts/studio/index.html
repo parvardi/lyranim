@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lyranim Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/katex/katex.min.css" />
+    <link rel="stylesheet" href="/player.css" />
+    <link rel="stylesheet" href="/studio.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <path
+            stroke="currentColor"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            d="M3 24C10 24 11 4 17 4S18 26 11 26 15 12 22 16 26 23 29 22"
+          />
+          <circle fill="#ffcf86" cx="25" cy="8" r="3" /></svg
+        >Lyranim <span>Studio</span>
+      </h1>
+      <label class="open" title="Open a local .ts, .tex or .json file"
+        ><svg viewBox="0 0 20 20"><path d="M2 5v11h15l2-9H5l-3 9V4h6l2 3" /></svg
+        ><span id="filename">projection.tex</span
+        ><input id="open" type="file" accept=".ts,.tex,.tikz,.json"
+      /></label>
+      <button id="save" title="Save source (⌘ S)" aria-label="Save source">
+        <svg viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4m-11 5v3h14v-3" /></svg>
+      </button>
+      <nav aria-label="Download" id="exports">
+        <span>Export</span><button title="Standalone HTML">HTML</button
+        ><button title="Vector snapshot">SVG</button
+        ><button title="Standalone TikZ source">TeX</button
+        ><button title="Portable tape">JSON</button>
+      </nav>
+    </header>
+    <main>
+      <section class="left" aria-label="Editor">
+        <div class="bar">
+          <nav id="langs" aria-label="Language">
+            <button data-lang="tikz">TikZ</button><button data-lang="ts">TypeScript</button
+            ><button data-lang="json">JSON</button>
+          </nav>
+          <button id="reference" title="Find an API (⌘ K)" aria-haspopup="dialog">API</button>
+          <button
+            id="run"
+            class="accent"
+            title="Run in a sandbox, then preview edits (⌘ Enter)"
+            hidden
+          >
+            Run
+          </button>
+          <span id="live">Live</span>
+        </div>
+        <div id="editor">
+          <pre id="numbers"></pre>
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea
+            id="code"
+            wrap="off"
+            aria-label="Scene source"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+          ></textarea>
+        </div>
+        <footer><output id="status" role="status"></output><span id="position"></span></footer>
+      </section>
+      <div
+        role="separator"
+        id="split"
+        aria-label="Resize editor"
+        aria-orientation="vertical"
+        aria-valuenow="37"
+        tabindex="0"
+      ></div>
+      <section class="right" aria-label="Animation">
+        <div class="bar">
+          <button
+            id="inspect"
+            title="Click the canvas to select a source statement"
+            aria-pressed="true"
+          >
+            <svg viewBox="0 0 20 20"><path d="M2 7V2h5m6 0h5v5M7 18H2v-5m6-5 10 4-4 2-2 4Z" /></svg
+            >Inspect
+          </button>
+          <select aria-label="Theme" id="theme">
+            <option value="obsidian-cinema">Obsidian cinema</option>
+            <option value="warm-monograph">Warm monograph</option>
+          </select>
+          <span id="fps"></span><span id="issues"></span>
+        </div>
+        <div id="stage" class="inspecting"><div id="preview"></div></div>
+        <section id="timeline" aria-label="Timeline">
+          <div id="transport">
+            <button aria-label="Previous frame" title="Previous frame (,)" id="prev">
+              <svg viewBox="0 0 20 20"><path d="M5 4v12m11 0-8-6 8-6Z" /></svg>
+            </button>
+            <button class="accent" aria-label="Play" title="Play or pause (space)" id="play">
+              <svg viewBox="0 0 20 20"><path d="M6 4v12l10-6Z" /></svg>
+            </button>
+            <button aria-label="Next frame" title="Next frame (.)" id="next">
+              <svg viewBox="0 0 20 20"><path d="M15 4v12M4 16l8-6-8-6Z" /></svg>
+            </button>
+            <output id="time"></output>
+            <select id="rate" aria-label="Playback rate">
+              <option value=".25">0.25×</option>
+              <option value=".5">0.5×</option>
+              <option selected value="1">1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+            <span id="velocity" title="Peak active easing velocity (progress per second)"></span>
+          </div>
+          <div id="track">
+            <svg id="plot" viewBox="0 0 500 50" preserveAspectRatio="none" aria-hidden="true">
+              <path />
+            </svg>
+            <div id="ticks"></div>
+            <i id="needle"></i>
+            <input type="range" step="any" min="0" aria-label="Time (seconds)" id="scrub" />
+          </div>
+        </section>
+      </section>
+    </main>
+    <dialog id="api" aria-label="Lyranim API">
+      <form method="dialog">
+        <input
+          id="query"
+          type="search"
+          aria-label="Find an API"
+          placeholder="Find a function or type…"
+          autofocus
+        />
+        <button>Close</button>
+      </form>
+      <section id="matches" aria-label="Results"></section>
+    </dialog>
+  </body>
+</html>

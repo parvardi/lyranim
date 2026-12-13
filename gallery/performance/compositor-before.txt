@@ -1,0 +1,9 @@
+{"chromium":"153.0.8010.12","sha256":"2ff90ea994c6f30233e21e5efd09b7a5037ae568129ef69147fc0c41d85a03fd"}
+{"name":"fraction","steps":480,"poses":240,"mutations":8794,"other":0,"terms":6,"layers":6,"layouts":2,"layoutSeconds":0.0001940000000000032,"tracedLayouts":2,"paints":34,"styleRecalculations":479}
+{"name":"clone","steps":480,"poses":188,"mutations":2690,"other":0,"terms":5,"layers":5,"layouts":5,"layoutSeconds":0.00038799999999999946,"tracedLayouts":5,"paints":26,"styleRecalculations":479}
+{"name":"rename","steps":480,"poses":240,"mutations":2724,"other":0,"terms":3,"layers":3,"layouts":2,"layoutSeconds":0.00017499999999999807,"tracedLayouts":2,"paints":25,"styleRecalculations":479}
+{"name":"rows","steps":480,"poses":126,"mutations":2605,"other":0,"terms":4,"layers":4,"layouts":2,"layoutSeconds":0.0002680000000000009,"tracedLayouts":2,"paints":34,"styleRecalculations":479}
+{"name":"scripts","steps":480,"poses":240,"mutations":6207,"other":0,"terms":9,"layers":9,"layouts":2,"layoutSeconds":0.00023100000000000204,"tracedLayouts":2,"paints":31,"styleRecalculations":479}
+{"name":"nested","steps":480,"poses":240,"mutations":3922,"other":0,"terms":5,"layers":5,"layouts":2,"layoutSeconds":0.00016100000000000142,"tracedLayouts":2,"paints":30,"styleRecalculations":479}
+{"name":"explicit","steps":480,"poses":240,"mutations":2414,"other":0,"terms":3,"layers":3,"layouts":2,"layoutSeconds":0.0001470000000000013,"tracedLayouts":2,"paints":21,"styleRecalculations":479}
+{"name":"rewrite","steps":480,"poses":240,"mutations":2451,"other":0,"terms":4,"layers":4,"layouts":2,"layoutSeconds":0.0001930000000000022,"tracedLayouts":2,"paints":16,"styleRecalculations":479}

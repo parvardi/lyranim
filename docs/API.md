@@ -1,10 +1,25 @@
-# Lyranim v1 reference
+# Lyranim 2 API
+
+The animation format remains `LyranimTapeV1`. Version 2 retains the v1 entry points and reads their data. New models and effects need a v2 player. Use the following guides for conventions, examples, tolerances and unsupported cases.
+
+| Subject | Guide |
+| --- | --- |
+| Arc length, splines, path alignment, math transitions and temporal layout | [Motion](MOTION.md) |
+| TikZ, commutative diagrams, PGFPlots and still-frame export | [Import and export](TIKZ.md) |
+| Hidden lines, spheres, hyperbolic geometry and the Tusi couple | [Spatial geometry](SPATIAL.md) |
+| ODEs, Fourier terms, PDEs, probability, molecules, crystals and tensors | [Science](SCIENCE.md) |
+| Goal states, calculation chains, induction and scope | [Proofs](PROOF.md) |
+| Source inspection, playback, timeline and live preview | [Studio](STUDIO.md) |
+| Web Component, React, standalone files and video | [Embedding](EMBED.md) |
+| Preserving Lyran.AI clips, source references and authored ink | [v6 adapter](BRIDGE.md) |
+
+Press Command-K or Control-K in Studio to search the installed signatures. The npm package keeps short inline notes. [Download the full reference](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-reference-2.0.0.txt) for the expanded declarations and their longer comments.
 
 ## Data flow
 
 A generator yields animation descriptions. `scene` assigns absolute times and clones each distinct object once per block. JSON authors can write the same [tape types](../src/tape.ts) directly. The player expands reactive models at the requested time, paints SVG, typesets HTML math, resolves measured boxes and draws dependencies. Scrubbing never integrates from the previous clock value.
 
-The package contains ES modules and adjacent declarations. Import from `lyranim` or subject exports `/geometry`, `/graphing`, `/complex`, `/discrete`, `/spatial3d`, `/layout`, `/tex` and `/player`. Lower-level exports include `/math`, `/author`, `/tape` and `/easing`. Import `showcase` for separate scene tapes or `classroomShowcase()` for one continuous class from `lyranim/showcase`.
+The package contains ES modules and adjacent declarations. Import from `lyranim` or subject exports `/geometry`, `/graphing`, `/complex`, `/discrete`, `/spatial3d`, `/layout`, `/tex`, `/player`, `/morph`, `/science`, `/proof` and `/tikz`. Lower-level exports include `/math`, `/author`, `/tape`, `/models` and `/easing`. Import `showcase` for separate scene tapes or `classroomShowcase()` for one continuous class from `lyranim/showcase`.
 
 ## LyranimTapeV1
 
@@ -23,11 +38,11 @@ Use `parseTape` for v1 input, `adaptTape` for v1 or v6, `JSON.stringify` for wri
 
 ### Items and motion
 
-- `path(points, {width, color, closed, fill, fillOpacity, dash, arrow, glow})` consumes screen-space points. `arrow` accepts `true` or `"both"`. `ring(center,radius)` produces a closed path. `dotAt(at,{radius,draggable:true,id})` is a point handle. Use `dot` for the vector dot product.
+- `path(points, {width, color, closed, fill, fillOpacity, dash, arrow, glow})` consumes screen-space points. Pass an array of four-point cubic Bézier segments for a smooth curve. `arrow` accepts `true` or `"both"`. Use `tip` for the arrowhead and `dock: {from,to,pad}` with endpoint IDs for measured padding. `ring(center,radius)` produces a closed path. `dotAt(at,{radius,draggable:true,id})` is a point handle. Use `dot` for the vector dot product.
 - `tex(source, at?, options?)`, `text(value,at,options?)` and `label(anchor,source,options?)` create DOM labels. Controls include `size`, `color`, `align`, `tracking`, `family`, `gap` and `normal`. A label defaults to automatic placement. Text and equations default to fixed coordinates. Semantic paints are `ink, muted, paper, major, minor, cyan, amber, coral, emerald, violet`. Use six-digit hex for fixed colours. A pair such as `{dark: "#FFCA73", light: "#754107"}` selects a paint for each theme. Keep colours fixed on fields whose background never changes.
 - `connect(from,to)` links two explicit math IDs in the same block. V6 term cues can cross blocks. `Cancel(eq,ids)` draws diagonal slashes and dims targets. `underbrace(body,caption)` returns LaTeX.
-- `model(spec)` expands compact reactive recipes. See [the typed recipes](../src/models.ts) and [the gallery](../src/showcase/index.ts) for triangle handles, 3D meshes, integration sums, complex maps, linear warps, phasors and moving trails. A `field` stores an array of hex-colour rows for an interpolated SVG field.
-- `effects` are arrays of `{kind,start,duration,ease?}` with absolute seconds. Kinds are `write, create, indicate, fade, move, match, cancel`. Movement adds `to`, matching adds `tex`, cancellation adds `ids`. Both movement and matching accept `pathArc` in radians with magnitude less than one turn.
+- `model(spec)` expands compact reactive recipes. See [the typed recipes](../src/models.ts) and [the gallery](../src/showcase/index.ts) for triangle handles, 3D meshes, integration sums, complex maps, linear warps, phasors and moving trails. Add `readout: [282,107]` to a `sums` model to display its actual cell count and the sum of the signed cell areas, rounded to five decimal places. Set `staged: true` on a `triangle` model for successive groups of side midpoints, altitude feet and midpoints to the orthocentre, followed by the nine-point circle. These cues span the model's timing interval in seconds. Set `rim: true` on a `walk` model for a contrasting border around a tracer on a busy grid. A `field` stores an array of hex-colour rows for an interpolated SVG field.
+- `effects` are arrays of `{kind,start,duration,ease?}` with absolute seconds. Kinds are `write, create, indicate, fade, move, along, morph, match, cancel`. Movement adds `to`, path traversal uses `route`, contour morphs use `to` with a list of path geometries, matching adds `tex` and cancellation adds `ids`. Both movement and matching accept `pathArc` in radians with magnitude less than one turn.
 - Rates are `linear, smooth, thereAndBack, rushInto, rushFrom, runningStart, wiggle, spring`. Use an array of Bézier ordinates in JSON or `bezier(...ordinates)` as a numerical rate function.
 
 ### Generator shorthand
@@ -35,6 +50,8 @@ Use `parseTape` for v1 input, `adaptTape` for v1 or v6, `JSON.stringify` for wri
 `scene(title, function*(){...}, options?)` returns a tape. Yield `play(...animations)` for parallel actions, `Succession(...animations)` for consecutive actions or `LaggedStart(animations, ratio)` for a stagger. `AnimationGroup` is equivalent to `play`. `yield wait(seconds)` holds the view. `yield block(id,title,height)` starts the next classroom row. `yield focus(center,zoom,duration)` reframes cinema.
 
 ```ts
+import * as L from "lyranim"
+
 const n = new L.ValueTracker(3, "N")
 const axes = new L.Axes({ range: [0, 1], step: 0.25 }, { range: [0, 1], step: 0.25 })
 const tape = L.scene("Midpoint rule", function* () {
@@ -48,7 +65,7 @@ const tape = L.scene("Midpoint rule", function* () {
 }, { sliders: [{ name: "N", min: 3, max: 20, step: 1, value: 3 }] })
 ```
 
-Here `L` is `import * as L from "lyranim"`. `alwaysRedraw` samples the callback during authoring. Adjacent equal-topology frames interpolate positions. Topology changes step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
+`alwaysRedraw` samples the callback during authoring. Adjacent equal-topology polylines interpolate positions. Adjacent nonempty path lists with Bézier spans, changing point or component counts or a change of closure use optical morphing. Mixed primitive lists of different lengths step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
 
 ## Mathematical coordinates
 
@@ -77,11 +94,27 @@ Cinema fits a 16:9 aperture. Classroom mounts nearby rows and keeps the 960 px p
 
 ## Rendering and auditing
 
-Run `lyranim audit [tape.json] [--both-themes] [--fps 24] [--all-sliders]`. Without a file it checks the 24 studies. The default visits each block at nine fractions, additional timing boundaries and midpoints, and three samples per slider. It also checks authored math in nested redraw frames. Use `--fps` to add uniformly spaced times, and `--all-sliders` to visit every stepped value at the end of the relevant block. Values are swept one slider at a time. Exit status is nonzero for a failure. The CLI uses an upper bound of 45,000 bytes per gzipped tape.
+Run `lyranim audit [tape.json] [--both-themes] [--fps 24] [--all-sliders]`. Without a file it checks the 36 studies. The default visits each block at nine fractions, additional timing boundaries and midpoints, and three samples per slider. It also checks authored math in nested redraw frames. Use `--fps` to add uniformly spaced times, and `--all-sliders` to visit every stepped value at the end of the relevant block. Values are swept one slider at a time. Exit status is nonzero for a failure. The CLI uses an upper bound of 45,000 bytes per gzipped tape.
 
-From source, `npm run worksheets` builds a 24-page A4 landscape PDF plus 24 TeX and 24 SVG files in `output/pdf/`. The CLI `worksheet` command takes one tape and an output filename. The extension chooses the format.
+From source, `npm run worksheets` builds a 36-page A4 landscape PDF plus 36 TeX and 36 SVG files in `output/pdf/`. The CLI `worksheet` command takes one tape and an output filename. The extension chooses the format.
 
 ## ManimCE import
 
 Use `lyranim from-manim input.py --scene MyScene -o tape.json`. A single `Scene` subclass needs no selector. The Python 3.9+ AST reader recognizes assignments, numeric constants, literal vectors, basic vector arithmetic, named directions and colours, `MathTex, Tex, Text, Dot, Line, Arrow, Polygon, Circle, Square`, `.move_to`, `.shift`, `.set_color`, `self.add`, `self.play` and `self.wait`. Animation calls include `Write, Create, FadeIn, FadeOut, Indicate, TransformMatchingTex` and `.animate.move_to` or `.animate.shift`. One Manim unit maps to 67.5 logical pixels. This is a constrained importer. Complex groups, arbitrary functions, updater code, loops and renderer-specific effects require porting. The importer never imports or runs the submitted Python module.
 
+## Package entries
+
+Import by package name, for example `import { Point } from "lyranim/geometry"`. The root, the smaller entries and the CLI share a single implementation. The npm archive pairs the secondary ESM entries with matching TypeScript declarations (`.mjs` and `.d.mts`). An explicit entry remains for `lyranim/showcase`. Both `lyranim/dist/adapters/lyran-ai-v6` and the spelling with a final `.js` point to the original adapter location. In a source checkout, compiling also keeps the relative `dist/*/index.js` paths for local use.
+
+## Check a v1 installation
+
+To compare with the exact published package, run the following from a checkout of this repository.
+
+```sh
+npm run compile
+mkdir -p output/v2
+npm pack lyranim@1.0.0 --ignore-scripts --pack-destination output/v2
+node scripts/check-v1.mjs
+```
+
+The check verifies npm's SHA-512 before importing any v1 module. It compares the names and JavaScript kinds at every public entry, compiles calls with the original parameter types under strict TypeScript, checks the old data types and instance members, parses the original example and gallery tapes and compares frame boxes after reverse seeks in both themes. The v2 player and stage add methods. A client with an exhaustive switch over every possible `Effect.kind` or `Model.type` should account for the new variants when it starts accepting v2 scenes. The check covers a v1 client calling v2. A player installed at v1 cannot render new v2 models.

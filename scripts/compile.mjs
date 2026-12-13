@@ -1,0 +1,136 @@
+import { build, transform } from "esbuild"
+import { minify } from "terser"
+import { declarations } from "./declarations.mjs"
+import { brotliCompressSync } from "node:zlib"
+import { chmod, readFile, writeFile, copyFile } from "node:fs/promises"
+import { globSync } from "node:fs"
+import * as api from "../dist/index.js"
+import { embedStyles, notices } from "./standalone.mjs"
+
+// tsc emits declarations and the readable module graph. Re-export each
+// public subpath from one bundled runtime, keeping constructors identical.
+const wrappers = new Map()
+const files = [
+  ...globSync("dist/*/index.js"),
+  "dist/adapters/lyran-ai-v6.js",
+  ...["author", "tape", "math", "models", "easing", "element"].map((x) => "dist/" + x + ".js"),
+]
+for (const file of files) {
+  if (file === "dist/showcase/index.js") continue
+  const mod = await import("../" + file)
+  const keys = Object.keys(mod)
+  for (const key of keys)
+    if (api[key] !== mod[key]) throw Error("Conflicting export " + file + " " + key)
+  const rel = file.split("/").length === 3 ? "../" : "./"
+  wrappers.set(file, "export{" + keys.join(",") + '}from"' + rel + 'index.js";\n')
+}
+const config = {
+  bundle: true,
+  minify: true,
+  platform: "browser",
+  format: "esm",
+  target: "es2022",
+  legalComments: "none",
+}
+async function esm(entry, output, options) {
+  const { outputFiles } = await build({
+    ...config,
+    ...options,
+    entryPoints: [entry],
+    charset: "utf8",
+    minify: false,
+    minifySyntax: true,
+    write: false,
+  })
+  const { code } = await minify(outputFiles[0].text, {
+    module: true,
+    ecma: 2022,
+    compress: { passes: 3 },
+    format: { comments: false },
+  })
+  await writeFile(output, code + "\n")
+}
+
+// Bundle Node-only code separately from the browser runtime. Assets are
+// local plain files in development and one compressed resource in the CLI.
+async function cli() {
+  const pages = {}
+  // Package just the five public resources. The markup and its style rules
+  // share selectors, so keep them together in the Brotli input.
+  for (const name of ["index.html", "studio.css", "app.js", "worker.js", "sandbox.html"]) {
+    const file = "scripts/studio/" + name
+    let body = await readFile(file, "utf8")
+    // Only the static sandbox template contains an inline script. Minify
+    // the packaged code with the same target as its external worker.
+    const compact = (html) => html.replace(/\n\s*/g, " ")
+    if (file.endsWith("/sandbox.html")) {
+      const parts = body.split(/<\/?script>/)
+      if (parts.length !== 3) throw Error("Expected one inline sandbox script")
+      const [html, script, tail] = parts
+      const { code } = await transform(script, { format: "iife", target: "es2022", minify: true })
+      // Preserve newlines in script strings and generated template literals.
+      body = compact(html) + "<script>" + code + "</script>" + compact(tail)
+    } else if (file.endsWith(".html")) body = compact(body)
+    else if (file.endsWith("/app.js")) {
+      // This client is a standalone ESM entry. Keep names shared between
+      // sandbox scripts intact and only optimize local bindings in the app.
+      body = (await minify(body, { module: true, ecma: 2022, compress: { passes: 3 } })).code
+    } else
+      body = (
+        await transform(body, {
+          loader: file.endsWith(".css") ? "css" : "js",
+          minify: true,
+          target: "es2022",
+          charset: "utf8",
+        })
+      ).code
+    pages[file.replace("scripts/", "./")] = body
+  }
+  await writeFile("dist/studio.br", brotliCompressSync(JSON.stringify(pages)))
+  await esm("scripts/lyranim.mjs", "dist/cli.js", {
+    platform: "node",
+    target: "node22",
+    external: ["../dist/index.js", "../dist/showcase/index.js", "playwright", "katex"],
+    define: { PACKED_STUDIO: "true" },
+  })
+  await chmod("dist/cli.js", 0o755)
+}
+// Ship one stylesheet for ESM users, Studio and the embedded player.
+// Preserve the authored rules, including their cascade order.
+const css = await transform(await readFile("src/player/style.css", "utf8"), {
+  loader: "css",
+  minifyWhitespace: true,
+  charset: "utf8",
+})
+await writeFile("dist/style.css", css.code)
+await Promise.all([
+  esm("src/index.ts", "dist/index.js", { external: ["katex"] }),
+  cli(),
+  build({ ...config, entryPoints: ["src/react.ts"], bundle: false, outfile: "dist/react.js" }),
+  declarations([...wrappers.keys()]),
+  esm("src/showcase/index.ts", "dist/showcase/catalog.js", { external: ["../index.js"] }),
+  build({
+    ...config,
+    entryPoints: ["src/index.ts"],
+    format: "iife",
+    globalName: "Lyranim",
+    outfile: "dist/lyranim-embed.global.js",
+    banner: { js: notices() },
+    footer: { js: "Lyranim.defineLyranim(" + JSON.stringify(embedStyles()) + ");" },
+  }),
+])
+for (const [file, wrapper] of wrappers) {
+  await writeFile(file, wrapper)
+  if (file === "dist/element.js" || file.startsWith("dist/adapters/")) continue
+  // Retain the original tsc paths for local importers. Ship the ESM
+  // facades as .mjs/.d.mts pairs, which npm groups by extension.
+  const base = file.slice(0, -3)
+  await writeFile(base + ".mjs", wrapper)
+  await copyFile(base + ".d.ts", base + ".d.mts")
+}
+// Preserve the v1 public entry. npm sorts by extension and basename.
+// Separating the catalogue keeps the engine export list close to the
+// small subpath modules in the compressor's sliding window.
+await writeFile("dist/showcase/index.js", 'export * from "./catalog.js";\n')
+if (!(await readFile("dist/showcase/catalog.js", "utf8")).includes('"../index.js"'))
+  throw Error("Showcase must share the engine")

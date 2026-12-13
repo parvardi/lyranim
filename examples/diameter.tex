@@ -1,0 +1,20 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usetikzlibrary{calc,intersections}
+\begin{document}
+\begin{tikzpicture}
+  \begin{scope}[shift={(1,-2)},rotate=30,xscale=-1]
+    \coordinate (P) at (1,1);
+    \coordinate (A) at (-3,0);
+    \coordinate (B) at (3,0);
+    \coordinate (H) at ($(A)!(P)!(B)$);
+    \draw[name path=diameter] (A) -- (B);
+    \draw[name path=rim] (0,0) circle (2);
+    \path[name intersections={of=rim and diameter,sort by=diameter,by={U,V}}];
+    \draw[teal,thick,dashed] (P) -- (H);
+    \node[above left] at (P) {$P$};
+    \node[teal,below right] at (H) {$H$};
+    \node[above] at ($(U)!-3mm!(V)$) {$u$};
+    \node[below] at ($(V)!-3mm!(U)$) {$v$};
+  \end{scope}
+\end{tikzpicture}
+\end{document}

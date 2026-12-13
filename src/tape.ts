@@ -1,5 +1,21 @@
-import { type XY, clamp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
+import { validateStructure } from "./science/molecules.js"
+import { validateProbability } from "./science/probability.js"
+import { validateRouting } from "./science/attention.js"
+import { odeSystems } from "./science/ode.js"
+import { unit3, dot3, cross3 } from "./geometry/index.js"
+import type { ArrowTip } from "./geometry/ink.js"
+import { type XY, inside, clamp, mix, arc, dist, add, sub, scale, perp } from "./math.js"
+import {
+  type Curve,
+  type PathGeometry,
+  type Cubic,
+  isCubicChain,
+  flattenCubics,
+  measured,
+} from "./geometry/arc-length.js"
+import { morphComponents } from "./morph/optical-morph.js"
 import { ease, type Ease, rates } from "./easing.js"
+import { type FieldMotion, validateField, validatePalette } from "./science/fields.js"
 import type { Model } from "./models.js"
 import type { LegacyBlock, LegacyCue, LegacyStroke } from "./adapters/lyran-ai-v6.js"
 export const themes = {
@@ -51,11 +67,24 @@ export type Timing = { start: number; duration: number; ease?: Ease }
 export type Effect = Timing &
   (
     | { kind: "write" | "create" | "indicate" | "fade" }
+    | { kind: "along"; route: PathGeometry }
+    | { kind: "morph"; to: PathGeometry[] }
     | { kind: "move"; to: XY; pathArc?: number }
-    | { kind: "match"; tex: string; pathArc?: number }
+    | {
+        kind: "match"
+        tex: string
+        pathArc?: number
+        trail?: boolean
+        unmatched?: "scale" | "fade"
+        highlight?: string[]
+        sourceSpan?: SourceSpan
+        substitutions?: Record<string, string>
+      }
     | { kind: "cancel"; ids: string[] }
   )
+export type SourceSpan = { start: number; end: number }
 export type Base = {
+  sourceSpan?: SourceSpan
   id?: string
   color?: Color
   opacity?: number
@@ -66,20 +95,33 @@ export type Dot = Base & { kind: "dot"; at: XY; radius?: number; draggable?: boo
 export type Path = Base & {
   kind: "path"
   points: XY[]
+  cubics?: Cubic[]
   width?: number
   closed?: boolean
   fill?: Color
+  ball?: boolean
   fillOpacity?: number
   dash?: string
   arrow?: boolean | "both"
+  tip?: ArrowTip
+  dock?: { from?: string; to?: string; pad?: number }
+}
+export type ProofReason = {
+  title: string
+  body?: string
+  tex?: string
+  lean?: string
+  lines?: { start: number; end: number }
 }
 export type TextItem = Base & {
+  reason?: ProofReason
   kind: "text" | "tex"
   value: string
   at: XY
   size?: number
   weight?: number
   tracking?: number
+  reveal?: "wipe" | "scale"
   prefer?: "auto" | "avoid"
   normal?: XY
   gap?: number
@@ -101,6 +143,7 @@ export type ColorField = Base & {
   width: number
   height: number
   rows: string[][]
+  evolution?: FieldMotion
 }
 export type Item =
   | ColorField
@@ -141,13 +184,13 @@ export type LyranimTapeV1 = {
 }
 type Props<T> = Omit<T, "kind" | "at" | "value" | "points">
 export const dotAt = (at: XY, opts: Props<Dot> = {}): Dot => ({ kind: "dot", at, ...opts })
-export const path = (points: XY[], opts: Props<Path> = {}): Path => ({
-  kind: "path",
-  points,
-  ...opts,
-})
+export const path = (points: Curve, opts: Props<Path> = {}): Path =>
+  isCubicChain(points)
+    ? { kind: "path", points: flattenCubics(points), cubics: points, ...opts }
+    : { kind: "path", points, ...opts }
 export const ring = (center: XY, r: number, opts: Props<Path> = {}) =>
   path(arc(center, r), { closed: true, ...opts })
+/** Make selectable math at [x, y] in logical pixels. Omit dollar signs. */
 export const tex = (value: string, at: XY = [480, 270], opts: Props<TextItem> = {}): TextItem => ({
   kind: "tex",
   value,
@@ -207,7 +250,12 @@ export function atTime(item: Primitive, t: number) {
         alpha *= 1 - clamp(k)
         break
       case "indicate":
-        if (t >= e.start && t <= e.start + e.duration) pulse = Math.sin(Math.PI * k)
+        // Evaluate about the nearer endpoint so the final pulse is exactly zero.
+        if (t >= e.start && t <= e.start + e.duration)
+          pulse = Math.sin(Math.PI * Math.min(k, 1 - k))
+        break
+      case "along":
+        if (t >= e.start) offset = sub(measured(e.route).pointAt(k), origin)
         break
       case "move":
         if (t >= e.start) offset = sub(arcMix(add(origin, offset), e.to, k, e.pathArc), origin)
@@ -215,6 +263,49 @@ export function atTime(item: Primitive, t: number) {
     }
   }
   return { alpha, draw, pulse, offset }
+}
+const plans = new WeakMap<object, WeakMap<object, ReturnType<typeof morphComponents>>>()
+function morphAt(key: object, next: object, a: PathGeometry[], b: PathGeometry[], t: number) {
+  let map = plans.get(key)
+  if (!map) plans.set(key, (map = new WeakMap()))
+  let plan = map.get(next)
+  if (!plan) map.set(next, (plan = morphComponents(a, b)))
+  return plan(t)
+}
+export function pathsAt(item: Path, t: number): Path[] {
+  let source: PathGeometry[] = [item],
+    key: object = item
+  for (const e of item.effects ?? []) {
+    if (e.kind !== "morph" || t < e.start) continue
+    const k = clamp(progress(t, e))
+    if (k < 1)
+      return morphAt(key, e, source, e.to, k).map((g) => ({
+        ...item,
+        cubics: undefined,
+        closed: false,
+        ...g,
+      }))
+    source = e.to
+    key = e
+  }
+  return key === item
+    ? [item]
+    : source.map((g) => ({ ...item, cubics: undefined, closed: false, ...g }))
+}
+/** Geometry used by the player, hit tests, pen tip and vector export. */
+export function drawnPath(p: Path, k: number, offset: XY = [0, 0]): PathGeometry {
+  let points = p.points,
+    cubics = p.cubics
+  if (k < 1 && points.length) {
+    const metric = measured(p)
+    cubics = cubics ? metric.prefix(k) : undefined
+    points = cubics?.length ? flattenCubics(cubics) : metric.draw(k)
+  }
+  if (offset[0] || offset[1]) {
+    points = points.map((q) => add(q, offset))
+    cubics = cubics?.map((c) => c.map((q) => add(q, offset)) as Cubic)
+  }
+  return { points, cubics, closed: k >= 1 && p.closed }
 }
 export function redrawFrame(x: Redraw, t: number, params: Record<string, number>) {
   const [a, b] = x.range
@@ -227,10 +318,33 @@ export function redrawFrame(x: Redraw, t: number, params: Record<string, number>
     f = index - i
   const left = x.frames[i],
     right = x.frames[i + 1]
-  if (!right || left.length !== right.length || !f) return left
+  if (!right || !f) return left
+  if (left.length !== right.length) {
+    if (
+      left.length &&
+      right.length &&
+      left.every((p): p is Path => p.kind === "path" && p.points.length > 0) &&
+      right.every((p): p is Path => p.kind === "path" && p.points.length > 0)
+    )
+      return morphAt(left, right, left, right, f).map((p, i) => ({
+        ...(left[i] ?? right[i]),
+        cubics: undefined,
+        closed: false,
+        ...p,
+      }))
+    return left
+  }
   return left.map((p, j) => {
     const q = right[j]
     if ("at" in p && "at" in q) return { ...p, at: mix(p.at, q.at, f) }
+    if (
+      p.kind === "path" &&
+      q.kind === "path" &&
+      p.points.length &&
+      q.points.length &&
+      (p.points.length !== q.points.length || !!p.closed !== !!q.closed || p.cubics || q.cubics)
+    )
+      return { ...p, cubics: undefined, closed: false, ...morphAt(p, q, [p], [q], f)[0] }
     if (p.kind === "path" && q.kind === "path" && p.points.length === q.points.length)
       return { ...p, points: p.points.map((v, n) => mix(v, q.points[n], f)) }
     return p
@@ -238,6 +352,29 @@ export function redrawFrame(x: Redraw, t: number, params: Record<string, number>
 }
 function validPoint(p: unknown): p is XY {
   return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+}
+function validGeometry(p: PathGeometry) {
+  return (
+    !!p &&
+    Array.isArray(p.points) &&
+    p.points.length <= 200000 &&
+    p.points.every(validPoint) &&
+    (p.closed === undefined || typeof p.closed === "boolean") &&
+    (p.cubics === undefined ||
+      (Array.isArray(p.cubics) &&
+        p.cubics.length > 0 &&
+        p.cubics.length <= 50000 &&
+        p.cubics.every(
+          (c, i) =>
+            Array.isArray(c) &&
+            c.length === 4 &&
+            c.every(validPoint) &&
+            (!i || dist(c[0], p.cubics![i - 1][3]) < 1e-7),
+        ) &&
+        p.points.length >= 2 &&
+        dist(p.points[0], p.cubics[0][0]) < 1e-7 &&
+        dist(p.points.at(-1)!, p.cubics.at(-1)![3]) < 1e-7))
+  )
 }
 function validBounds(b: unknown) {
   return (
@@ -264,6 +401,14 @@ function validate(item: Item, nested = false) {
   const known = ["path", "tex", "text", "arrow", "dot"]
   if (!(nested ? known : [...known, "redraw", "model", "legacy", "field"]).includes(item.kind))
     throw Error("Unknown item")
+  if (
+    item.sourceSpan &&
+    (!Number.isInteger(item.sourceSpan.start) ||
+      !Number.isInteger(item.sourceSpan.end) ||
+      item.sourceSpan.start < 0 ||
+      item.sourceSpan.end < item.sourceSpan.start)
+  )
+    throw Error("Invalid source range")
   if (item.color !== undefined) resolve("obsidian-cinema", item.color)
   if (
     (item.kind === "dot" || item.kind === "text" || item.kind === "tex" || item.kind === "field") &&
@@ -272,6 +417,23 @@ function validate(item: Item, nested = false) {
     throw Error("Invalid position")
   if (item.opacity !== undefined && !unitInterval(item.opacity)) throw Error("Invalid opacity")
   if (item.kind === "tex" || item.kind === "text") {
+    const r = item.reason
+    if (
+      r !== undefined &&
+      (!r ||
+        typeof r.title !== "string" ||
+        !r.title.trim() ||
+        r.title.length > 512 ||
+        [r.body, r.tex, r.lean].some(
+          (v) => v !== undefined && (typeof v !== "string" || v.length > 8192),
+        ) ||
+        (r.lines !== undefined &&
+          (!Number.isSafeInteger(r.lines.start) ||
+            r.lines.start < 1 ||
+            !Number.isSafeInteger(r.lines.end) ||
+            r.lines.end < r.lines.start)))
+    )
+      throw Error("Invalid justification")
     if (
       typeof item.value !== "string" ||
       item.value.length > 8192 ||
@@ -280,6 +442,7 @@ function validate(item: Item, nested = false) {
       (item.tracking !== undefined && !Number.isFinite(item.tracking)) ||
       (item.weight !== undefined && !Number.isFinite(item.weight)) ||
       (item.gap !== undefined && !(Number.isFinite(item.gap) && item.gap >= 0)) ||
+      (item.reveal !== undefined && !["wipe", "scale"].includes(item.reveal)) ||
       (item.prefer !== undefined && !["avoid", "auto"].includes(item.prefer)) ||
       (item.align !== undefined && !["left", "center", "right"].includes(item.align)) ||
       (item.family !== undefined && !["serif", "sans", "mono"].includes(item.family))
@@ -289,14 +452,23 @@ function validate(item: Item, nested = false) {
   }
   if (item.kind === "path") {
     if (
-      !Array.isArray(item.points) ||
-      item.points.length > 200000 ||
-      !item.points.every(validPoint) ||
+      !validGeometry(item) ||
       (item.width !== undefined &&
         !(Number.isFinite(item.width) && item.width >= 0 && item.width <= 4096)) ||
       (item.fillOpacity !== undefined && !unitInterval(item.fillOpacity))
     )
       throw Error("Invalid path")
+    if (item.tip != null && !["stealth", "latex", "mapsto", "hook", "twohead"].includes(item.tip))
+      throw Error("Invalid arrow tip")
+    if (
+      item.dock &&
+      ((item.dock.from != null && !validId(item.dock.from)) ||
+        (item.dock.to != null && !validId(item.dock.to)) ||
+        (item.dock.pad != null && !(Number.isFinite(item.dock.pad) && item.dock.pad >= 0)))
+    )
+      throw Error("Invalid docking")
+    if (item.ball !== undefined && (typeof item.ball !== "boolean" || !item.fill))
+      throw Error("Ball shading requires fill")
     if (item.fill !== undefined) resolve("obsidian-cinema", item.fill)
     if (item.dash && !/^[0-9., ]{1,100}$/.test(item.dash)) throw Error("Invalid dash pattern")
   }
@@ -314,17 +486,30 @@ function validate(item: Item, nested = false) {
     (!(item.width > 0 && item.height > 0 && Number.isFinite(item.width + item.height)) ||
       !Array.isArray(item.rows) ||
       item.rows.length < 2 ||
-      item.rows.length > 256 ||
+      item.rows.length > (item.evolution ? 257 : 256) ||
       item.rows.some(
         (row) =>
           !Array.isArray(row) ||
           row.length !== item.rows[0].length ||
           row.length < 2 ||
-          row.length > 256 ||
+          row.length > (item.evolution ? 257 : 256) ||
           row.some((c) => typeof c !== "string" || !/^#[a-f0-9]{6}$/i.test(c)),
       ))
   )
     throw Error("Invalid field")
+  if (item.kind === "field" && item.evolution !== undefined) {
+    const m = item.evolution
+    timing(m.timing)
+    validateField(m)
+    if (
+      !validPoint(m.limits) ||
+      m.initial.length + 1 !== item.rows.length ||
+      m.initial[0].length + 1 !== item.rows[0].length ||
+      (m.slider !== undefined && !validId(m.slider))
+    )
+      throw Error("Incompatible evolution")
+    validatePalette(m)
+  }
   if (item.kind === "model") {
     const m = item.model
     timing(m.timing)
@@ -334,14 +519,189 @@ function validate(item: Item, nested = false) {
       (m.range && !validPoint(m.range))
     )
       throw Error("Invalid model coordinates")
+    if ("camera" in m || "end" in m) {
+      for (const view of [m.camera, m.end])
+        if (
+          view &&
+          ([view.phi, view.theta, view.gamma, view.focal].some(
+            (x) => x !== undefined && !Number.isFinite(x),
+          ) ||
+            (view.focal !== undefined && view.focal <= 0) ||
+            (view.projection !== undefined &&
+              !["perspective", "orthographic"].includes(view.projection)))
+        )
+          throw Error("Invalid 3D camera")
+    }
     switch (m.type) {
+      case "crystal":
+      case "molecule":
+        validateStructure(m.structure, { ...m, cell: m.cell ?? m.type === "crystal" })
+        if (m.structure.atoms.length > 4096 || m.structure.bonds.length > 8192)
+          throw Error("Molecular model too large")
+        break
+      case "markov":
+      case "density":
+        validateProbability(m)
+        break
+      case "attention":
+      case "tensor":
+        validateRouting(m)
+        break
+      case "signal":
+        validateField(m)
+        if (m.initial.length !== 1 || !Number.isFinite(m.span) || m.span <= 0)
+          throw Error("Invalid signal")
+        resolve("obsidian-cinema", m.color)
+        break
+      case "fourier": {
+        const n = m.samples ?? 512
+        if (
+          !Number.isInteger(m.harmonics) ||
+          m.harmonics < 1 ||
+          m.harmonics > 1024 ||
+          !Number.isInteger(n) ||
+          n < 2 ||
+          n > 8192 ||
+          (m.circles !== undefined &&
+            !(Number.isInteger(m.circles) && m.circles >= 0 && m.circles <= 1024)) ||
+          !Array.isArray(m.contours) ||
+          !m.contours.length ||
+          m.contours.length > 128 ||
+          m.contours.some(
+            (line) =>
+              !Array.isArray(line) ||
+              line.length < 2 ||
+              line.length > 65536 ||
+              !line.every(validPoint),
+          ) ||
+          m.contours.length * n * Math.min(m.harmonics, n) > 16000000
+        )
+          throw Error("Invalid Fourier contours")
+        if (m.color !== undefined) resolve("obsidian-cinema", m.color)
+        break
+      }
+      case "ode": {
+        const f = m.system,
+          dim = f === "lorenz" ? 3 : 2
+        if (
+          typeof f === "string"
+            ? !Object.hasOwn(odeSystems, f)
+            : !f ||
+              !validBounds(f.bounds) ||
+              !Array.isArray(f.vectors) ||
+              f.vectors.length < 2 ||
+              f.vectors.length > 129 ||
+              f.vectors.some(
+                (row) =>
+                  !Array.isArray(row) ||
+                  row.length < 2 ||
+                  row.length > 129 ||
+                  row.length !== f.vectors[0].length ||
+                  !row.every(validPoint),
+              )
+        )
+          throw Error("Invalid differential system")
+        if (
+          !Array.isArray(m.initial) ||
+          m.initial.length !== dim ||
+          !m.initial.every(Number.isFinite) ||
+          !(Number.isFinite(m.horizon) && m.horizon > 0) ||
+          (m.parameters !== undefined &&
+            (!Array.isArray(m.parameters) ||
+              m.parameters.length > 4 ||
+              !m.parameters.every(Number.isFinite))) ||
+          (m.handle !== undefined && !validId(m.handle)) ||
+          (m.origin !== undefined && !validPoint(m.origin)) ||
+          (m.bounds !== undefined && !validBounds(m.bounds)) ||
+          (m.samples !== undefined &&
+            !(Number.isInteger(m.samples) && m.samples > 0 && m.samples < 50000))
+        )
+          throw Error("Invalid trajectory")
+        const bounds = m.bounds ?? (typeof f === "string" ? undefined : f.bounds)
+        if (bounds && !inside([m.initial[0], m.initial[dim - 1]], bounds))
+          throw Error("Initial state outside phase window")
+        if (
+          typeof f !== "string" &&
+          bounds &&
+          (!inside([bounds[0], bounds[2]], f.bounds) || !inside([bounds[1], bounds[3]], f.bounds))
+        )
+          throw Error("Trajectory outside sampled field")
+        if (m.color !== undefined) resolve("obsidian-cinema", m.color)
+        break
+      }
+      case "sphere": {
+        if (
+          !["medians", "polar", "lunes", "triangle"].includes(m.construction) ||
+          !Array.isArray(m.vertices) ||
+          m.vertices.length !== 3 ||
+          m.vertices.some((p) => !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite))
+        )
+          throw Error("Invalid spherical construction")
+        const [a, b, c] = m.vertices.map(unit3)
+        if (Math.abs(dot3(a, cross3(b, c))) < 1e-14) throw Error("Degenerate spherical triangle")
+        if (
+          [m.camera, m.end].some(
+            (v) => v?.projection === "perspective" && (v.focal ?? m.camera?.focal ?? 6) <= 1,
+          )
+        )
+          throw Error("Eye inside sphere")
+        break
+      }
+      case "tusi":
+      case "stereographic":
+        if (m.turns !== undefined && !Number.isFinite(m.turns))
+          throw Error("Invalid angular velocity")
+        if (m.type === "tusi" && m.spatial !== undefined && typeof m.spatial !== "boolean")
+          throw Error("Invalid spatial setting")
+        if (
+          m.type === "stereographic" &&
+          m.point !== undefined &&
+          (!validPoint(m.point) || !(Math.hypot(...m.point) > 0))
+        )
+          throw Error("Invalid projection point")
+        break
+      case "honeycomb": {
+        const { p, q, layers = 2 } = m
+        if (
+          !Number.isInteger(p) ||
+          !Number.isInteger(q) ||
+          p < 3 ||
+          q < 3 ||
+          p > 128 ||
+          q > 1024 ||
+          (p - 2) * (q - 2) <= 4 ||
+          !Number.isInteger(layers) ||
+          layers < 0 ||
+          layers > 12 ||
+          (m.rotation !== undefined && !Number.isFinite(m.rotation)) ||
+          (m.target && (!validPoint(m.target) || Math.hypot(...m.target) >= 1))
+        )
+          throw Error("Invalid hyperbolic tiling")
+        break
+      }
+      case "tikz":
+        if (
+          typeof m.source !== "string" ||
+          !m.source.trim() ||
+          m.source.length > 250000 ||
+          !(m.timing.duration > 0) ||
+          (m.defaults && !Object.values(m.defaults).every(Number.isFinite))
+        )
+          throw Error("Invalid TikZ model")
+        break
       case "walk":
         if (m.color !== undefined) resolve("obsidian-cinema", m.color)
-        if (!m.points.length || m.points.length > 200000 || !m.points.every(validPoint))
+        if (
+          (m.rim !== undefined && typeof m.rim !== "boolean") ||
+          !m.points.length ||
+          m.points.length > 200000 ||
+          !m.points.every(validPoint)
+        )
           throw Error("Invalid walk")
         break
       case "triangle":
         if (
+          (m.staged !== undefined && typeof m.staged !== "boolean") ||
           m.vertices.length !== 3 ||
           !m.vertices.every(validPoint) ||
           (m.bounds !== undefined && !validBounds(m.bounds)) ||
@@ -357,6 +717,7 @@ function validate(item: Item, nested = false) {
           !["bell", "sine", "square"].includes(m.curve) ||
           !["left", "right", "midpoint", "trapezoid", "lower", "upper"].includes(m.method) ||
           (m.stretch !== undefined && !Number.isFinite(m.stretch)) ||
+          (m.readout !== undefined && !validPoint(m.readout)) ||
           !validPoint(m.domain) ||
           m.domain[0] >= m.domain[1]
         )
@@ -390,17 +751,6 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid Dirichlet sum")
         break
       case "mesh":
-        for (const view of [m.camera, m.end])
-          if (
-            view &&
-            ([view.phi, view.theta, view.gamma, view.focal].some(
-              (x) => x !== undefined && !Number.isFinite(x),
-            ) ||
-              (view.focal !== undefined && view.focal <= 0) ||
-              (view.projection !== undefined &&
-                !["perspective", "orthographic"].includes(view.projection)))
-          )
-            throw Error("Invalid 3D camera")
         if (Array.isArray(m.shape)) {
           if (
             m.shape.length > 50000 ||
@@ -428,8 +778,32 @@ function validate(item: Item, nested = false) {
   }
   for (const e of item.effects ?? []) {
     timing(e)
-    if (!["create", "write", "move", "match", "fade", "indicate", "cancel"].includes(e.kind))
+    if (
+      ![
+        "create",
+        "write",
+        "move",
+        "along",
+        "morph",
+        "match",
+        "fade",
+        "indicate",
+        "cancel",
+      ].includes(e.kind)
+    )
       throw Error("Unknown effect")
+    if (e.kind === "along" && (!validGeometry(e.route) || !e.route.points.length))
+      throw Error("Invalid motion route")
+    if (
+      e.kind === "morph" &&
+      (item.kind !== "path" ||
+        !item.points.length ||
+        !Array.isArray(e.to) ||
+        !e.to.length ||
+        e.to.length > 256 ||
+        !e.to.every((p) => validGeometry(p) && p.points.length))
+    )
+      throw Error("Invalid morph")
     if (e.kind === "move" && !validPoint(e.to)) throw Error("Invalid motion")
     if (
       "pathArc" in e &&
@@ -437,6 +811,28 @@ function validate(item: Item, nested = false) {
       (!Number.isFinite(e.pathArc) || Math.abs(e.pathArc) >= Math.PI * 2)
     )
       throw Error("Arc must be shorter than one turn")
+    if (
+      e.kind === "match" &&
+      ((e.unmatched !== undefined && e.unmatched !== "fade" && e.unmatched !== "scale") ||
+        (e.trail != null && typeof e.trail !== "boolean") ||
+        (e.highlight !== undefined &&
+          (!Array.isArray(e.highlight) ||
+            e.highlight.length > 1024 ||
+            !e.highlight.every(validId))) ||
+        (e.sourceSpan !== undefined &&
+          (!Number.isSafeInteger(e.sourceSpan.start) ||
+            e.sourceSpan.start < 0 ||
+            !Number.isSafeInteger(e.sourceSpan.end) ||
+            e.sourceSpan.end < e.sourceSpan.start)) ||
+        (e.substitutions != null &&
+          (typeof e.substitutions !== "object" ||
+            Array.isArray(e.substitutions) ||
+            Object.keys(e.substitutions).length > 128 ||
+            Object.entries(e.substitutions).some(
+              ([k, v]) => !k || k.length > 256 || typeof v !== "string" || !v || v.length > 256,
+            ))))
+    )
+      throw Error("Invalid substitutions")
     if (
       e.kind === "match" &&
       (item.kind !== "tex" || typeof e.tex !== "string" || e.tex.length > 8192)

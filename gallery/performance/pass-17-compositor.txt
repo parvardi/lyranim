@@ -1,0 +1,9 @@
+{"chromium":"153.0.8010.12","sha256":"b179c8ffea9eb31a4afaac4683ad50d49ab67dc490d6a2b799506ae75a4c3c18"}
+{"name":"fraction","steps":480,"poses":240,"mutations":8794,"other":0,"terms":6,"layers":6,"layouts":0,"layoutSeconds":0,"tracedLayouts":0,"paints":0,"styleRecalculations":479}
+{"name":"clone","steps":480,"poses":188,"mutations":2690,"other":0,"terms":5,"layers":5,"layouts":0,"layoutSeconds":0,"tracedLayouts":0,"paints":0,"styleRecalculations":479}
+{"name":"rename","steps":480,"poses":240,"mutations":2724,"other":0,"terms":3,"layers":3,"layouts":0,"layoutSeconds":0,"tracedLayouts":0,"paints":0,"styleRecalculations":479}
+{"name":"rows","steps":480,"poses":126,"mutations":2605,"other":0,"terms":4,"layers":4,"layouts":0,"layoutSeconds":0,"tracedLayouts":0,"paints":0,"styleRecalculations":479}
+{"name":"scripts","steps":480,"poses":240,"mutations":6207,"other":0,"terms":9,"layers":9,"layouts":0,"layoutSeconds":0,"tracedLayouts":0,"paints":0,"styleRecalculations":479}
+{"name":"nested","steps":480,"poses":240,"mutations":3922,"other":0,"terms":5,"layers":5,"layouts":0,"layoutSeconds":0,"tracedLayouts":0,"paints":0,"styleRecalculations":479}
+{"name":"explicit","steps":480,"poses":240,"mutations":2414,"other":0,"terms":3,"layers":3,"layouts":0,"layoutSeconds":0,"tracedLayouts":0,"paints":0,"styleRecalculations":479}
+{"name":"rewrite","steps":480,"poses":240,"mutations":2451,"other":0,"terms":4,"layers":4,"layouts":0,"layoutSeconds":0,"tracedLayouts":0,"paints":0,"styleRecalculations":479}

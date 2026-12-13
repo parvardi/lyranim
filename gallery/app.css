@@ -117,6 +117,7 @@ main {
   margin-bottom: 18px;
 }
 .tools {
+  white-space: nowrap;
   justify-content: space-between;
 }
 .step {
@@ -230,12 +231,14 @@ aside {
   color: #a2b1c6;
 }
 #list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
   overflow: auto;
   margin-top: 14px;
-  height: clamp(430px, 42vw, 720px);
+  height: 534px;
+  height: clamp(444px, calc(round(down, min(46vw, 100svh - 235px), 90px) - 6px), 714px);
   scrollbar-width: thin;
   scrollbar-color: #405574 transparent;
 }
@@ -245,7 +248,7 @@ aside {
   text-align: left;
   gap: 12px;
   padding: 10px;
-  min-height: 83px;
+  min-height: 84px;
   border-radius: 11px;
   border: 1px solid transparent;
 }
@@ -261,7 +264,7 @@ aside {
   flex: 0 0 68px;
   height: 62px;
   border-radius: 7px;
-  background: #070b14 url("/previews.webp") center top / 100% 2400%;
+  background: #070b14 url("/previews.webp") center top / 100% auto;
 }
 .tile span:last-child {
   font-weight: 500;
@@ -371,6 +374,7 @@ textarea {
     padding: 5px;
   }
   .step button {
+    width: 28px;
     line-height: 18px;
     font-size: 18px;
   }
@@ -400,7 +404,7 @@ textarea {
     padding: 10px;
   }
   #editor .tools button {
-    font-size: 11px;
+    font-size: 13px;
   }
 }
 
@@ -411,4 +415,87 @@ textarea {
 }
 .tile[hidden] {
   display: none;
+}
+
+#pan {
+  color: var(--soft);
+  font-size: 13px;
+  display: block;
+  margin: 0 2px 12px;
+}
+#pan[hidden] {
+  display: none;
+}
+.tile:focus-visible {
+  outline-offset: -3px;
+}
+@media (min-width: 1051px) and (max-height: 850px) {
+  header {
+    height: 62px;
+  }
+  main {
+    padding-top: 14px;
+    padding-bottom: 18px;
+  }
+  .tools,
+  .railhead {
+    margin-bottom: 12px;
+  }
+  .ly-player .ly-controls,
+  .ly-player .ly-sliders {
+    padding: 9px 16px;
+  }
+  .info {
+    padding: 12px 2px;
+  }
+}
+@media (max-width: 650px) {
+  .step button {
+    min-height: 34px;
+  }
+  #theme {
+    min-height: 34px;
+  }
+  .ly-classroom .ly-viewport {
+    height: min(62svh, 540px);
+  }
+}
+@media (max-width: 480px) {
+  #editor .tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: auto;
+    gap: 6px;
+  }
+  #editor .tools > * {
+    min-height: 36px;
+  }
+  #editor #run {
+    margin-left: 0;
+  }
+  .info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 13px;
+    padding: 14px 2px;
+  }
+  .info button {
+    font-size: 12px;
+    padding: 4px 0;
+  }
+}
+@media (max-width: 375px) {
+  #theme {
+    width: 32px;
+    font-size: 18px;
+    padding: 2px;
+  }
+  .theme-name {
+    display: none;
+  }
+  .modes {
+    padding: 3px;
+    gap: 1px;
+  }
 }
