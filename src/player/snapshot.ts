@@ -79,14 +79,15 @@ export function positionedPath(q: Path, offset: XY, docks: Map<string, Dock>) {
   return p
 }
 /** A partial closed stroke has no closing chord. Fade the complete
- * silhouette independently so SVG and TikZ never invent that edge. */
+ * silhouette independently so SVG and TikZ never invent that edge.
+ * Retain its filter throughout the reveal. Switching the glow on when
+ * the stroke closes would brighten every interior pixel at once. */
 export function paintLayers(p: Path, k: number, paint: (q: Path, draw: number) => void) {
   if (p.fill && k > 0 && (k < 1 || p.arrow)) {
     paint(
       {
         ...p,
         width: 0,
-        glow: false,
         arrow: false,
         fillOpacity: (p.fillOpacity ?? 1) * k * k * (3 - 2 * k),
       },

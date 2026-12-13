@@ -674,3 +674,35 @@ for (const theme of ["obsidian-cinema", "warm-monograph"])
       assert.ok(direct.pixels.equals(layered.pixels))
     },
   )
+
+for (const [name, scene, seconds] of [
+  ["Ramsey triangle", showcase[19], 8.6],
+  [
+    "glowing wash without an outline",
+    tape(
+      L.ring([240, 320], 95, {
+        color: "cyan",
+        fill: "cyan",
+        fillOpacity: 0.2,
+        glow: true,
+        width: 0,
+        effects: [{ kind: "create", start: 0, duration: 1, ease: "smooth" }],
+      }),
+    ),
+    1,
+  ],
+])
+  test("Motion • no change in the interior of a closing " + name, async () => {
+    await show({ ...scene, theme: "obsidian-cinema" })
+    // Capture a patch inside the wash, clear of the moving tip and its halo.
+    const sample = async (t) => {
+      await page.evaluate((time) => p.seek(time), t)
+      return page.screenshot({ clip: { x: 220, y: 306, width: 36, height: 24 } })
+    }
+    const opening = await sample(0)
+    const before = await sample(seconds - 1 / 60)
+    const complete = await sample(seconds)
+    assert.ok(!opening.equals(complete), "The wash was never revealed")
+    assert.ok(before.equals(complete), "The wash changed brightness on the closing frame")
+    assert.ok((await sample(seconds - 1 / 60)).equals(complete), "Reverse playback flashed")
+  })
