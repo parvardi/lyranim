@@ -87,13 +87,13 @@ async function cli() {
     pages[file.replace("scripts/", "./")] = body
   }
   await writeFile("dist/studio.br", brotliCompressSync(JSON.stringify(pages)))
-  await esm("scripts/lyranim.mjs", "dist/cli.mjs", {
+  await esm("scripts/lyranim.mjs", "dist/cli.js", {
     platform: "node",
     target: "node22",
     external: ["../dist/index.js", "../dist/showcase/index.js", "playwright", "katex"],
     define: { PACKED_STUDIO: "true" },
   })
-  await chmod("dist/cli.mjs", 0o755)
+  await chmod("dist/cli.js", 0o755)
 }
 // Ship one stylesheet for ESM users, Studio and the embedded player.
 // Preserve the authored rules, including their cascade order.
@@ -108,7 +108,7 @@ await Promise.all([
   cli(),
   build({ ...config, entryPoints: ["src/react.ts"], bundle: false, outfile: "dist/react.js" }),
   declarations([...wrappers.keys()]),
-  esm("src/showcase/index.ts", "dist/showcase/index.js", { external: ["../index.js"] }),
+  esm("src/showcase/index.ts", "dist/showcase/catalog.js", { external: ["../index.js"] }),
   build({
     ...config,
     entryPoints: ["src/index.ts"],
@@ -128,5 +128,9 @@ for (const [file, wrapper] of wrappers) {
   await writeFile(base + ".mjs", wrapper)
   await copyFile(base + ".d.ts", base + ".d.mts")
 }
-if (!(await readFile("dist/showcase/index.js", "utf8")).includes('"../index.js"'))
+// Preserve the v1 public entry. npm sorts by extension and basename.
+// Separating the catalogue keeps the engine export list close to the
+// small subpath modules in the compressor's sliding window.
+await writeFile("dist/showcase/index.js", 'export * from "./catalog.js";\n')
+if (!(await readFile("dist/showcase/catalog.js", "utf8")).includes('"../index.js"'))
   throw Error("Showcase must share the engine")
