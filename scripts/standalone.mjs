@@ -36,7 +36,7 @@ export function embedStyles() {
   )
   if (!sheets.length || sheets.some((s) => s.includes("url(fonts/")))
     throw Error("Failed to embed KaTeX fonts")
-  return { fonts: sheets.join(""), css: katexStyle + "\n" + read("../src/player/style.css") }
+  return { fonts: sheets.join(""), css: katexStyle + "\n" + read("../dist/style.css") }
 }
 
 const safe = (value) =>

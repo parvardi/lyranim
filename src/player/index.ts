@@ -1,7 +1,7 @@
 import { phaseDragBounds } from "../science/phase.js"
 import { cameraAt } from "./snapshot.js"
 import { SpringTrack } from "../easing.js"
-import { type XY, clamp, lerp, pathData, add, sub } from "../math.js"
+import { type XY, clamp, lerp, pathData, add, sub, round } from "../math.js"
 import {
   type Block,
   type LyranimTapeV1,
@@ -344,8 +344,10 @@ export function player(
           }),
           [a, b] = arrow.termIds.map((id) => tokens.find((x) => x.id === id))
         if (a && b) {
-          const y = a.y + a.h / 2 + 7,
-            v = b.y - b.h / 2 - 7
+          // A virtualized block can be measured at different scroll offsets.
+          // Use the same 0.001 px precision as the head for both dock heights.
+          const y = round(a.y + a.h / 2 + 7),
+            v = round(b.y - b.h / 2 - 7)
           const { shaft, heads } = arrowGeometry(
             {
               points: [

@@ -476,6 +476,11 @@ for (const theme of ["obsidian-cinema", "warm-monograph"]) {
         return {
           reads,
           color: getComputedStyle(a.node).color,
+          heights: line
+            .getAttribute("d")
+            .match(/^M[\d.]+ ([\d.]+)H.* V[\d.]+ Q20 ([\d.]+) /)
+            ?.slice(1)
+            .map(Number),
           err: Math.max(
             Math.abs(Math.hypot(end.x - shaft.x, end.y - shaft.y) - 6.3),
             Math.abs(start.x - a.at[0]),
@@ -486,6 +491,11 @@ for (const theme of ["obsidian-cinema", "warm-monograph"]) {
         }
       })
       assert.equal(r.reads, 0)
+      assert.equal(r.heights?.length, 2)
+      assert.deepEqual(
+        r.heights,
+        r.heights.map((v) => Math.round(v * 1000) / 1000),
+      )
       assert.ok(r.err < 0.05, JSON.stringify(r))
       assert.equal(r.color, theme === "warm-monograph" ? "rgb(139, 76, 3)" : "rgb(255, 202, 115)")
     },

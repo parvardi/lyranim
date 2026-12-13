@@ -1,6 +1,11 @@
 import type * as React from "react"
-import type { Player, Theme } from "./index.js"
-import { type LyranimElement, type PlayerSource, defineLyranim } from "./element.js"
+import {
+  type Player,
+  type Theme,
+  type LyranimElement,
+  type PlayerSource,
+  defineLyranim,
+} from "./index.js"
 
 export type LyranimProps = {
   src?: string

@@ -597,7 +597,7 @@ export class Frame {
     this.#pathsClipped = []
     this.#entries = []
     const indices: number[] = [],
-      raw = rawItems(this.tape, block, t, state, indices)
+      raw = rawItems(this.tape, block, t, state, theme, indices)
     for (const item of block.items) {
       if (item.kind === "field") {
         this.#fields.get(item)?.update?.(t, state)

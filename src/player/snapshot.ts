@@ -1,8 +1,10 @@
-import { type Barrier } from "../layout/index.js"
+import { type Barrier, contrast } from "../layout/index.js"
 import { reserveDot, reservePath } from "../layout/kinetic.js"
-import { type XY, add, lerp, mix } from "../math.js"
+import { type XY, add, lerp, mix, hexMix } from "../math.js"
 import {
   type Primitive,
+  type Theme,
+  themes,
   type TextItem,
   type LyranimTapeV1,
   type Block,
@@ -36,11 +38,32 @@ export function cameraAt(b: Block, t: number) {
     }
   return { zoom, x: 480 - center[0] * zoom, y: 270 - center[1] * zoom }
 }
+// A v6 chapter has one named palette. Resolve a private copy once per
+// theme so an annotated chapter never recomputes luminance on every frame.
+// Literal paint values and the original data are left intact.
+type Palette = Record<string, string>
+const palettes = new WeakMap<Palette, Partial<Record<Theme, Palette>>>()
+function diagramColors(tape: LyranimTapeV1, theme: Theme) {
+  const source = (tape.metadata?.continuity as { colors?: Palette })?.colors
+  if (!source || typeof source !== "object") return
+  let cached = palettes.get(source)
+  if (!cached) palettes.set(source, (cached = {}))
+  if (cached[theme]) return cached[theme]
+  const colors = { ...source }
+  const { paper, ink } = themes[theme]
+  for (const [key, color] of Object.entries(colors))
+    if (typeof color === "string" && /^#[\da-f]{6}$/i.test(color))
+      for (let step = 1; step <= 16 && contrast(colors[key], paper) < 4.5; step++)
+        colors[key] = hexMix(color, ink, step / 16)
+  return (cached[theme] = colors)
+}
+
 export function rawItems(
   tape: LyranimTapeV1,
   block: Block,
   t: number,
   state: State,
+  theme: Theme,
   indices?: number[],
 ) {
   const raw: Primitive[] = []
@@ -53,7 +76,7 @@ export function rawItems(
         const cue = tape.cues?.find(
           (c) => c.blockId === block.id && c.action === "animate_tikz_layer",
         )
-        const colors = (tape.metadata?.continuity as { colors: Record<string, string> })?.colors
+        const colors = diagramColors(tape, theme)
         raw.push(...portableTikz(b.tikz, 58, (cue?.tStartMs ?? 0) / 1000, state.params, colors))
       }
     } else if (item.kind === "model" || item.kind === "redraw") {

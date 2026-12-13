@@ -95,6 +95,14 @@ async function cli() {
   })
   await chmod("dist/cli.mjs", 0o755)
 }
+// Ship one stylesheet for ESM users, Studio and the embedded player.
+// Preserve the authored rules, including their cascade order.
+const css = await transform(await readFile("src/player/style.css", "utf8"), {
+  loader: "css",
+  minifyWhitespace: true,
+  charset: "utf8",
+})
+await writeFile("dist/style.css", css.code)
 await Promise.all([
   esm("src/index.ts", "dist/index.js", { external: ["katex"] }),
   cli(),

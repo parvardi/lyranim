@@ -448,7 +448,7 @@ class Picture {
    * typesetter must estimate text metrics for docking and automatic labels. */
   unmeasured() {
     const { tape, block, t, state, theme, notes } = this.frame
-    const raw = rawItems(tape, block, t, state)
+    const raw = rawItems(tape, block, t, state, theme)
     const labels: Label[] = [],
       docks = new Map<string, Dock>()
     for (const item of raw) {

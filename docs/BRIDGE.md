@@ -34,6 +34,14 @@ The diagram reader handles the portable catalogue's `\draw`, `\fill`, `\filldraw
 
 Captions use the last active captioned cue in timeline order. A short math subtitle can interrupt a longer narration and return to it on completion. Narration in v6 supports inline `$...$` math. Text outside those spans remains literal. Highlight and caption intervals are half-open. For example, a cue from 1001 to 2002 ms is active at `player.seek(1.001)` and finished at `player.seek(2.002)`. A zero-duration stroke appears in full at the boundary.
 
+## Named colors on light and dark paper
+
+A chapter supplies one set of named colors in `continuity.colors`. The adapter keeps that palette in the tape and `portableTikz` returns its original paint. The player and TikZ exporter use a separate rendering palette for each theme. If a swatch has less than 4.5 to 1 contrast against that theme's paper, they mix in the theme's ink in sixteenth steps until it reaches the threshold. They use the result for every occurrence of that name, so a label can still identify its corresponding curve. Literal hex colors in the drawing and authored annotation strokes stay unchanged. Translucency and colored backgrounds can affect contrast. The auditor checks the result.
+
+![The original pale colors of a sample vector sum on cream paper, the corrected print palette and the same sum on dark paper](palette.png)
+
+In this independent example the minimum text contrast rose from 1.635 to 4.800 on light paper. The two dark-theme captures matched pixel for pixel at a minimum contrast of 8.456. The [regression tests](../tests/portable-paint.test.mjs) also cover a dark swatch on dark paper, changing themes twice, measured and unmeasured TeX output and a deliberately low-contrast literal.
+
 ## Read-only integration check
 
 With an existing working `../lyran-ai` checkout and Playwright Chromium, run `npm run bridge` from Lyranim. This optional command [classifies every JSON file](../scripts/portable-files.mjs) under `portable-tapes/` by content and checks every catalogue reference against a chapter in the same directory. It uses the original `lib/vector-tape.ts` parser and `lib/tikz-svg.ts` compiler and renders each raw chapter in Chromium. The sibling's `components/cinema/ScrollPlayer.tsx` informed the fixed-width and local-coordinate conventions. The test imports no application UI.
@@ -65,3 +73,19 @@ The check reads the first path's endpoints and the filled triangle's actual SVG 
 
 The result covers the portable corpus available for this release. It does not promise pixel identity to the original React player, support for every TeX package or compatibility with a different tape version.
 
+
+### Check both distributable players
+
+When the optional corpus is available, run the following after compiling and packing. The first argument chooses the installed Playwright engine. The next two arguments are optional and specify the directory containing the npm tarball and the path to a trusted copy of the global script.
+
+```sh
+node scripts/check-bridge-embed.mjs chromium output/v2/release dist/lyranim-embed.global.js
+node scripts/check-bridge-embed.mjs firefox
+node scripts/check-bridge-embed.mjs webkit
+```
+
+The [distribution check](../scripts/check-bridge-embed.mjs) installs the package from disk in a temporary project with npm offline. It imports all three public spellings of the v6 adapter and passes the raw chapter to the standalone script as an in-memory Blob URL. External requests are blocked. The check reads the JSON files again at the end to confirm their digests. It writes no chapter content to disk.
+
+Each raw chapter goes through both themes. After the players agree on the complete adapted tape, the check compares forward and reverse snapshots of the boxes, arrows, block-local ink, highlighted terms and captions. It also measures every end-of-block layout and slider step. This covers 88 loads, 6,194 instants in each direction and 180 stepped values per browser.
+
+The first light-theme run flagged low contrast 97 times across nine chapters. Nineteen diagram labels used named swatches intended for dark paper. The rendering palette above resolves this without changing the raw chapters. A separate Firefox comparison found that 178 arrow paths differed between forward and reverse seeks. The greatest coordinate difference was 0.00006104 CSS px. Measuring a block before and after scrolling had changed the last digits of a vertical coordinate. The player now rounds both docking heights to the same 0.001 px precision as the arrowhead. The test still requires identical path strings.

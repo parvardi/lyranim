@@ -54,7 +54,7 @@ export async function browserSession(hidpi = false, { unlocked = false } = {}) {
       if (url.origin !== "http://lyranim.local") return route.abort()
       if (p === "/") return route.fulfill({ body: shell, contentType: "text/html" })
       let file
-      if (p === "/style.css") file = join(root, "src/player/style.css")
+      if (p === "/style.css") file = join(root, "dist/style.css")
       if (/^\/dist\/[\w/-]+\.js$/.test(p)) file = join(root, p)
       if (/^\/katex\/(katex\.mjs|katex\.min\.css|fonts\/[\w-]+\.woff2?)$/.test(p))
         file = join(katex, p.slice(7))

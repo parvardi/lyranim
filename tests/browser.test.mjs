@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test"
 import assert from "node:assert/strict"
 import { gzipSync } from "node:zlib"
+import { readFileSync } from "node:fs"
 import { browserSession } from "../scripts/browser.mjs"
 import { showcase, classroomShowcase } from "../dist/showcase/index.js"
 import * as L from "../dist/index.js"
@@ -15,6 +16,21 @@ after(async () => {
   assert.deepEqual(s?.errors, [])
 })
 const show = (t, options = {}) => page.evaluate(async ([t, o]) => window.load(t, o), [t, options])
+test("package • published CSS preserves every source rule in cascade order", async () => {
+  const source = readFileSync("src/player/style.css", "utf8")
+  const published = readFileSync(new URL(import.meta.resolve("lyranim/style.css")), "utf8")
+  const [a, b] = await page.evaluate(
+    (inputs) =>
+      inputs.map((text) => {
+        const css = new CSSStyleSheet()
+        css.replaceSync(text)
+        return [...css.cssRules].map((rule) => rule.cssText)
+      }),
+    [source, published],
+  )
+  assert.ok(a.length > 25)
+  assert.deepEqual(b, a)
+})
 const tape = (...items) => ({
   version: 1,
   title: "Geometry",

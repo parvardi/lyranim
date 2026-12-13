@@ -97,7 +97,7 @@ export async function studio({ file, port = 4477, open = false } = {}) {
             read("./studio/worker.js"),
           ]),
         )
-      if (url === "/player.css") return send(css, read("../src/player/style.css"))
+      if (url === "/player.css") return send(css, read("../dist/style.css"))
       if (assets.has(url))
         return send(
           url.endsWith(".css") ? css : url.endsWith(".js") ? js : html,
