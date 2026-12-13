@@ -410,6 +410,108 @@
       [hidden] {
         display: none !important;
       }
+      #footage {
+        max-width: 1040px;
+        margin-inline: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 640px) minmax(258px, 1fr);
+        gap: 26px;
+      }
+      #footage .crop img {
+        width: 300%;
+        height: 300%;
+      }
+      #filmArt {
+        outline: 1px solid #425064;
+        border-radius: 5px;
+      }
+      #neighbors {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-top: 12px;
+        gap: 9px;
+      }
+      #neighbors button {
+        overflow: hidden;
+        padding: 2px 2px 7px;
+        color: var(--muted);
+        font: 12px var(--code);
+      }
+      #neighbors button[aria-pressed="true"] {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      #neighbors .crop {
+        margin-bottom: 7px;
+      }
+      .details {
+        min-width: 0;
+      }
+      .details p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.52;
+        margin: 12px 0;
+      }
+      #reasonButtons {
+        display: grid;
+        gap: 6px;
+      }
+      #reasonButtons button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        text-align: left;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      #reasonButtons span {
+        font: 12px var(--code);
+        color: var(--gold);
+      }
+      #quality {
+        justify-content: space-between;
+        line-height: 1.7;
+        margin: 10px 0;
+      }
+      .chart {
+        border-top: 1px solid var(--edge);
+        margin-top: 18px;
+        padding-top: 16px;
+      }
+      .chart svg {
+        width: 100%;
+        height: 90px;
+        display: block;
+        background: linear-gradient(#0b1421, #111e31);
+        border-bottom: 1px solid #39516e;
+        margin: 10px 0 5px;
+      }
+      #trace {
+        stroke: var(--accent);
+        fill: #63e2fb29;
+        vector-effect: non-scaling-stroke;
+      }
+      #locator {
+        stroke: var(--gold);
+        stroke-width: 2;
+        vector-effect: non-scaling-stroke;
+      }
+      .details .group {
+        gap: 15px;
+        font-size: 13px;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 810px) {
+        #footage {
+          grid-template-columns: minmax(0, 1fr);
+          max-width: 640px;
+          gap: 18px;
+        }
+        .chart svg {
+          height: 72px;
+        }
+      }
       @media (max-width: 1100px) {
         aside {
           display: none;
@@ -533,8 +635,10 @@
         <select class="mobile" id="mobile" aria-label="Study"></select>
         <div class="row">
           <div class="modes">
-            <button id="frames">Keyframes</button><button id="compare">Compare passes</button>
+            <button id="frames">Keyframes</button><button id="compare">Compare passes</button
+            ><button id="film" hidden>Film</button>
           </div>
+          <span id="format" class="key" hidden></span>
           <div id="theme">
             <button id="dark"><i></i>Obsidian<span class="long"> Cinema</span></button
             ><button id="light"><i></i>Warm<span class="long"> Monograph</span></button>
@@ -569,6 +673,43 @@
             <span class="key" id="change"></span><button id="difference">Next change →</button>
           </div>
         </section>
+        <section id="footage" aria-label="Decoded MP4 frames" hidden>
+          <div>
+            <a id="filmArt" class="crop" target="_blank"><img id="photo" alt="" /></a>
+            <div id="quality" class="facts"></div>
+            <nav id="neighbors" aria-label="Three consecutive frames"></nav>
+          </div>
+          <div class="details">
+            <span class="stamp">Review point</span>
+            <div id="reasonButtons">
+              <button>Largest change<span></span></button>
+              <button>Local spike<span></span></button>
+              <button>Lowest similarity<span></span></button>
+            </div>
+            <p id="why"></p>
+            <div class="chart">
+              <div class="row">
+                <span class="key">Frame change</span><span class="key" id="position"></span>
+              </div>
+              <svg
+                viewBox="0 0 600 100"
+                role="img"
+                aria-label="Change in brightness between frames relative to the film's largest change"
+                preserveAspectRatio="none"
+              >
+                <path id="trace"></path>
+                <line id="locator" y1="0" y2="100"></line>
+              </svg>
+              <div class="row key"><span>0 s</span><span>5 s</span><span>10 s</span></div>
+              <p>The gold line marks the selected frame. Each film uses its own vertical scale.</p>
+            </div>
+            <div class="group">
+              <a class="out" target="_blank" id="sheet">All nine frames</a>
+              <a class="out" target="_blank" id="details">Measurements</a>
+              <a class="out" target="_blank" id="scores">RGB scores</a>
+            </div>
+          </div>
+        </section>
         <nav id="thumbs" aria-label="Sample times"></nav>
         <div class="controls">
           <div class="group">
@@ -576,7 +717,7 @@
             <a id="contact" target="_blank" class="out">Contact sheet</a>
             <a id="tape" target="_blank" class="out">Tape JSON</a>
           </div>
-          <span class="long">← → Time &nbsp; ↑ ↓ Study &nbsp; T Theme</span>
+          <span class="long" id="shortcuts">← → Time &nbsp; ↑ ↓ Study &nbsp; T Theme</span>
         </div>
       </article>
     </main>
@@ -598,6 +739,9 @@
         theme = 0,
         at = 50,
         compare = false,
+        reviewing = false,
+        row = 0,
+        column = 1,
         overlay = false
       const node = (tag, text, cls) => {
         const el = document.createElement(tag)
@@ -736,7 +880,8 @@
       function jump(i) {
         study = (i + count) % count
         highlight()
-        paint()
+        if (reviewing && studies[study].film) choicesFilm[row].click()
+        else paint()
       }
       function steps() {
         return compare ? columns : checkpoints
@@ -799,10 +944,90 @@
         }
         steps().forEach((p, i) => press(nav.children[i], p === at))
       }
+      const criteria = [
+        "The largest brightness change between consecutive frames. A count or a new line of math can make a large step.",
+        "The change that most exceeds the average of its two neighbors. Check for a flash or an abrupt cut.",
+        "The decoded frame least similar to the offline player at the same instant. RGB SSIM is 1 for an exact match.",
+      ]
+      const choicesFilm = Array.from(get("reasonButtons").children)
+      choicesFilm.forEach(
+        (button, i) =>
+          (button.onclick = () => {
+            row = i
+            column = Math.max(
+              0,
+              Math.min(2, studies[study].film.centers[row] - startAt(studies[study].film)),
+            )
+            paint()
+          }),
+      )
+      const views = [0, 1, 2].map((x) => {
+        const button = node("button")
+        const crop = node("span", undefined, "crop")
+        const img = node("img")
+        img.alt = ""
+        crop.append(img)
+        const label = node("span")
+        button.append(crop, label)
+        get("neighbors").append(button)
+        button.onclick = () => {
+          column = x
+          paint()
+        }
+        return { button, img, label }
+      })
+      function startAt(film) {
+        return Math.max(0, Math.min(597, film.centers[row] - 1))
+      }
+      function filmView({ id, title, film }) {
+        const { theme, delta, scores, centers } = film
+        const start = startAt(film),
+          t = start + column
+        const sheet = "transitions/" + id + ".png"
+        const cell = (img, x) => {
+          if (img.getAttribute("src") !== sheet) img.src = sheet
+          img.style.top = -100 * row + "%"
+          img.style.left = -100 * x + "%"
+        }
+        get("clock").textContent = "Frame " + t + " · " + (t / 60).toFixed(3) + " s"
+        get("format").textContent = "H.264 · 60 fps · " + names[colors.indexOf(theme)]
+        get("sheet").href = get("filmArt").href = sheet
+        get("details").href = "transitions/" + id + ".json"
+        get("scores").href = "playback/" + id + ".json"
+        get("photo").alt = title + ", decoded frame " + t
+        cell(get("photo"), column)
+        views.forEach(({ button, img, label }, x) => {
+          cell(img, x)
+          label.textContent = "Frame " + (start + x)
+          press(button, x === column)
+        })
+        choicesFilm.forEach((b, k) => {
+          press(b, k === row)
+          b.firstElementChild.textContent = "#" + centers[k]
+        })
+        get("quality").replaceChildren(
+          node("span", "640 × 360 preview"),
+          node("b", "RGB SSIM " + scores[row][column].toFixed(6)),
+        )
+        get("why").textContent = criteria[row]
+        const high = Math.max(...delta)
+        const path = delta.map((v, i) => i + " " + (99 - (96 * v) / high).toFixed(2)).join(" L")
+        get("trace").setAttribute("d", "M0 100 L" + path + " L599 100 Z")
+        for (const key of ["x1", "x2"]) get("locator").setAttribute(key, t)
+        get("position").textContent = ((delta[t] * 100) / high).toFixed(1) + "% of peak"
+      }
       function paint() {
         const { id, title, boxes } = studies[study]
         const folder = id + "/" + colors[theme] + "/"
         const png = folder + at + ".png"
+        const hasFilm = !!studies[study].film
+        if (!hasFilm) reviewing = false
+        get("film").hidden = !hasFilm
+        get("footage").hidden = get("format").hidden = !reviewing
+        get("theme").hidden = get("thumbs").hidden = get("contact").hidden = reviewing
+        get("shortcuts").textContent = reviewing
+          ? "← → Frame   ·   ↑ ↓ Study   ·   Esc Keyframes"
+          : "← → Time   ·   ↑ ↓ Study   ·   T Theme"
         get("title").textContent = title
         get("stamp").textContent = "Study " + id + " / " + count
         get("clock").textContent = (compare ? "Comparison" : "Keyframe") + " · " + at + "%"
@@ -811,10 +1036,12 @@
         get("tape").href = id + "/tape.json"
         press(get("dark"), !theme)
         press(get("light"), !!theme)
-        press(get("frames"), !compare)
-        press(get("compare"), compare)
-        get("single").hidden = compare
-        get("dual").hidden = !compare
+        press(get("frames"), !compare && !reviewing)
+        press(get("compare"), compare && !reviewing)
+        press(get("film"), reviewing)
+        get("single").hidden = compare || reviewing
+        get("dual").hidden = !compare || reviewing
+        if (reviewing) return filmView(studies[study])
         if (compare) {
           panes.forEach((update) => update())
           get("change").textContent = changeAt(index()) || "Identical frames"
@@ -864,7 +1091,12 @@
         theme = 0
         paint()
       }
+      get("film").onclick = () => {
+        reviewing = true
+        choicesFilm[row].click()
+      }
       get("frames").onclick = () => {
+        reviewing = false
         compare = false
         paint()
       }
@@ -874,6 +1106,7 @@
       }
       get("compare").hidden = !final
       get("compare").onclick = () => {
+        reviewing = false
         compare = true
         at = columns.reduce((a, b) => (Math.abs(a - at) <= Math.abs(b - at) ? a : b))
         paint()
@@ -882,13 +1115,20 @@
         if (e.target.matches("input,select") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey)
           return
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-          move(e.key === "ArrowRight" ? 1 : -1)
+          if (reviewing) {
+            column = (column + (e.key === "ArrowRight" ? 1 : 2)) % 3
+            paint()
+            if (e.target.closest("#neighbors")) views[column].button.focus()
+          } else move(e.key === "ArrowRight" ? 1 : -1)
           if (e.target.closest("#thumbs"))
             get("thumbs").querySelector('[aria-pressed="true"]').focus()
         } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
           jump(study + (e.key === "ArrowDown" ? 1 : -1))
           if (e.target.closest("#studies")) buttons[study].focus({ preventScroll: true })
-        } else if (e.key.toLowerCase() === "t") {
+        } else if (e.key === "Escape" && (reviewing || compare)) {
+          get("frames").click()
+          get("frames").focus()
+        } else if (!reviewing && e.key.toLowerCase() === "t") {
           theme = 1 - theme
           paint()
         } else return

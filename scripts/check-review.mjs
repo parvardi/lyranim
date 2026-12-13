@@ -162,8 +162,120 @@ try {
       Object.values(r.themes).flatMap((group) => group.flatMap((f) => f.boxes)),
     ).length,
   )
+  const films = await page.locator("#film").isVisible()
+  if (process.argv.includes("--films")) assert.ok(films, "Missing review of decoded movies")
+  let cells = 0
+  if (films) {
+    await click("#film")
+    assert.ok(await page.locator("#footage").isVisible())
+    assert.equal(
+      await page
+        .locator("#single, #dual, #theme, #thumbs")
+        .evaluateAll((nodes) => nodes.every((n) => n.hidden)),
+      true,
+    )
+    for (const [i, { id, title }] of telemetry.entries()) {
+      await page.selectOption("#mobile", String(i))
+      assert.equal(await text("#title"), title)
+      const file = "transitions/" + id
+      const records = "playback/" + id + ".json"
+      const source = JSON.parse(await readFile(join(root, file + ".json"), "utf8"))
+      const playback = JSON.parse(await readFile(join(root, records), "utf8"))
+      assert.equal(source.videoSHA256, playback.videoSHA256)
+      const result = await page.evaluate(async () => {
+        const node = (key) => document.getElementById(key)
+        const photo = node("photo")
+        await photo.decode()
+        const selectors = Array.from(node("reasonButtons").children)
+        const thumbs = Array.from(node("neighbors").children)
+        const rows = selectors.map((btn) => {
+          btn.click()
+          const initial = node("clock").textContent
+          const points = thumbs.map((thumb) => {
+            thumb.click()
+            return [
+              thumb.textContent,
+              node("clock").textContent,
+              photo.alt,
+              photo.style.top,
+              photo.style.left,
+              node("quality").querySelector("b").textContent,
+              Number(node("locator").getAttribute("x1")),
+              Number(node("locator").getAttribute("x2")),
+              node("position").textContent,
+              thumb.getAttribute("aria-pressed"),
+            ]
+          })
+          return { center: btn.querySelector("span").textContent, initial, points }
+        })
+        return {
+          src: photo.getAttribute("src"),
+          size: [photo.naturalWidth, photo.naturalHeight],
+          rows,
+          links: ["sheet", "filmArt", "details", "scores"].map((k) => node(k).getAttribute("href")),
+          graph: node("trace").getAttribute("d"),
+        }
+      })
+      assert.equal(result.src, file + ".png")
+      assert.deepEqual(result.size, [1920, 1080])
+      assert.deepEqual(result.links, [file + ".png", file + ".png", file + ".json", records])
+      const high = Math.max(...source.delta)
+      assert.equal(
+        result.graph,
+        "M0 100 L" +
+          source.delta.map((v, j) => j + " " + (99 - (96 * v) / high).toFixed(2)).join(" L") +
+          " L599 100 Z",
+      )
+      assert.equal(result.rows.length, 3)
+      const clock = (t) => "Frame " + t + " · " + (t / 60).toFixed(3) + " s"
+      for (const [row, { center, initial, points }] of result.rows.entries()) {
+        const pick = source.centers[row]
+        const start = Math.max(0, Math.min(597, pick - 1))
+        assert.equal(center, "#" + pick)
+        assert.equal(initial, clock(pick))
+        assert.equal(points.length, 3)
+        for (const [col, point] of points.entries()) {
+          const t = start + col
+          assert.deepEqual(point, [
+            "Frame " + t,
+            clock(t),
+            title + ", decoded frame " + t,
+            -100 * row + "%",
+            -100 * col + "%",
+            "RGB SSIM " + playback.scores[t].toFixed(6),
+            t,
+            t,
+            ((source.delta[t] * 100) / high).toFixed(1) + "% of peak",
+            "true",
+          ])
+          cells++
+        }
+      }
+    }
+    assert.equal(cells, 324)
+    await page.selectOption("#mobile", "7")
+    await click("#neighbors button:first-child")
+    const time = await text("#clock")
+    await page.keyboard.press("ArrowLeft")
+    assert.notEqual(await text("#clock"), time)
+    assert.equal(
+      await page.locator("#neighbors button:last-child").getAttribute("aria-pressed"),
+      "true",
+    )
+    await page.keyboard.press("ArrowRight")
+    assert.equal(await text("#clock"), time)
+    await page.keyboard.press("ArrowDown")
+    assert.equal(await text("#title"), telemetry[8].title)
+    for (const width of widths) {
+      await resize(width)
+      await shot("film-" + width)
+    }
+    await page.keyboard.press("Escape")
+    assert.ok(await page.locator("#single").isVisible())
+    assert.equal(await page.locator("#frames").getAttribute("aria-pressed"), "true")
+  }
   assert.deepEqual(errors, [])
-  console.log({ frames, boxes, widths, errors })
+  console.log({ frames, boxes, cells, widths, errors })
 } finally {
   await browser.close()
 }

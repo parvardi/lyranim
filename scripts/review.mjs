@@ -8,7 +8,35 @@ import assert from "node:assert/strict"
 export const checkpoints = [10, 15, 30, 45, 50, 70, 75, 90, 100]
 export const colors = ["obsidian-cinema", "warm-monograph"]
 
-export function reviewIndex(root, passes) {
+/** Recompute the review positions before presenting any film measurements. */
+export function filmData(record, playback) {
+  const { delta, centers, unchanged, width, height } = record
+  assert.equal(record.id, playback.id)
+  assert.equal(record.title, playback.title)
+  assert.equal(record.videoSHA256, playback.videoSHA256)
+  assert.deepEqual([width, height], [480, 270])
+  assert.equal(delta.length, 600)
+  assert.equal(delta[0], 0)
+  assert.ok(delta.every((v) => Number.isInteger(v) && v >= 0 && v <= 255 * width * height))
+  assert.equal(playback.frames.length, 600)
+  assert.equal(playback.scores.length, 600)
+  const expected = playback.frames.flatMap((frame, i) =>
+    i && frame.sha256 === playback.frames[i - 1].sha256 ? [i] : [],
+  )
+  assert.deepEqual(unchanged, expected)
+  const changes = delta.slice(2, -1).map((v, i) => v - (delta[i + 1] + delta[i + 3]) / 2)
+  assert.deepEqual(centers, [
+    delta.indexOf(Math.max(...delta)),
+    2 + changes.indexOf(Math.max(...changes)),
+    playback.scores.indexOf(Math.min(...playback.scores)),
+  ])
+  const scores = centers.map((i) => {
+    const start = Math.max(0, Math.min(597, i - 1))
+    return playback.scores.slice(start, start + 3)
+  })
+  return { delta, centers, scores, theme: playback.theme }
+}
+export function reviewIndex(root, passes, films = []) {
   assert.ok(passes.length && passes.every((p) => /^[\w-]+$/.test(p)))
   const revisions = passes.map((p) =>
     JSON.parse(readFileSync(join(root, "reviews", p, "report.json"), "utf8")),
@@ -40,8 +68,9 @@ export function reviewIndex(root, passes) {
     series,
     checkpoints,
     colors,
-    studies: release.reports.map(({ id, title, themes }) => ({
+    studies: release.reports.map(({ id, title, themes }, i) => ({
       id,
+      film: films[i],
       title,
       boxes: colors.flatMap((theme) => themes[theme].map((f) => f.boxes)),
     })),
@@ -71,6 +100,7 @@ export function reviewIndex(root, passes) {
     "docs/seam.png",
     "docs/arrows.png",
     "docs/arrowproof.png",
+    "docs/closure.png",
     "examples/cover.mjs",
     "examples/chase.tex",
     "examples/bell.tex",
