@@ -413,6 +413,25 @@ test("motion • minimum for a point and a square is independent of the phase", 
   )
   near(L.cyclicAlignment([[1, 2]], [[4, 6]]).cost, 25)
 })
+function checkCost(p, q) {
+  // Two-point Gauss integration on every joint span is independent
+  // of the integrated endpoint formula in the solver.
+  return (s) => {
+    const cuts = [
+      ...p.knots.map((x) => x / p.length),
+      ...q.knots.map((x) => L.mod(x / q.length - s, 1)),
+    ].sort((x, y) => x - y)
+    let y = 0
+    for (let i = 1; i < cuts.length; i++) {
+      const h = (cuts[i] - cuts[i - 1]) / 2
+      for (const sign of [-1, 1]) {
+        const r = cuts[i - 1] + h * (1 + sign / Math.sqrt(3))
+        y += h * L.dist(p.pointAt(r), q.pointAt(L.mod(r + s, 1))) ** 2
+      }
+    }
+    return y
+  }
+}
 test("motion • phase near a short side of a non-convex polygon", () => {
   const a = [
     [0, 0],
@@ -431,26 +450,168 @@ test("motion • phase near a short side of a non-convex polygon", () => {
   ]
   const p = new L.ArcLengthLUT(a, true),
     q = new L.ArcLengthLUT(b, true)
-  // Two-point Gauss integration on every joint span is independent
-  // of the integrated endpoint formula in the solver.
-  const cost = (s) => {
-    const cuts = [
-      ...p.knots.map((x) => x / p.length),
-      ...q.knots.map((x) => L.mod(x / q.length - s, 1)),
-    ].sort((x, y) => x - y)
-    let y = 0
-    for (let i = 1; i < cuts.length; i++) {
-      const h = (cuts[i] - cuts[i - 1]) / 2
-      for (const sign of [-1, 1]) {
-        const r = cuts[i - 1] + h * (1 + sign / Math.sqrt(3))
-        y += h * L.dist(p.pointAt(r), q.pointAt(L.mod(r + s, 1))) ** 2
-      }
-    }
-    return y
-  }
+  const cost = checkCost(p, q)
   const opt = L.cyclicAlignment(a, b)
   near(cost(opt.shift), opt.cost, 1e-8)
   for (let i = 0; i < 1024; i++) assert.ok(cost(i / 1024) >= opt.cost - 1e-8)
   near(cost(opt.shift + 1e-6), cost(opt.shift - 1e-6), 1e-8)
   near(L.cyclicAlignment(b, a).shift, 1 - opt.shift, 1e-10)
+})
+
+for (const backwards of [false, true])
+  for (let i = 0; i < 4; i++) {
+    test(
+      "motion • closing a square with " +
+        (backwards ? "opposite" : "same") +
+        " winding at corner " +
+        i,
+      () => {
+        const vertices = backwards ? square.slice().reverse() : square
+        const open = L.path(square),
+          closed = L.path(vertices.slice(i).concat(vertices.slice(0, i)), { closed: true })
+        const a = L.opticalMorph(open, closed),
+          b = L.opticalMorph(closed, open)
+        assert.equal(a.strategy, "direct")
+        assert.equal(a.reversed, backwards)
+        near(a.shift, L.mod(7 / 8 + ((backwards ? 1 : -1) * i) / 4, 1))
+        near(b.shift, a.shift)
+        // The uniform correspondence cuts the fourth side in the middle.
+        xy(a.target[0][0], [0, 50])
+        xy(a.target.at(-1)[3], [0, 50])
+        assert.deepEqual(a.source, b.target)
+        assert.deepEqual(a.target, b.source)
+        const areaAt = (t) => 10000 - (6250 / 3) * t * (1 - t)
+        for (let k = 0; k <= 120; k++) {
+          const t = k / 120
+          const q = a.at(t)
+          near(L.signedArea(q.points), areaAt(t), 1e-7)
+          near(L.signedArea(b.at(1 - t).points), areaAt(t), 1e-7)
+          if (k < 120) near(L.dist(q.points[0], q.points.at(-1)), 100 * (1 - t))
+        }
+      },
+    )
+  }
+test("motion • a moving cut on a nonuniform polygon minimises the true open integral", () => {
+  const open = L.path([
+    [5, 6],
+    [24, 8],
+    [27, 39],
+    [14, 92],
+    [0, 55],
+  ])
+  const loop = L.path(
+    [
+      [3, 14],
+      [76, -3],
+      [101, 52],
+      [-5, 93],
+    ],
+    { closed: true },
+  )
+  const plan = L.opticalMorph(open, loop)
+  const cost = checkCost(new L.ArcLengthLUT(open), new L.ArcLengthLUT(loop))
+  near(cost(plan.shift), plan.cost, 1e-8)
+  near(cost(plan.shift - 1e-6), cost(plan.shift + 1e-6), 1e-8)
+  for (let i = 0; i < 1024; i++) assert.ok(cost(i / 1024) >= plan.cost - 1e-8)
+})
+
+const cap = [
+  [0, 0],
+  [0, 120],
+  [120, 120],
+  [120, 0],
+]
+const ribbon = L.path([cap], { closed: true })
+function birth(parent, c) {
+  const target = L.path(
+    square.map((point) => L.add(c, L.sub(point, [50, 50]))),
+    { closed: true },
+  )
+  const forward = L.morphComponents([parent], [parent, target])
+  const reverse = L.morphComponents([parent, target], [parent])
+  const x = forward(0.25)[1]
+  assert.deepEqual(reverse(0.75)[1], x)
+  return L.scale(L.sub(x.points[0], L.scale(target.points[0], 0.25)), 4 / 3)
+}
+test("motion • a new component starts on the nearest edge, even far from a vertex", () => {
+  xy(birth(quad, [42, -50]), [42, 0])
+  xy(birth(quad, [-30, 28]), [0, 28])
+  xy(birth(quad, [140, -75]), [100, 0])
+})
+test("motion • the implicit chord of a closed cubic is also a birth location", () => {
+  xy(birth(ribbon, [76.125, -30]), [76.125, 0])
+})
+test("motion • split a Bézier at the normal foot, independent of tessellation", () => {
+  const t = 0.3127
+  const q = L.cubicAt(cap, t)
+  const n = L.unit([2 * t - 1, 2 * t * (1 - t)])
+  const c = L.add(q, L.scale(n, 23))
+  xy(birth(ribbon, c), q, 1e-9)
+  const sparse = { ...ribbon, points: [cap[0], L.cubicAt(cap, 0.5), cap[3]] }
+  xy(birth(sparse, c), q, 1e-9)
+})
+
+test("motion • a turning U has continuous acceleration at the safe collapse", () => {
+  const u = [
+    [-4, -4],
+    [-3, -4],
+    [-3, 3],
+    [3, 3],
+    [3, -4],
+    [4, -4],
+    [4, 4],
+    [-4, 4],
+  ]
+  const m = L.opticalMorph(
+    u,
+    u.map((p) => p.map((x) => -x)),
+    { closed: true },
+  )
+  assert.equal(m.strategy, "collapse")
+  const pivot = m.at(0.5).points[0]
+  for (const q of m.at(0.5).points) xy(q, pivot)
+  // Zero first and second derivative means a cubic approach at both sides.
+  for (const sign of [-1, 1]) {
+    const r = (dt) => L.dist(m.at(0.5 + sign * dt).points[0], pivot)
+    assert.ok(r(0.0001) / r(0.00005) > 7.99)
+    for (let i = 1; i < 240; i++) assert.ok(L.signedArea(m.at(0.5 + (sign * i) / 480).points) > 0)
+  }
+})
+test("motion • redraw handles an open seam even with the same number of knots", () => {
+  const a = L.path(square)
+  const b = L.path(square.slice().reverse(), { closed: true })
+  const board = {
+    timing: { start: 0, duration: 1, ease: "linear" },
+    range: [0, 1],
+    frames: [[a], [b]],
+  }
+  for (const t of [0.5, 0.75, 0.125, 0.5]) {
+    const q = L.redrawFrame(board, t, {})[0]
+    assert.equal(q.closed, false)
+    assert.ok(L.signedArea(q.points) > 9400)
+    near(L.dist(q.points[0], q.points.at(-1)), 100 * (1 - t))
+  }
+})
+
+test("motion • changing vertex zero preserves the path strategy and minimum across 800 outlines", () => {
+  let seed = 1036034
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
+  const polygon = (n, closed) =>
+    L.path(
+      L.seq(n, (i) =>
+        L.cis((2 * Math.PI * (i + random() * 0.4)) / n, 25 + 120 * random()).map(Math.round),
+      ),
+      { closed },
+    )
+  for (let i = 0; i < 800; i++) {
+    const from = polygon(3 + (i % 16), !!(i % 2)),
+      to = polygon(4 + ((7 * i) % 23), true)
+    const k = i % to.points.length
+    const shifted = L.path(to.points.slice(k).concat(to.points.slice(0, k)), { closed: true })
+    const p = L.opticalMorph(from, to),
+      q = L.opticalMorph(from, shifted)
+    near(p.cost, q.cost, 1e-8)
+    assert.equal(p.strategy, q.strategy)
+    for (const t of [0.2, 0.4, 0.5, 0.6, 0.8]) assert.ok(L.signedArea(p.at(t).points) >= -1e-9)
+  }
 })

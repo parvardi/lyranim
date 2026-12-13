@@ -1,6 +1,15 @@
 // Coefficients in ascending order. Isolate real roots on a bounded interval
 // between consecutive derivative roots. Even-multiplicity contacts are kept.
+import type { XY } from "../math.js"
 export type Poly = number[]
+
+/** One component of a line or cubic, in ascending powers of its parameter. */
+export function coordinatePolynomial(points: XY[], axis: number) {
+  const [a, b, c, d] = points.map((p) => p[axis])
+  return points.length === 2
+    ? [a, b - a]
+    : [a, 3 * (b - a), 3 * (c - 2 * b + a), d - 3 * c + 3 * b - a]
+}
 export const times = (p: Poly, k: number) => p.map((x) => k * x)
 export function sum(...parts: Poly[]) {
   const p: Poly = []

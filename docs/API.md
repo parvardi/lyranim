@@ -61,7 +61,7 @@ const tape = L.scene("Midpoint rule", function* () {
 }, { sliders: [{ name: "N", min: 3, max: 20, step: 1, value: 3 }] })
 ```
 
-Here `L` is `import * as L from "lyranim"`. `alwaysRedraw` samples the callback during authoring. Adjacent equal-topology frames interpolate positions. Adjacent nonempty path lists with changing point or component counts use optical morphing. Mixed primitive lists of different lengths step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
+Here `L` is `import * as L from "lyranim"`. `alwaysRedraw` samples the callback during authoring. Adjacent equal-topology polylines interpolate positions. Adjacent nonempty path lists with Bézier spans, changing point or component counts or a change of closure use optical morphing. Mixed primitive lists of different lengths step between samples. No function source is shipped in the tape. Use live built-in models for exact geometry on a pointer event.
 
 ## Mathematical coordinates
 

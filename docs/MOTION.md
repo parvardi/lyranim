@@ -23,7 +23,17 @@ For `hobbySpline`, choose `cyclic`, endpoint `curl`, a scalar `tension` or per-s
 
 The solver normalizes each polygon to unit perimeter. This rescales the phase-dependent cross term by a positive constant and leaves the minimizing phase unchanged. For the normalized integral E, integration by parts gives E″(φ) = 2 ∫ A′(s) · B′(s + φ) ds, so |E″| ≤ 2. On an interval of width h the chord minus u(1 − u)h², with u in [0, 1], therefore bounds E below. The search uses this bound to discard intervals that cannot improve the best cost. Between consecutive knot alignments the integral is cubic and its stationary points solve a quadratic. At widths below 3e−8 the secant error is at most 2.25e−16 in normalized units, before floating-point roundoff. An input requiring over 64 million knot visits in the search raises a range error. The tests include two identical 260-tip stars with different starting points, where coarse cyclic sampling missed the matching tip.
 
-The crossing guard checks the linearly moving polygon at orientation events. It assumes simple contours and is limited by tessellation tolerance and floating-point precision. If the correspondence folds, it contracts and grows through a common point. Open-to-closed paths join their ends at completion. `morphComponents` supports multiple contours, partitions open strokes by destination lengths and grows extra closed components from a boundary vertex.
+The crossing guard checks the linearly moving polygon at orientation events. It assumes simple contours and is limited by tessellation tolerance and floating-point precision. If the correspondence folds, it contracts and grows through a common point with zero speed and acceleration at the handoff.
+
+### Closing a curve
+
+Pass a path with `closed: true` on just one side of the morph. The curve changes topology only when its two ends meet. The solver slides the cut on the closed outline while keeping the open ends in order. It measures the winding of the open path with an implicit chord. That chord contributes no distance to the phase search. With A open and B closed the second derivative above acquires a boundary term −2(A(1) − A(0)) · B′(φ). The solver therefore increases the secant error bound by a factor of 1 + ‖A(1) − A(0)‖ in normalized coordinates. Swapping the paths reverses the same motion.
+
+![Seven instants of an open square closing, with and without cut alignment, and a circle splitting from an arch](seam.png)
+
+The coral path illustrates the crossing that occurs when the target order is used literally. In cyan the sides meet halfway along the missing edge. All four possible starting corners in either winding give this result. For a square of side 100 px, the area measured with the remaining gap closed by a chord is 10,000 − (6,250/3)t(1 − t) px².
+
+`morphComponents` preserves component order. It partitions a single open stroke by the destination lengths. On a closed outline, a new component grows from the point nearest its target's mean vertex position. For a cubic span the solver checks endpoints and the roots of the derivative of squared distance, a polynomial of degree at most five. The last row shows a new circle leaving an arch between its two end knots.
 
 Use `criticallyDampedSpring(position, velocity, target, elapsedSeconds, angularFrequency)` or a `SpringTrack` to keep the velocity when changing goals. During playback the player applies this solution to pointer drags and live slider changes. Paused edits and `player.setSlider(name, value, false)` are immediate. Use `player.playbackRate` for a positive time multiplier.
 

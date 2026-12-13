@@ -1,10 +1,20 @@
-import { type XY, sub, mix, dist, cross, mod, clamp, seq } from "../math.js"
-import { quadratic } from "../geometry/polynomial.js"
+import { smooth } from "../easing.js"
+import { type XY, add, sub, mix, dist, cross, mod, clamp, seq } from "../math.js"
+import {
+  quadratic,
+  coordinatePolynomial,
+  derivative,
+  evalPoly,
+  roots,
+  product,
+  sum,
+} from "../geometry/polynomial.js"
 import {
   type Curve,
   type PathGeometry,
   type Cubic,
   ArcLengthLUT,
+  measured,
   flattenCubics,
   lineCubic,
   subCubic,
@@ -80,6 +90,9 @@ function energy(a: Knot[], b: Knot[], phase: number) {
     next = 1,
     curvature = 0
   while (b[j + 1][0] <= phase && j + 2 < b.length) j++
+  // An open source contributes the boundary term -2 ΔA · B'(phase).
+  for (const k of [1, 2] as const)
+    curvature -= (2 * (a.at(-1)![k] - a[0][k]) * (b[j + 1][k] - b[j][k])) / (b[j + 1][0] - b[j][0])
   let x = coord(b, j, phase, 1),
     y = coord(b, j, phase, 2)
   let u = a[0][1] - x,
@@ -115,10 +128,14 @@ function energy(a: Knot[], b: Knot[], phase: number) {
 
 /** Minimize integrated squared displacement over the full cyclic phase. */
 export function cyclicAlignment(from: XY[], to: XY[]) {
-  const A = new ArcLengthLUT(from, true),
+  return seam(from, to, true)
+}
+function seam(from: XY[], to: XY[], closed: boolean) {
+  const A = new ArcLengthLUT(from, closed),
     B = new ArcLengthLUT(to, true)
   const a = outline(A, true),
     b = outline(B, true)
+  const bound = 1 + dist(A.points[0], A.points.at(-1)!) / (A.length || 1)
   let visits = 0,
     best = energy(a, b, 0)
   const consider = (phase: number) => {
@@ -128,14 +145,15 @@ export function cyclicAlignment(from: XY[], to: XY[]) {
     return f
   }
   const solve = (p: typeof best, q: typeof best) => {
-    // E''=2 integral A'(s).B'(s+phase) ds by periodic integration by
-    // parts. |E''|<=2, so a parabola below the secant bounds the whole
-    // interval, even if it contains many local minima.
+    // E'' = 2 ∫ A'(s)·B'(s+phase) ds - 2 ΔA·B'(phase). On unit-speed
+    // curves |E''| <= 2(1 + |ΔA|), including a cut that slides over a
+    // corner of B. A parabola below the secant bounds the whole interval.
     const h = q.phase - p.phase
-    const r = clamp(0.5 + (p.value - q.value) / (2 * h * h))
-    const lower = (1 - r) * p.value + r * q.value - r * (1 - r) * h * h
+    const sag = h * h * bound
+    const r = clamp(0.5 + (p.value - q.value) / (2 * sag))
+    const lower = (1 - r) * p.value + r * q.value - r * (1 - r) * sag
     if (lower >= best.value) return
-    if (h <= p.next || h <= 3e-8) {
+    if (h <= p.next || sag <= 9e-16) {
       // Between knot events E is cubic. Solve its Hermite derivative.
       // At the width limit the maximum secant error is 2.25e-16.
       const d = (q.value - p.value) / h
@@ -184,7 +202,7 @@ const flat = ([a, b, c, d]: Cubic) => Math.max(dist(b, mix(a, d, 1 / 3)), dist(c
 
 /** A moving edge orientation is quadratic in time. A proper crossing can
  * only enter/leave at a root. Test every open interval of constant signs. */
-function unsafe(a: XY[], b: XY[]) {
+function unsafe(a: XY[], b: XY[], closed: boolean) {
   const n = a.length - 1
   const orientation = (i: number, j: number, k: number) => {
     const x = sub(a[j], a[i]),
@@ -208,7 +226,8 @@ function unsafe(a: XY[], b: XY[]) {
     for (let k = s + 1; k < n && bounds[k].l <= u.r; k++) {
       const v = bounds[k],
         j = v.i
-      if (v.b < u.t || v.t > u.b || Math.abs(j - i) === 1 || Math.abs(j - i) === n - 1) continue
+      if (v.b < u.t || v.t > u.b || Math.abs(j - i) === 1 || (closed && Math.abs(j - i) === n - 1))
+        continue
       const o = [
         orientation(i, i + 1, j),
         orientation(i, i + 1, j + 1),
@@ -251,14 +270,21 @@ export function opticalMorph(
   to: MorphInput,
   options: { closed?: boolean; tolerance?: number } = {},
 ) {
-  const a = geometryOf(from, options.closed)
-  let b = geometryOf(to, options.closed)
-  const closed = !!(a.closed && b.closed),
-    tol = options.tolerance ?? 0.18
+  const a = geometryOf(from, options.closed),
+    b = geometryOf(to, options.closed)
+  const tol = options.tolerance ?? 0.18
+  if (!a.closed || b.closed) return plan(a, b, tol)
+  // Keep the cut on the closed side even when running the operation backwards.
+  const p = plan(b, a, tol)
+  return { ...p, source: p.target, target: p.source, at: (t: number) => p.at(1 - t) }
+}
+
+function plan(a: PathGeometry, b: PathGeometry, tol: number) {
+  const closed = !!(a.closed && b.closed)
   if (!(tol > 0 && Number.isFinite(tol))) throw RangeError("Invalid morph tolerance")
   let reversed = false
-  if (closed) reversed = signedArea(a.points) * signedArea(b.points) < 0
-  else if (!a.closed && !b.closed) {
+  if (b.closed) reversed = signedArea(a.points) * signedArea(b.points) < 0
+  else {
     const p = a.points,
       q = b.points
     reversed =
@@ -267,7 +293,7 @@ export function opticalMorph(
   if (reversed) b = reverse(b)
   const A = new ArcLengthLUT(a),
     B = new ArcLengthLUT(b)
-  const { shift, cost } = closed ? cyclicAlignment(a.points, b.points) : { shift: 0, cost: 0 }
+  const { shift, cost } = b.closed ? seam(a.points, b.points, closed) : { shift: 0, cost: 0 }
   const knots = merge(fractions(A), fractions(B), shift)
   const source: Cubic[] = [],
     target: Cubic[] = []
@@ -287,23 +313,45 @@ export function opticalMorph(
   }
   for (let i = 1; i < knots.length; i++) visit(knots[i - 1], knots[i], 0)
   const polygon = (c: Cubic[]) => [...c.map((p) => p[0]), c.at(-1)![3]]
-  const guard = closed && A.length > 0 && B.length > 0 && unsafe(polygon(source), polygon(target))
+  const guard =
+    b.closed && A.length > 0 && B.length > 0 && unsafe(polygon(source), polygon(target), closed)
   const pivot = mix(center(a.points), center(b.points), 0.5),
     collapsed = lineCubic(pivot, pivot)
   function at(t: number): PathGeometry {
     if (t <= 0) return a
     if (t >= 1) return b
-    // Collapse and grow when even the minimum-travel correspondence folds.
+    // If the minimum-travel correspondence folds, leave the pivot
+    // with the same zero velocity and acceleration used to reach it.
+    const radius = smooth(Math.abs(2 * t - 1))
     const cubics = source.map((x, i) =>
-      !guard
-        ? mixCubic(x, target[i], t)
-        : t < 0.5
-          ? mixCubic(x, collapsed, 2 * t)
-          : mixCubic(collapsed, target[i], 2 * t - 1),
+      guard ? mixCubic(collapsed, t < 0.5 ? x : target[i], radius) : mixCubic(x, target[i], t),
     )
+
     return { points: flattenCubics(cubics, tol), cubics, closed }
   }
   return { shift, cost, reversed, source, target, at, strategy: guard ? "collapse" : "direct" }
+}
+
+// A component should grow from the outline itself, even when the closest
+// point is far from any vertex. Minimise squared distance on each original
+// span. Its derivative is linear on a segment and at most quintic on a cubic.
+function nearestPoint(from: PathGeometry[], center: XY) {
+  let best = from[0].points[0]
+  for (const g of from) {
+    const { points, cubics } = measured(g)
+    if (dist(points[0], center) < dist(best, center)) best = points[0]
+    for (let i = 1; i < points.length; i++) {
+      const c = (cubics?.[i - 1] ?? [points[i - 1], points[i]]).map((p) => sub(p, center))
+      const x = coordinatePolynomial(c, 0),
+        y = coordinatePolynomial(c, 1)
+      for (const u of roots(derivative(sum(product(x, x), product(y, y))))) {
+        const p = add(center, [evalPoly(x, u), evalPoly(y, u)])
+        if (dist(p, center) < dist(best, center)) best = p
+      }
+      if (dist(points[i], center) < dist(best, center)) best = points[i]
+    }
+  }
+  return best
 }
 
 /** Preserve existing component order. Open strokes split by destination length;
@@ -333,9 +381,7 @@ function morphComponentsForward(from: PathGeometry[], to: PathGeometry[]) {
   }
   const plans = to.map((q, i) => {
     if (!parts[i]) {
-      const c = center(q.points),
-        p = from.flatMap((x) => x.points).reduce((a, b) => (dist(c, a) < dist(c, b) ? a : b))
-      parts[i] = { points: [p], closed: q.closed }
+      parts[i] = { points: [nearestPoint(from, center(q.points))], closed: q.closed }
     }
     return opticalMorph(parts[i], q)
   })

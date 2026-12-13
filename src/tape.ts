@@ -340,7 +340,7 @@ export function redrawFrame(x: Redraw, t: number, params: Record<string, number>
       q.kind === "path" &&
       p.points.length &&
       q.points.length &&
-      (p.points.length !== q.points.length || p.cubics || q.cubics)
+      (p.points.length !== q.points.length || !!p.closed !== !!q.closed || p.cubics || q.cubics)
     )
       return { ...p, cubics: undefined, closed: false, ...morphAt(p, q, [p], [q], f)[0] }
     if (p.kind === "path" && q.kind === "path" && p.points.length === q.points.length)

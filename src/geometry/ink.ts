@@ -1,6 +1,6 @@
 import { type XY, add, sub, mix, dist, unit, perp, scale, angle, arc } from "../math.js"
 import { type PathGeometry, type Cubic, measured, flattenCubics, subCubic } from "./arc-length.js"
-import { evalPoly, product, roots, sum } from "./polynomial.js"
+import { coordinatePolynomial, evalPoly, product, roots, sum } from "./polynomial.js"
 
 export type Dock = { at: XY; w: number; h: number; radius?: number }
 export type ArrowTip = "stealth" | "latex" | "mapsto" | "hook" | "twohead"
@@ -26,12 +26,8 @@ export function dockPath(g: PathGeometry, from?: Dock, to?: Dock, pad = 7): Path
       if (reverse) c.reverse()
       const at = (u: number) => ({ index, u: reverse ? 1 - u : u })
       if (!inside(c[0])) return at(0)
-      const polynomial = (axis: number) => {
-        const [a, b, d, e] = c.map((p) => p[axis])
-        return cubics ? [a, 3 * (b - a), 3 * (d - 2 * b + a), e - 3 * d + 3 * b - a] : [a, b - a]
-      }
-      const x = polynomial(0),
-        y = polynomial(1)
+      const x = coordinatePolynomial(c, 0),
+        y = coordinatePolynomial(c, 1)
       const edges = box.radius
         ? [sum(product(x, x), product(y, y), [-r * r])]
         : [sum(x, [w]), sum(x, [-w]), sum(y, [h]), sum(y, [-h])]
