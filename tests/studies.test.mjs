@@ -239,3 +239,39 @@ test("Study 25 • each projected mark stays clear of unrelated sides and median
   assert.ok(pair > 36, String(pair))
   assert.ok(closest > 29, String(closest))
 })
+
+test("Study 35 • the colour key reproduces equal-amplitude pairs throughout the signed ramp", () => {
+  const [field, key] = items(35).filter((p) => p.kind === "field")
+  const {
+    palette,
+    limits: [lo, hi],
+  } = field.evolution
+  assert.deepEqual(key.rows, [palette, palette])
+  assert.equal(lo, -hi)
+  // Drive all 1025 lookup slots through the actual spectral renderer at t=0.
+  const row = L.seq(2048, (i) => ((i - 512) * hi) / 512)
+  const [ramp] = L.fieldColors({ ...field.evolution, initial: [row] }, 0)
+  const luminance = (c) => (L.contrast(c, "#000000") - 1) * 0.05
+  let error = 0
+  for (let i = 0; i <= 512; i++)
+    error = Math.max(error, Math.abs(luminance(ramp[512 - i]) - luminance(ramp[512 + i])))
+  assert.ok(error < 0.008, error)
+  for (const i of [0, 256, 512, 768, 1024]) assert.equal(ramp[i], palette[i / 256].toLowerCase())
+  assert.equal(ramp[1024], ramp[1536])
+  for (const i of [256, 768]) assert.ok(L.contrast(ramp[i], ramp[512]) > 3)
+})
+
+test("Study 35 • the two periodic solutions vanish at the centre even as the fronts wrap", () => {
+  const [line] = models(35)
+  const field = items(35).find((p) => p.kind === "field").evolution
+  assert.deepEqual(field.initial[32], line.initial[0])
+  for (const t of [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1]) {
+    const y = L.fieldValues(line, t)[0],
+      z = L.fieldValues(field, t)
+    assert.ok(Math.abs(y[32]) < 1e-12)
+    assert.ok(z.every((row) => Math.abs(row[32]) < 1e-12))
+    assert.ok(
+      y.some((v) => Math.abs(v) > 0.1) && z.some((row) => row.some((v) => Math.abs(v) > 0.05)),
+    )
+  }
+})

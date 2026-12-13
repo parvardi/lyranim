@@ -1730,6 +1730,14 @@ plate(
 }
 
 {
+  // Both signs give nearly the same luminance at the same amplitude.
+  const palette: [string, string, ...string[]] = [
+    "#6BE4FF",
+    "#2974AD",
+    "#0B1320",
+    "#996414",
+    "#FFCD6F",
+  ]
   const initial = seq(64, (y) =>
     seq(64, (x) => {
       const bump = (u: number) => Math.exp(-((x - u) ** 2 + (y - 32) ** 2) / 14)
@@ -1751,18 +1759,20 @@ plate(
           ...clock,
           initial,
           limits: [-0.28, 0.28],
-          palette: ["#55D4FF", "#233575", "#0B1320", "#9A3E32", "#FFD07C"],
+          palette,
         },
         [65, 93],
         394,
         394,
       ),
       mono("TWO DIMENSIONS", 65, 509),
-      mono("−  BLUE", 237, 509, "cyan", 16),
-      mono("+  GOLD", 358, 509, "amber", 16),
+      tex("\\le -0.28", [252, 509], { color: "cyan", size: 18 }),
+      { kind: "field", at: [298, 502], width: 81, height: 14, rows: [palette, palette] },
+      tex("\\ge 0.28", [424, 509], { color: "amber", size: 18 }),
       mono("ONE DIMENSION", 532, 509),
-      tex("u_{tt}=\\Delta u", [724, 146], { size: 38, color: "cyan" }),
-      text("The two pulses start at rest.", [724, 206], { family: "serif", size: 22 }),
+      tex("u_{tt}=\\Delta u", [724, 126], { size: 38, color: "cyan" }),
+      text("The pulses start at rest.", [724, 183], { family: "serif", size: 22 }),
+      text("They cancel at the centre.", [724, 212], { family: "serif", size: 22 }),
       pen(
         [
           [532, 358],

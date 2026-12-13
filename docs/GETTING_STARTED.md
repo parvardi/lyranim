@@ -108,7 +108,9 @@ npm run worksheets
 node scripts/check-worksheets.mjs  # LuaLaTeX and Poppler
 node scripts/check-tex.mjs         # pdfLaTeX
 node scripts/check-contrast.mjs
-node scripts/check-v1.mjs          # pinned 1.0.0 package
+mkdir -p output/v2
+npm pack lyranim@1.0.0 --ignore-scripts --pack-destination output/v2
+node scripts/check-v1.mjs
 npm run benchmark
 npm run benchmark -- --gallery --both-themes
 npm run benchmark:studio
