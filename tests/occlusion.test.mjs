@@ -363,3 +363,38 @@ for (const projection of ["orthographic", "perspective"])
       assert.ok(visible.length > 300 && visible.length < 600)
     }
   })
+
+for (const [p, q, theta, phi, phase, focal] of [
+  [2, 5, 3.140529247910864, 0.7150417827298051, 0],
+  [-3, 7, -0.77, 0.92, 0.25, 1.495],
+  [13, 17, -0.61, -0.15, 0.52, 2.125],
+  [33, -31, 0.82, 0.34, 1.2],
+]) {
+  test("Flux • quartic check on both sides of each cut for (" + p + "," + q + ")", () => {
+    const stage = new L.ThreeDStage({
+      theta,
+      phi,
+      gamma: 0.44,
+      ...(focal ? { projection: "perspective", focal } : {}),
+    })
+    const ray = L.occlusion(stage, [{ ...ring, minor: 0.43 }])
+    const arcs = L.torusFlux(stage, 1, 0.43, p, q, phase)
+    assert.ok(arcs.length > 2)
+    for (const [i, arc] of arcs.entries()) {
+      if (i) {
+        const a = arcs[i - 1]
+        assert.notEqual(a.back, arc.back)
+        assert.equal(a.to, arc.from)
+        assert.deepEqual(a.points.at(-1), arc.points[0])
+      }
+      const eps = Math.min(1e-6, (arc.to - arc.from) / 4)
+      for (const t of [arc.from + eps, (arc.from + arc.to) / 2, arc.to - eps]) {
+        const a = t * L.TAU,
+          b = q * a + phase
+        const rho = 1 + 0.43 * Math.cos(b)
+        const v = [rho * Math.cos(p * a), rho * Math.sin(p * a), 0.43 * Math.sin(b)]
+        assert.equal(ray.back(v), arc.back, JSON.stringify({ t, i, p, q }))
+      }
+    }
+  })
+}

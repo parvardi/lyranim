@@ -35,12 +35,10 @@ function validate(R: number, r: number) {
 /** Express (|p|²−R²−r²)² + 4 R² (z²−r²) along a family of rays
  * p = o(t) + h v(t). Each coefficient of h is a polynomial in t. */
 function quartic(A: Poly, B: Poly, C: Poly, Z: Poly, W: Poly, F: number) {
-  return [
-    mul(C, C),
-    times(mul(B, C), 2),
-    sum(mul(B, B), times(mul(A, C), 2), times(mul(W, W), F)),
-    sum(times(mul(A, B), 2), times(mul(Z, W), 2 * F)),
-  ]
+  const g = sum(times(mul(A, C), 2), times(mul(W, W), F))
+  const c = sum(mul(B, B), g)
+  const d = sum(times(mul(A, B), 2), times(mul(Z, W), 2 * F))
+  return { c, d, g }
 }
 function discriminant4([a, b, c, d, e]: Poly[]) {
   const i = sum(times(mul(a, e), 12), times(mul(b, d), -3), mul(c, c))
@@ -77,7 +75,8 @@ export function torusBlocker(view: Observer, shape: TorusOccluder) {
       : [2 * dot3(p, dir), 2 * dot3(v, dir)]
     const c = eye ? sum([norm2(eye) - H], times(b, -1), times(x, -1)) : [1]
     const w = eye ? sum([dot3(eye, axis)], times(z, -1)) : [dot3(dir, axis)]
-    const silhouette = discriminant4([...quartic(x, b, c, z, w, F), e])
+    const ray = quartic(x, b, c, z, w, F)
+    const silhouette = discriminant4([mul(c, c), times(mul(b, c), 2), ray.c, ray.d, e])
     return [...roots(e), ...roots(silhouette)]
   }
   function back(a: XYZ) {
@@ -169,13 +168,15 @@ export function torusFlux(stage: View, R = 1, r = 0.4, p = 2, q = 5, phase = 0) 
     const B = times(eye ? sum(D, times(pos, -1)) : D, 2)
     const C = eye ? sum(times(den, norm2(eye)), times(D, -2), pos) : den
     const W = sum(times(den, view[2]), eye ? times(z, -1) : [0])
-    const [a, b, c, d] = quartic(A, B, C, z, W, F)
+    const { c, d, g } = quartic(A, B, C, z, W, F)
+    // C is the squared ray length times the positive local denominator.
+    // With h = s/C the deflated cubic becomes s³ + 2Bs² + cs + Cd.
+    // Dividing its original discriminant by C² keeps every real event.
+    // Use g = c − B² directly to avoid cancellation near a silhouette.
+    const cd = mul(C, d)
     const disc = sum(
-      times(mul(a, b, c, d), 18),
-      times(mul(b, b, b, d), -4),
-      mul(b, b, c, c),
-      times(mul(a, c, c, c), -4),
-      times(mul(a, a, d, d), -27),
+      times(mul(g, c, c), -4),
+      mul(cd, sum(times(mul(B, sum(c, times(g, 8))), 4), times(cd, -27))),
     )
     for (const x of [...roots(d, -1, 1), ...roots(disc, -1, 1)])
       events.push(u + (2 * Math.atan(h * x)) / TAU)

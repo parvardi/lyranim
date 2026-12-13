@@ -26,6 +26,14 @@ Each span carries projected points, a `back` flag and endpoints `from` and `to` 
 
 The [ring torus equation](https://mathworld.wolfram.com/Torus.html) restricted to a ray is quartic. The solver finds the silhouette through the [quartic discriminant](https://johncremona.github.io/theses/womack.pdf#page=114) and checks ray minima to reject extraneous roots. For a flux line, one root is already known. The remaining cubic changes visibility at zero crossings or multiple roots. Local tangent half-angle coordinates turn those conditions into polynomials. A derivative partition and bracketed bisection isolate real roots.
 
+For a surface point, deflate the known root at ray distance *h* = 0. In local polynomial coordinates the remaining cubic is `C²h³ + 2BCh² + ch + d`, where `C` is the squared length of the ray direction times the positive half-angle denominator. The external-eye condition guarantees `C > 0`. Set `s = Ch` and multiply the equation by `C` to obtain a monic cubic. Writing `g = c − B²`, its discriminant is
+
+```
+−4 g c² + Cd (4 B (c + 8g) − 27 Cd).
+```
+
+This removes a strictly positive factor `C²` from the original discriminant. The solver builds `g` directly from the torus coefficients to avoid subtracting nearly equal numbers. It still tests `d = 0` separately for local tangencies. Tests compare both sides of each cut with the independent quartic ray calculation, including a camera just outside the bounding sphere and a winding of order 64.
+
 These analytic events use double precision. Normalized cuts within 1e-11 are merged. A first derivative test distinguishes inward rays at near-grazing surface points. Tiny separations and multiple roots can be ill-conditioned. Screen-space tessellation follows the split with a 0.1 px midpoint tolerance and a subdivision depth cap of 18. The view does not infer new geometry between vertices of an arbitrary sampled spatial curve.
 
 ## Spherical constructions
