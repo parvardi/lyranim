@@ -4,7 +4,7 @@
 
 [Inspect the example gallery](https://parvardi.github.io/lyranim/manuscript/) and [read its source](../examples/manuscript.tex). The four figures exercise a perpendicular foot and angle marks, a moving point constructed from a circle and a chord, a commuting square and a Gaussian graph.
 
-After installing the [package](GETTING_STARTED.md#embed-a-scene), add Playwright to the project that will run the audit.
+After installing the [package](RELEASE.md), add Playwright to the project that will run the audit.
 
 ```sh
 npm install -D playwright

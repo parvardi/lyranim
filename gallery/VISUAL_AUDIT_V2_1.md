@@ -15,13 +15,16 @@ The public editor opens on a draggable cubic Bézier construction. I examined Pl
 | 5 | 27 | Inspected both themes and the classroom again. The previous board is readable while detached. The active board and the live button are distinct, and the border of the paper stays inside the phone. The export choices and TypeScript source remain accessible with the preview first on narrow screens. |
 | 6 | 27 | Inspected direct downloads of the complete TeX manifest and audit JSON in the offline manuscript. Source formatting had introduced a blank line inside the embed snippet on phones. I kept the script on one source line with natural display wrapping, linked the wheel and added a command-copy button. |
 | 7 | 27 | Rebuilt and inspected the final Studio, showcase, warm paper, export drawer, chooser, classroom, TypeScript example, embeds and manuscript at all three widths. Rechecked all five copied examples and both offline manifest downloads against their sources. No overlap, clipping, formula, contrast or resource errors were reported. |
+| 8 | 27 | Extended the layout checks below 375 px. At 320–364 px, Inspect and Expand shared 2 px of their hit areas. I removed the excess margin and shortened the preview label to “Live” at the narrowest widths. I rechecked the full set of screenshots, the 320 px phone and four fully loaded poster grids. |
 
 ## Final measurements
 
 | Check | Scope | Result |
 | --- | --- | --- |
 | Public layout | 27 captures, both themes, normal and shadow DOM | 0 overlapping controls, 0 clipped controls or formulas, 0 horizontal page overflows |
-| WCAG AA text contrast | axe-core and composite foreground/background measurements on 6,703 text elements across captures | 0 failures, lowest measured ratio 5.66 to 1 |
+| All scenes | 36 studies × 2 themes × 2 modes × 4 widths (320, 375, 768 and 1440 px) | 576 layouts, 0 issues |
+| Studio divider | 36 viewport widths from 320 to 1920 px, with source width set to 27%, 37% and 60% | 108 toolbar checks, 0 issues |
+| WCAG AA text contrast | axe-core and composite foreground/background measurements on 6,724 text elements across captures | 0 failures, lowest measured ratio 5.66 to 1 |
 | Classroom | 37 consecutive 960 × 540 blocks including the starter | Wheel detachment, return to live and narrow-screen fit passed |
 | Keyframes | 36 studies × 2 themes × 9 times | 648 frames, 0 collisions, clipping, contrast or broken-math errors, minimum text ratio 5.1497 to 1 |
 | Standard tape audit | All 36 studies in both themes | 2,820 frame checks, 0 failures |
@@ -30,7 +33,7 @@ The public editor opens on a draggable cubic Bézier construction. I examined Pl
 | Manuscript | 4 figures in both themes and every slider step | 1,076 checks, 0 failures, 32 round-tripped formula labels |
 | Relative deployment | `/lyranim/` and `/` | 144 scene, theme and mode combinations per base, 134 resources with HTTP 200 per base and 0 console or network errors |
 
-Axe returned 2,355 passing text targets and 1,641 targets for further review. Transformed KaTeX and syntax highlighting behind a transparent editor complicate its background inference. The complementary check reads computed foregrounds and recursively composites CSS backgrounds through shadow hosts. The thresholds are 4.5 to 1 for ordinary text and 3 to 1 for large text. The engine separately measures rendered formula bounds and math contrast. These checks cover the sampled layouts and text contrast. They do not certify every accessibility criterion or arbitrary user-authored geometry.
+Axe returned 2,370 passing text targets and 1,641 targets for further review. Transformed KaTeX and syntax highlighting behind a transparent editor complicate its background inference. The complementary check reads computed foregrounds and recursively composites CSS backgrounds through shadow hosts. The thresholds are 4.5 to 1 for ordinary text and 3 to 1 for large text. The engine separately measures rendered formula bounds and math contrast. These checks cover the sampled layouts and text contrast. They do not certify every accessibility criterion or arbitrary user-authored geometry.
 
 I also examined all 24 gallery review sheets in `gallery/renders/reviews/v21/`. The original sheets show 15%, 45%, 75% and 100% in each study’s authored theme. The two-theme strips show 10%, 30%, 50%, 70%, 90% and 100%. The full set has nine distinct times per theme. Check the animated studies themselves for intermediate behavior. Scrollable source panes and the explicitly detached viewport have intentionally offscreen content.
 
@@ -57,6 +60,7 @@ npm test
 npm run test:python
 npm run build
 npm run review:site -- local
+node scripts/check-responsive.mjs
 npm run benchmark:web
 npm run check:web
 npm run audit -- --both-themes

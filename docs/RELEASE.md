@@ -10,22 +10,30 @@
 | [Autoloader](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-autoload.global.js) and [player](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-embed.global.js) | Use one script for automatic fence conversion or explicit Web Components. Both include KaTeX and fonts. |
 | [Python wheel](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-2.1.0-py3-none-any.whl) and [notebook](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim.ipynb) | Install with pip and open the notebook in a trusted environment. |
 | [Manuscript](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-manuscript-2.1.0.zip) | Compare the original TeX, player gallery, tapes, exported TeX and compiled PDFs. |
+| [Worksheets](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-worksheets-2.1.0.pdf) and [sources](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-worksheets-2.1.0.zip) | Print one page per study, or edit the corresponding TeX and SVG. |
 | [Visual review](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-visual-review-2.1.0.zip) | Inspect the responsive screenshots, audit reports and gallery review sheets. |
 
 Download all release assets into a fresh directory and run `shasum -a 256 -c SHA256SUMS`. GitHub’s automatically generated source archives are outside the checksum list.
 
 ## Reproduce the release
 
-Start with [the checkout checks](GETTING_STARTED.md#verify-a-checkout) and the native PDF tools listed below. Then run these commands from the release commit.
+Start with [the checkout checks](https://github.com/parvardi/lyranim/blob/v2.1.0/docs/GETTING_STARTED.md#verify-a-checkout) and the native PDF tools listed below. Then run these commands from the release commit.
 
 ```sh
 npm run pack:verified
 npm run check:package -- output/v2.1/release/lyranim-2.1.0.tgz
 python3 -m pip wheel --no-deps --wheel-dir output/v2.1/wheels ./python
-node scripts/check-clean.mjs output/v2.1/release
+LYRANIM_PASS=current npm run render:gallery
+npm run review:site -- local
+node scripts/check-responsive.mjs
+npm run worksheets -- output/v2.1/worksheets
+node scripts/check-worksheets.mjs output/v2.1/worksheets
+npm run check:manuscript
+node scripts/check-clean.mjs output/v2.1/release --review current
+node scripts/release-web.mjs current local
 ```
 
-The clean check exports Git HEAD into an isolated temporary directory. It uses the local npm cache and checks the tests, manifest stability, rebuilt package, HTML, both scripts, reference and public routes. Use a previously populated cache for `npm ci`, KaTeX and the matching Chromium executable. To include a byte-for-byte comparison of all gallery masters, first run `LYRANIM_PASS=current npm run render:gallery` and append `--review current` to the clean check.
+The clean check exports Git HEAD into an isolated temporary directory. It uses the local npm cache and checks the tests, manifest stability, rebuilt package, HTML, both scripts, reference and public routes. Use a previously populated cache for `npm ci`, KaTeX and the matching Chromium executable. The `--review current` option compares all gallery masters byte for byte. The last command builds the downloads and `SHA256SUMS` in `output/v2.1/release/`. Its first argument names the gallery render pass. The rest name one or more Studio screenshot passes in chronological order. The final pass must be clean.
 
 To test the old public type surface, download [the 2.0.0 tarball](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-2.0.0.tgz), compile this checkout and run `node scripts/check-v1.mjs --v2 /path/to/lyranim-2.0.0.tgz`. This verifies its published digest before extraction. The check type-checks each release in isolation, compares their public shapes, imports every entry point and exercises the archived studies in both directions. The comparison keeps the two HTML tag registrations separate and omits nominal private brands when assigning public types across installations.
 

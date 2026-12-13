@@ -976,11 +976,24 @@ h1 {
   #stage .tools {
     gap: 7px;
   }
+  #expand {
+    margin-left: -3px;
+  }
+  #inspect {
+    padding-inline: 6px;
+  }
   .pane-head {
     padding: 0 6px;
   }
   .preview-label {
     gap: 5px;
+  }
+  .preview-label span span {
+    display: none;
+  }
+  #fps,
+  #issues {
+    white-space: nowrap;
   }
   .modes span {
     display: none;

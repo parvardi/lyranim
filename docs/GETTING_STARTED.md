@@ -36,7 +36,7 @@ Open **Playground** and run with ⌘/Ctrl + Enter. The editor keeps a draft per 
 - **TikZ** starts with [a projection](../examples/projection.tex). Run it, then drag the upper vertex and watch the foot of the perpendicular move. See [supported syntax](TIKZ.md).
 - **JSON** accepts v1 and portable Lyran.AI v6 input. After running a new scene, open a fresh JSON view to inspect its tape.
 
-For a site you can host, [download the gallery ZIP](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.zip), extract it and run `python3 -m http.server 8000 --bind 127.0.0.1` from the directory containing `index.html`. Open [the local gallery](http://127.0.0.1:8000). The [36-page worksheet PDF](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.pdf) and [editable TeX and SVG sources](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-worksheets-2.0.0.zip) can be used offline.
+For a site you can host, [download the Studio ZIP](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-site-2.1.0.zip), extract it and run `python3 -m http.server 8000 --bind 127.0.0.1` from the directory containing `index.html`. Open [the local gallery](http://127.0.0.1:8000). The [36-page worksheet PDF](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-worksheets-2.1.0.pdf) and [editable TeX and SVG sources](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-worksheets-2.1.0.zip) can be used offline.
 
 ## Embed a scene
 
