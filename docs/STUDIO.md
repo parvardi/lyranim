@@ -1,5 +1,9 @@
 # Lyranim Studio
 
+[Open Studio in your browser](https://parvardi.github.io/lyranim/). The [web guide](WEB_STUDIO.md) covers source tabs, shareable scenes, exports, Classroom Scroll and synced transcripts. For local projects or the offline CLI, use the loopback Studio below.
+
+## Local Studio
+
 ```sh
 npx lyranim studio
 npx lyranim studio examples/projection.tex --port 4477 --no-open

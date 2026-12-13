@@ -8,8 +8,15 @@ import { pathToFileURL } from "node:url"
 import assert from "node:assert/strict"
 import { chromium } from "playwright"
 import v1 from "../tests/v1-exports.json" with { type: "json" }
+import v2 from "../tests/v2-exports.json" with { type: "json" }
 import meta from "../package.json" with { type: "json" }
 
+const contracts = Object.fromEntries(
+  [...new Set([...Object.keys(v1), ...Object.keys(v2)])].map((spec) => [
+    spec,
+    [...new Set([...(v1[spec] ?? []), ...(v2[spec] ?? [])])],
+  ]),
+)
 const dir = mkdtempSync(join(tmpdir(), "lyranim-consumer-"))
 function command(binary, args, cwd = dir) {
   const r = spawnSync(binary, args, { cwd, encoding: "utf8", timeout: 60000, maxBuffer: 8000000 })
@@ -33,14 +40,16 @@ try {
   const bytes = readFileSync(tarball)
   const sum = createHash("sha256").update(bytes).digest("hex")
   console.log(bytes.length + " bytes, SHA-256 " + sum)
-  assert.ok(bytes.length < 160000, "Exceeded npm size budget")
+  assert.ok(bytes.length < 195000, "Exceeded npm size budget")
   writeFileSync(join(dir, "package.json"), '{"type":"module","private":true}')
   command("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", tarball])
   const pkg = join(dir, "node_modules/lyranim")
   const installed = JSON.parse(readFileSync(join(pkg, "package.json")))
   assert.equal(installed.version, meta.version)
   assert.deepEqual(Object.keys(installed.dependencies), ["katex"])
-  const source = Object.entries(v1)
+  for (const dir of ["site", "tests", "fixtures", "python", "gallery", "examples"])
+    assert.equal(globSync(join(pkg, dir)).length, 0)
+  const source = Object.entries(contracts)
     .map(
       ([specifier, names], i) =>
         "import {" +
@@ -62,6 +71,9 @@ import {defineLyranim} from 'lyranim/element'
 import {rk45Trajectory} from 'lyranim/science'
 import {CalcChainBoard} from 'lyranim/proof'
 import {fromTikz} from 'lyranim/tikz'
+import {extractFigures} from 'lyranim/tikz'
+import {autoload,encodeScene,decodeScene,type SceneView} from 'lyranim/web'
+import {cue,syncNarration,legacyWords,wordOffsets,parseWebVTT} from 'lyranim'
 import {morphComponents} from 'lyranim/morph'
 const center:XY=[480,270]
 const c:Circle=circle(center,120)
@@ -118,8 +130,8 @@ const p:Promise<Player>=el.ready
     "-e",
     "import * as root from 'lyranim';import assert from 'node:assert/strict';" +
       "for(const [spec,names] of Object.entries(" +
-      JSON.stringify(v1) +
-      ")){const entry=await import(spec);for(const key of names){assert.ok(Object.hasOwn(entry,key),spec+key);if(spec!=='lyranim/showcase')assert.equal(entry[key],root[key])}}" +
+      JSON.stringify(contracts) +
+      ")){const entry=await import(spec);for(const key of names){assert.ok(Object.hasOwn(entry,key),spec+key);if(spec!=='lyranim/showcase'&&spec!=='lyranim/react')assert.equal(entry[key],root[key])}}" +
       'assert.match(import.meta.resolve("lyranim/style.css"),/style\\.css$/);assert.equal((await import("lyranim/dist/adapters/lyran-ai-v6")).adaptTape,root.adaptTape);await import("lyranim/element");await import("lyranim/react")',
   ])
   const exe = join(dir, "node_modules/.bin/lyranim")
@@ -129,12 +141,24 @@ const p:Promise<Player>=el.ready
   command(exe, ["from-tikz", resolve("examples/projection.tex"), "-o", "scene.json"])
   assert.match(command(exe, ["to-tikz", "scene.json", "--portable"]), /\\begin\{tikzpicture\}/)
   command(exe, ["export", "scene.json", "-o", "scene.html"])
+  command(exe, ["autoload", "-o", "autoload.js"])
+  writeFileSync(
+    join(dir, "article.html"),
+    '<script defer src="./autoload.js"></script><pre><code class="language-lyranim">' +
+      JSON.stringify(tape) +
+      "</code></pre>",
+  )
   // Exercise the browser path only after testing the install with KaTeX
   // alone. Playwright and React types are supplied by the host project.
   symlinkSync(resolve("node_modules/playwright"), join(dir, "node_modules/playwright"), "dir")
   const audit = JSON.parse(command(exe, ["audit", "scene.json", "--both-themes"]))
   assert.equal(audit.themes, 2)
   assert.equal(audit.failed + audit.browserErrors, 0)
+  const manuscript = JSON.parse(
+    command(exe, ["upgrade-tex", resolve("examples/manuscript.tex"), "-o", "figures"]),
+  )
+  assert.equal(manuscript.passed, 4)
+  assert.equal(manuscript.errors, 0)
   for (const ext of ["svg", "tex"]) {
     command(exe, ["export", "scene.json", "-o", "frame." + ext, "--time", "3.7"])
     assert.match(
@@ -181,13 +205,19 @@ const p:Promise<Player>=el.ready
       p.seek(p.tape.duration)
     })
     await page.waitForSelector("lyranim-player .katex")
+    await page.goto(pathToFileURL(join(dir, "article.html")).href)
+    await page.waitForSelector("lyranim-player .katex")
+    await page.goto(pathToFileURL(join(dir, "figures/index.html")).href)
+    await page.waitForFunction(
+      () => [...document.querySelectorAll("lyranim-player")].filter((p) => p.player).length === 4,
+    )
     assert.deepEqual(errors, [])
   } finally {
     cli.kill()
     await browser.close()
   }
   console.log(
-    "Installed ESM, v1 subpaths, strict declarations, CLI, Studio, offline HTML, two-theme audit, vector exports and 1080p60 PNGs passed.",
+    "Installed ESM, v1 and v2 subpaths, strict declarations, CLI, Studio, offline HTML, autoloader, manuscript, two-theme audit, vector exports and 1080p60 PNGs passed.",
   )
 } finally {
   rmSync(dir, { recursive: true, force: true })

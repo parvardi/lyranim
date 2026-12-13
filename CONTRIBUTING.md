@@ -23,11 +23,18 @@ Keep one mathematical idea per change. Include an executable example and the fai
 npm run format
 npm run build
 npm test
+npm run test:python
+npm run check:manuscript
+npm run check:web
+npm run review:site -- local
+npm run benchmark:web
 npm run audit -- --both-themes
 npm run render:gallery
 npm run worksheets
 git diff --check
 ```
+
+The public Studio is under `site/`. Use `npm run dev:site` for editing and `npm run build:site` for a static build. Run the web checks on a production build. They exercise both `/` and `/lyranim/`. `check:manuscript` compiles the reviewed example with pdfLaTeX. Keep the [2.1 inspection log](gallery/VISUAL_AUDIT_V2_1.md) current and review the PNGs under `output/v2.1/visual/`. See the [release guide](docs/RELEASE.md) for the clean checkout and packaging gates.
 
 For visual changes inspect the actual four frames and contact sheet for each affected scene. Review intermediate times around poles, crossings and handoffs. Look for moving labels, clipping, unreadable fractions, abrupt cuts, low contrast and misleading interpolation. Include a small before/after image or a reproducible tape with the pull request. Keep generated masters under ignored `gallery/renders/`. Update `gallery/VISUAL_AUDIT.md` when changing release evidence.
 

@@ -16,10 +16,13 @@
     if (source !== parent) return
     const { kernel, id, code } = data
     if (kernel) {
-      const [katex, engine, program] = kernel
-      const renderer = moduleURL(katex + "\nexport default self.katex")
-      const api = moduleURL(engine.replaceAll(/from\s*["']katex["']/g, 'from"' + renderer + '"'))
-      worker = new Worker(moduleURL('const engine=import("' + api + '");\n' + program))
+      if (typeof kernel === "string") worker = new Worker(moduleURL(kernel))
+      else {
+        const [katex, engine, program] = kernel
+        const renderer = moduleURL(katex + "\nexport default self.katex")
+        const api = moduleURL(engine.replaceAll(/from\s*["']katex["']/g, 'from"' + renderer + '"'))
+        worker = new Worker(moduleURL('const engine=import("' + api + '");\n' + program))
+      }
       worker.onmessage = (e) => {
         if (e.data?.id === latest) finish(e.data)
       }

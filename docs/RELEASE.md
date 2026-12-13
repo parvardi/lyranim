@@ -1,4 +1,43 @@
-# Checking a Lyranim 2 release
+# Checking a Lyranim 2.1 release
+
+[Open the Studio](https://parvardi.github.io/lyranim/) · [All v2.1.0 downloads](https://github.com/parvardi/lyranim/releases/tag/v2.1.0) · [Visual review](../gallery/VISUAL_AUDIT_V2_1.md)
+
+| Download | Use |
+| --- | --- |
+| [npm package](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-2.1.0.tgz) and [reference](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-reference-2.1.0.txt) | Install with Node 22.13 or newer. The README has the direct install command. |
+| [Web Studio](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-site-2.1.0.zip) | Extract the archive and serve the folder containing `index.html` over HTTP. |
+| [Offline gallery](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-gallery-2.1.0.html) | Explore all 36 studies directly from disk. |
+| [Autoloader](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-autoload.global.js) and [player](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-embed.global.js) | Use one script for automatic fence conversion or explicit Web Components. Both include KaTeX and fonts. |
+| [Python wheel](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-2.1.0-py3-none-any.whl) and [notebook](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim.ipynb) | Install with pip and open the notebook in a trusted environment. |
+| [Manuscript](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-manuscript-2.1.0.zip) | Compare the original TeX, player gallery, tapes, exported TeX and compiled PDFs. |
+| [Visual review](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-visual-review-2.1.0.zip) | Inspect the responsive screenshots, audit reports and gallery review sheets. |
+
+Download all release assets into a fresh directory and run `shasum -a 256 -c SHA256SUMS`. GitHub’s automatically generated source archives are outside the checksum list.
+
+## Reproduce the release
+
+Start with [the checkout checks](GETTING_STARTED.md#verify-a-checkout) and the native PDF tools listed below. Then run these commands from the release commit.
+
+```sh
+npm run pack:verified
+npm run check:package -- output/v2.1/release/lyranim-2.1.0.tgz
+python3 -m pip wheel --no-deps --wheel-dir output/v2.1/wheels ./python
+node scripts/check-clean.mjs output/v2.1/release
+```
+
+The clean check exports Git HEAD into an isolated temporary directory. It uses the local npm cache and checks the tests, manifest stability, rebuilt package, HTML, both scripts, reference and public routes. Use a previously populated cache for `npm ci`, KaTeX and the matching Chromium executable. To include a byte-for-byte comparison of all gallery masters, first run `LYRANIM_PASS=current npm run render:gallery` and append `--review current` to the clean check.
+
+To test the old public type surface, download [the 2.0.0 tarball](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-2.0.0.tgz), compile this checkout and run `node scripts/check-v1.mjs --v2 /path/to/lyranim-2.0.0.tgz`. This verifies its published digest before extraction. The check type-checks each release in isolation, compares their public shapes, imports every entry point and exercises the archived studies in both directions. The comparison keeps the two HTML tag registrations separate and omits nominal private brands when assigning public types across installations.
+
+## Deployment and publishing
+
+The [Pages workflow](../.github/workflows/ci-and-pages.yml) verifies pull requests and branch pushes. Select **GitHub Actions** as the [Pages source](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages). Only a verified main build uploads `site/dist/` for deployment. Check the actual site with `LYRANIM_SITE=https://parvardi.github.io/lyranim/ npm run check:web`.
+
+The [tag workflow](../.github/workflows/release-npm.yml) packs a version-matched candidate on `v*` tags. The pack job has read-only repository access. The separate publish job has `id-token: write` and is opt-in. First configure [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) for owner `parvardi`, repository `lyranim` and workflow `release-npm.yml`. Allow direct publishing if using `npm publish`. Enable the repository variable `NPM_TRUSTED_PUBLISH=true` only when registry publication is intended. The publish job checks the SHA-512 integrity of the downloaded tarball before publishing it with provenance. No long-lived npm token is required.
+
+## Archived 2.0.0 media and reproduction commands
+
+The remaining downloads and commands refer to the `v2.0.0` checkout.
 
 The [release files](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) work independently. The gallery, worksheets, review masters and examples do not ship inside the npm package. Download the release files into one directory and run `shasum -a 256 -c SHA256SUMS` there. The list covers all uploaded assets except the list itself. GitHub's automatically generated source archives have separate contents.
 

@@ -3,6 +3,8 @@ import { type Player, player } from "./player/index.js"
 import { type LyranimTapeV1, type Theme, themes } from "./tape.js"
 import { type LyranVectorTapeV6 } from "./adapters/lyran-ai-v6.js"
 import { fromTikz } from "./tikz/index.js"
+import { adaptTape } from "./adapters/lyran-ai-v6.js"
+import { checked, restoreState } from "./web/share.js"
 
 export type PlayerSource = LyranimTapeV1 | LyranVectorTapeV6 | string
 export interface LyranimElement extends HTMLElement {
@@ -221,7 +223,9 @@ export function defineLyranim(styles?: PlayerStyles) {
       this.#paused = false
       const host = this.#mount()
       host.replaceChildren()
-      const inline = this.querySelector('script[type="application/json"]')?.textContent?.trim()
+      const inline = this.querySelector(
+        'script[type="application/json"]:not([data-lyranim-view])',
+      )?.textContent?.trim()
       if (this.#input == null && !this.src && !inline) {
         this.#inline = new MutationObserver(() => this.#load())
         this.#inline.observe(this, { childList: true, subtree: true, characterData: true })
@@ -245,7 +249,14 @@ export function defineLyranim(styles?: PlayerStyles) {
         this.#resume = undefined
         if (!Number.isFinite(time) || !Number.isFinite(rate) || rate <= 0)
           throw RangeError("Invalid time or rate")
+        const saved = this.querySelector(
+          'script[type="application/json"][data-lyranim-view]',
+        )?.textContent
+        const view = saved
+          ? checked({ ...JSON.parse(saved), tape: adaptTape(data ?? inline) })
+          : undefined
         const p = (this.#instance = player(host, data ?? inline, {
+          notes: view?.notes,
           theme: this.theme,
           mode: this.#readMode(),
           controls: this.getAttribute("controls") !== "false",
@@ -259,6 +270,7 @@ export function defineLyranim(styles?: PlayerStyles) {
             if (this.hasAttribute("loop")) p.play()
           },
         }))
+        if (view?.state) restoreState(p.state, view.state)
         await p.ready
         task.signal.throwIfAborted()
         host.getBoundingClientRect()

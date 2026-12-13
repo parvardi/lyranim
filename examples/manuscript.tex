@@ -1,0 +1,85 @@
+\documentclass{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,tikz,tikz-cd,pgfplots}
+\usetikzlibrary{calc,angles,quotes,intersections}
+\pgfplotsset{compat=1.18}
+\newcommand{\baseLength}{7}
+\newcommand{\primaryInk}{blue}
+\newcommand{\guideInk}{teal}
+\newcommand{\turnRatio}{0.45}
+\definecolor{Rust}{HTML}{B6532C}
+\tikzset{side/.style={\primaryInk,very thick},
+  guide/.style={\guideInk,thick,dashed},hint/.style={Rust,thick}}
+\title{Constructions and correspondences}
+\begin{document}
+% A commented example must not become a fifth figure.
+% \begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}
+\section*{An altitude}
+The foot $H$ depends on all three vertices. The marker at $H$ follows the
+perpendicular to the base.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (\baseLength,0);
+  \coordinate (P) at (2.4,3.8);
+  \coordinate (H) at ($(A)!(P)!(B)$);
+  % @cue(triangle) 0
+  \draw[side,fill=blue,fill opacity=.07] (A)--(B)--(P)--cycle;
+  % @cue(altitude) 1.4
+  \draw[guide] (P)--(H);
+  \pic[draw,teal,thick,angle radius=3.5mm] {right angle=B--H--P};
+  \pic[draw,orange,thick,"$\alpha$",angle radius=8mm,angle eccentricity=1.65] {angle=B--A--P};
+  \foreach \pt/\where in {A/below left,B/below right,P/above,H/below}{
+    \node[\where] at (\pt) {$\pt$};
+  }
+\end{tikzpicture}
+\caption{An altitude and its projection}
+\end{figure}
+
+\section*{A chord}
+The intersections are ordered from left to right. Rotate and scale the vector
+from $U$ to $V$ to construct $C$.
+\begin{figure}[ht]
+\centering
+% @slider turnRatio 0.25 0.55 0.05 0.45
+\begin{tikzpicture}
+  \coordinate (O) at (0,0);
+  \draw[side,name path=rim] (O) circle (2.5);
+  \draw[guide,name path=chord] (-4,-1)--(4,-1);
+  \path[name intersections={of=rim and chord,sort by=chord,by={U,V}}];
+  \coordinate (C) at ($(U)!\turnRatio!55:(V)$);
+  \draw[hint,fill=orange,fill opacity=.10] (U)--(C)--(V)--cycle;
+  \foreach \pt/\where in {U/below left,V/below right,C/above left}{
+    \node[\where] at (\pt) {$\pt$};
+  }
+\end{tikzpicture}
+\caption{A rotated segment on a chord}
+\end{figure}
+
+\section*{A commuting square}
+The vertical maps change the objects, and both routes give the same result.
+\begin{figure}[ht]
+\centering
+\begin{tikzcd}[column sep=2.8cm,row sep=2.4cm]
+ A \arrow[r,"f"] \arrow[d,"u"'] & B \arrow[d,"v"]\\
+ A' \arrow[r,"g"'] & B'
+\end{tikzcd}
+\caption{Two routes through a square}
+\end{figure}
+
+\section*{Samples}
+The plotted points are synthetic samples of the indicated function, rounded to
+six decimal places. They are not independent measurements.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \begin{axis}[xmin=-3,xmax=3,ymin=0,ymax=1.2,ytick distance=0.2,
+      xlabel={$x$},ylabel={$f(x)$},grid=major]
+    \addplot[domain=-3:3,blue,very thick,samples=64] {exp(-x^2)};
+    \addplot[orange,only marks] coordinates {(-1,0.367879) (0,1) (1,0.367879)};
+  \end{axis}
+\end{tikzpicture}
+\caption{Synthetic samples of a Gaussian}
+\end{figure}
+\end{document}

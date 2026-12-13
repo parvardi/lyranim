@@ -46,6 +46,22 @@ const safe = (value) =>
     .replaceAll("&", "\\u0026")
 const moduleURL = (source) =>
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
+/** Generate a one-tag distribution from an installed package without a bundler. */
+export function autoloadScript() {
+  const renderer = moduleURL("export default globalThis.katex")
+  const engine = moduleURL(
+    read("../dist/index.js").replaceAll(/from\s*["']katex["']/g, () => 'from"' + renderer + '"'),
+  )
+  return (
+    notices() +
+    readFileSync(join(katex, "katex.min.js"), "utf8") +
+    ';\nimport("' +
+    engine +
+    '").then(L=>{globalThis.Lyranim=L;L.defineLyranim(' +
+    safe(embedStyles()) +
+    ');if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>L.autoload(),{once:true});else L.autoload()});\n'
+  )
+}
 /** Only the compiled package and its pinned renderer can supply JavaScript.
  * Scene data is parsed from a non-executable JSON script by the player. */
 export function standaloneHTML(input, options = {}) {

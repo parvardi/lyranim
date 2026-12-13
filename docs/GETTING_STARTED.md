@@ -2,7 +2,9 @@
 
 **Mathematical animation for the web.** Write a generator, publish a seekable JSON tape and let the reader move a vertex, follow an equation or annotate a proof. Equations stay selectable in the browser. KaTeX is the only runtime dependency.
 
-[Release and downloads](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) · [Choose a format](RELEASE.md) · [Authoring guide](../SKILL.md) · [API and format](API.md) · [Visual audit](../gallery/VISUAL_AUDIT_V2.md) · [MIT](../LICENSE)
+[Open Studio](https://parvardi.github.io/lyranim/) · [Release and downloads](https://github.com/parvardi/lyranim/releases/tag/v2.1.0) · [Choose a format](RELEASE.md) · [Authoring guide](../SKILL.md) · [API and format](API.md) · [Visual audit](../gallery/VISUAL_AUDIT_V2_1.md) · [MIT](../LICENSE)
+
+Drag the control points in [Web Studio](WEB_STUDIO.md), select an expression and edit the source beside it. Use **Share** to send a working link or **Export** to save the HTML, JSON or a still. The [embed page](https://parvardi.github.io/lyranim/embed.html) includes a Markdown fence, a notebook and a synced audio example.
 
 [![Spherical medians, Fourier epicycles and an isometry of the disk](cover.png)](../examples/cover.mjs)
 
@@ -10,7 +12,7 @@
 
 ## Run the 36 studies
 
-[Download the complete gallery as one HTML file](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-gallery-2.0.0.html) and open it directly in a browser. All 36 studies, fonts, thumbnails and the Playground are included. You can disconnect from the network before opening it.
+[Choose a study online](https://parvardi.github.io/lyranim/#showcase) or [download the complete gallery as one HTML file](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-gallery-2.1.0.html) and open it directly in a browser. All 36 studies, fonts, thumbnails and the Playground are included. You can disconnect from the network before opening it.
 
 To share a single example, extract the [individual lessons](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-lessons-2.0.0.zip). Send the HTML file on its own. Open the JSON in the `studio/` folder to change the scene in Studio. The compact copy next to each HTML file contains the same data for use in a Web Component. The [film collection](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-films-2.0.0.zip) has one silent 1080p60 MP4 per study. For printed work, the [standalone figures](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-figures-2.0.0.zip) pair each TikZ source with a compiled PDF.
 
@@ -38,10 +40,10 @@ For a site you can host, [download the gallery ZIP](https://github.com/parvardi/
 
 ## Embed a scene
 
-The [GitHub release](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) carries the installable package. In a bundler project, install it and import both stylesheets.
+The [GitHub release](https://github.com/parvardi/lyranim/releases/tag/v2.1.0) carries the installable package. In a bundler project, install it and import both stylesheets.
 
 ```sh
-npm install https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-2.0.0.tgz
+npm install https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-2.1.0.tgz
 ```
 
 ```ts
@@ -94,6 +96,8 @@ node examples/cover.mjs > /tmp/cover.json
 node scripts/lyranim.mjs bundle-html /tmp/cover.json -o /tmp/cover.html
 node scripts/lyranim.mjs render-video /tmp/cover.json -o /tmp/cover.mp4
 node scripts/lyranim.mjs from-tikz examples/projection.tex -o /tmp/projection.json
+node scripts/lyranim.mjs upgrade-tex examples/manuscript.tex -o output/v2.1/manuscript
+node scripts/lyranim.mjs autoload -o output/v2.1/lyranim-autoload.global.js
 node scripts/lyranim.mjs export /tmp/projection.json -o /tmp/projection.html
 node scripts/lyranim.mjs from-manim examples/distribute.py -o /tmp/distribute.json
 node scripts/lyranim.mjs audit /tmp/distribute.json --both-themes
@@ -108,6 +112,11 @@ The importer reads a [literal ManimCE subset](API.md#manimce-import) through Pyt
 
 ```sh
 npm run build
+npm run test:python
+npm run check:manuscript
+npm run check:web
+npm run benchmark:web
+npm run review:site -- local
 npm run check:dev -- --built
 npm run check:dev -- --offline
 npm test
@@ -129,9 +138,9 @@ npm run check:package
 npm run bridge  # optional, requires ../lyran-ai with its dependencies installed
 ```
 
-The build writes a static site to `gallery/dist/` and the single HTML file to `dist/lyranim-gallery-2.0.0.html`. The offline check opens that file with network access disabled, selects and scrubs each study, runs editor examples and checks phone navigation.
+The build writes the public Studio to `site/dist/`, the original gallery to `gallery/dist/` and the single HTML file to `dist/lyranim-gallery-2.1.0.html`. The offline check opens that file with network access disabled, selects and scrubs each study, runs editor examples and checks phone navigation.
 
-See the [v2 inspection log](../gallery/VISUAL_AUDIT_V2.md) for measured scope, visual revisions and limitations. Each full render captures 648 high-DPI frames across both themes. The [read-only bridge](BRIDGE.md) checks 44 chapters against the sibling's own v6 parser and TikZ compiler. No sibling files are distributed.
+See the [2.1 inspection log](../gallery/VISUAL_AUDIT_V2_1.md) for measured scope, visual revisions and limitations. Each full render captures 648 high-DPI frames across both themes. The [read-only bridge](BRIDGE.md) checks all available chapters against the sibling's own v6 parser and TikZ compiler. No sibling files are distributed.
 
 ## Design boundaries
 

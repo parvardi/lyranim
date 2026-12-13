@@ -157,15 +157,25 @@
   line-height: 32px;
   font-weight: 550;
   margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+/* Leave the source disclosure and its native marker a separate column,
+   even when a Lean declaration has a long unbroken identifier. */
+.ly-prose:has(details) h3 {
+  padding-right: 184px;
 }
 .ly-prose p {
   line-height: 1.32;
+  overflow-wrap: anywhere;
   margin: 0.32em 0;
 }
 .ly-prose .ly-equation {
   text-align: center;
   font-size: 23px;
   margin: 8px 0;
+}
+.ly-prose p + .ly-equation {
+  margin-top: 15px;
 }
 .ly-prose details {
   font-size: 14px;
@@ -365,4 +375,22 @@
 }
 lyranim-player {
   display: block;
+}
+.ly-word {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0.25em;
+  padding: 0.18em 0.25em;
+  cursor: pointer;
+  user-select: text;
+}
+.ly-word:hover,
+.ly-word:focus-visible {
+  text-decoration: underline;
+}
+.ly-word[aria-current] {
+  color: #081528;
+  background: #72ebdc;
 }

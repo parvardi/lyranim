@@ -279,3 +279,30 @@ export function adaptTape(input: unknown) {
   const value = typeof input === "string" ? JSON.parse(input) : input
   return value?.version === 6 ? fromLyranV6(value) : parseTape(value)
 }
+
+/** Convert cue-local v6 offsets to absolute narration seconds. */
+export function legacyWords(cue: LegacyCue) {
+  const text = cue.narrationText?.trim()
+  const starts = cue.wordOffsetsMs
+  if (
+    !Number.isSafeInteger(cue.tStartMs) ||
+    cue.tStartMs < 0 ||
+    !Number.isSafeInteger(cue.tEndMs) ||
+    !text ||
+    !Array.isArray(starts) ||
+    starts.length !== text.split(/\s+/).length ||
+    !starts.every(
+      (t, i) =>
+        Number.isSafeInteger(t) &&
+        t >= 0 &&
+        t < cue.tEndMs - cue.tStartMs &&
+        (!i || t > starts[i - 1]),
+    )
+  )
+    throw Error("Expected one increasing millisecond offset per v6 word")
+  return text.split(/\s+/).map((text, i) => ({
+    text,
+    start: (cue.tStartMs + starts[i]) / 1000,
+    end: (i + 1 === starts.length ? cue.tEndMs : cue.tStartMs + starts[i + 1]) / 1000,
+  }))
+}

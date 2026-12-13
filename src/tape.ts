@@ -161,6 +161,8 @@ export type Slider = {
   label?: string
 }
 export type Stroke = LegacyStroke
+/** A named scene time, in seconds. Independent of legacy chapter cues. */
+export type TimelineCue = { id: string; time: number }
 export type Block = {
   id: string
   start: number
@@ -180,6 +182,7 @@ export type LyranimTapeV1 = {
   source?: string
   strokes?: Stroke[]
   cues?: LegacyCue[]
+  timeline?: TimelineCue[]
   metadata?: Record<string, unknown>
 }
 type Props<T> = Omit<T, "kind" | "at" | "value" | "points">
@@ -860,6 +863,23 @@ export function parseTape(input: unknown): LyranimTapeV1 {
     throw Error("Invalid LyranimTapeV1")
   if (t.theme !== undefined && !Object.hasOwn(themes, t.theme)) throw Error("Unknown theme")
   const ids = new Set<string>()
+  if (t.timeline !== undefined) {
+    if (!Array.isArray(t.timeline) || t.timeline.length > 10000) throw Error("Invalid timeline")
+    const named = new Set<string>()
+    let prev = 0
+    for (const c of t.timeline) {
+      if (
+        !validId(c?.id) ||
+        named.has(c.id) ||
+        !Number.isFinite(c.time) ||
+        c.time < prev ||
+        c.time > t.duration
+      )
+        throw Error("Invalid or duplicate timeline cue")
+      named.add(c.id)
+      prev = c.time
+    }
+  }
   let last = -1
   for (const b of t.blocks) {
     if (

@@ -1,6 +1,6 @@
 {
   "name": "lyranim",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Code-driven mathematical animation with selectable KaTeX, interactive geometry, TikZ, scientific models and video export.",
   "type": "module",
   "license": "MIT",
@@ -37,7 +37,7 @@
     "dist/*/index.mjs",
     "dist/adapters/lyran-ai-v6.js",
     "dist/style.css",
-    "scripts/manim.py",
+    "dist/manim.py",
     "licenses/KaTeX-FONTS.txt"
   ],
   "exports": {
@@ -63,13 +63,13 @@
   "scripts": {
     "compile": "tsc && node scripts/compile.mjs",
     "dev": "vite gallery --host 127.0.0.1",
-    "build": "npm run compile && tsc -p gallery && vite build gallery && node scripts/offline-gallery.mjs",
-    "test": "npm run compile && node --test tests/*.test.mjs",
+    "build": "npm run compile && tsc -p gallery && vite build gallery && node scripts/offline-gallery.mjs && tsc -p site && node scripts/build-site.mjs",
+    "test": "npm run compile && tsc -p tests && node --experimental-strip-types --test tests/*.test.mjs tests/*.test.ts",
     "render:gallery": "npm run compile && node scripts/render-gallery.mjs && node scripts/previews.mjs",
     "audit": "node scripts/lyranim.mjs audit",
     "bridge": "npm run compile && node --experimental-strip-types scripts/bridge.mjs",
     "prepack": "npm run compile",
-    "format": "prettier --write src \"gallery/*.ts\" \"gallery/*.css\" \"gallery/*.html\" \"scripts/*.mjs\" tests",
+    "format": "prettier --write src \"gallery/*.ts\" \"gallery/*.css\" \"gallery/*.html\" \"scripts/*.mjs\" scripts/studio/worker.js scripts/studio/sandbox.html tests \"site/*.{ts,mjs,js,css,html}\"",
     "predev": "node scripts/playground-build.mjs",
     "prebuild": "node scripts/playground-build.mjs",
     "preaudit": "npm run compile",
@@ -77,14 +77,26 @@
     "check:dev": "node scripts/check-dev.mjs",
     "benchmark:studio": "npm run compile && node scripts/benchmark-studio.mjs",
     "benchmark": "npm run compile && node scripts/benchmark.mjs",
-    "worksheets": "npm run compile && node scripts/worksheets.mjs"
+    "worksheets": "npm run compile && node scripts/worksheets.mjs",
+    "build:site": "npm run compile && tsc -p site && node scripts/build-site.mjs",
+    "dev:site": "npm run compile && node scripts/build-site.mjs --assets-only && vite site --host 127.0.0.1",
+    "test:python": "cd python && python3 -m unittest",
+    "check:manuscript": "node scripts/lyranim.mjs upgrade-tex examples/manuscript.tex -o output/v2.1/manuscript && node scripts/check-manuscript.mjs",
+    "precheck:manuscript": "npm run compile",
+    "benchmark:web": "node scripts/benchmark-web.mjs",
+    "review:site": "node scripts/review-site.mjs",
+    "check:web": "node scripts/check-web.mjs",
+    "pack:verified": "node scripts/pack-verified.mjs"
   },
   "dependencies": {
     "katex": "0.19.1"
   },
   "devDependencies": {
+    "@jridgewell/sourcemap-codec": "1.6.0",
+    "@types/node": "22.20.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "axe-core": "4.11.1",
     "esbuild": "0.28.2",
     "playwright": "1.63.0",
     "prettier": "^3.6.2",

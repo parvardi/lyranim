@@ -1,5 +1,39 @@
 # TikZ to motion
 
+## Upgrade a book or article
+
+[Inspect the example gallery](https://parvardi.github.io/lyranim/manuscript/) and [read its source](../examples/manuscript.tex). The four figures exercise a perpendicular foot and angle marks, a moving point constructed from a circle and a chord, a commuting square and a Gaussian graph.
+
+After installing the [package](GETTING_STARTED.md#embed-a-scene), add Playwright to the project that will run the audit.
+
+```sh
+npm install -D playwright
+npx playwright install chromium
+npx lyranim upgrade-tex manuscript.tex
+npx lyranim upgrade-tex chapter.tex -o chapter-gallery
+```
+
+The first command on a manuscript creates `manuscript-lyranim/` beside the source. Use an empty directory or an existing upgrader directory. The original file stays intact. The CLI reads text and never invokes TeX on it.
+
+| Output | What it preserves |
+| --- | --- |
+| `index.html` | Self-contained preview, switchable themes, original figure text, selectable formulas and data downloads |
+| `manifest.json` | SHA-256 of the input, figure IDs and hashes, locations, status, diagnostics and measured audits |
+| `manifest.tex` | Standalone document containing the round-tripped snapshots |
+| `figure-001.source.tex` | Exact environment from the manuscript, including comments |
+| `figure-001.json` | Seekable scene with source lines and expanded input in `metadata.manuscript` |
+| `figure-001.tex` | Measured, editable TikZ for the final frame on warm paper |
+
+The extractor follows document order. It recognizes `tikzpicture`, `tikzcd` and PGFPlots `axis` environments. A picture wrapping one axis counts once. Ordinary comments, `\verb`, verbatim examples, listings, minted examples and simple `\iffalse` sections stay outside the figure list. A preceding `% @title` or enclosing figure caption names the study. Line ranges are one-based and inclusive. String offsets count UTF-16 code units with an exclusive end.
+
+Put constant definitions and reusable styles above their first use. For example, `\newcommand{\lengthAB}{5}`, `\newcommand{\accentcolor}{teal}`, `\definecolor{ink}{HTML}{007568}` and `\tikzset{side/.style={draw=ink,thick}}` are supported. A scalar with a matching `@slider` name keeps the TeX definition as the print default and becomes adjustable in the player. Simple `\providecommand` and `\renewcommand` definitions work too. Literal expansion is bounded. Parameterized macros, arbitrary TeX programs, file inclusion, complex scoping, nested pictures and multi-axis compositions are outside the reader’s scope. Expand those constructions into explicit figures first. Use `extractFigures(source)` from `lyranim/tikz` to inspect candidates without a browser.
+
+Geometry includes `($(A)!0.4!60:(B)$)` for a scaled, rotated segment and `($(A)!(P)!(B)$)` for the foot of a perpendicular. Named paths allow segment and circle intersections. The example combines `\foreach`, `pic` angle and right-angle marks, quoted arc labels and custom styles. See the [fixture](../examples/manuscript.tex) for syntax.
+
+Every compiled figure is audited at 24 fps in both themes and at each slider step. A failed figure carries diagnostics in the gallery and manifest. Other figures still run. Check the exit code, per-figure `status` and source references before using the result. A snapshot preserves the measured drawing and formulas. The original macros, loops and live controls remain in the source and tape. For a trusted fixture, `npm run check:manuscript` compares formula multisets and numerical anchors and compiles both directions with `pdflatex -no-shell-escape`.
+
+## Import one picture
+
 ```sh
 npm run compile
 node scripts/lyranim.mjs from-tikz examples/projection.tex -o /tmp/projection.json

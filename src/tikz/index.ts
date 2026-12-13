@@ -94,6 +94,21 @@ export function fromTikz(source: string, options: TikzOptions = {}): LyranimTape
   }))
   const duration = options.duration ?? 5,
     start = options.start ?? 0
+  // Comments bind to the next rendered statement unless an explicit
+  // timestamp in seconds follows the closing parenthesis.
+  const markers = [...source.matchAll(/^[ \t]*%[ \t]*@cue\(([^\n)]*)\)([^\n]*)/gm)]
+  const sorted = markers.length
+    ? items.filter((x) => x.sourceSpan).sort((a, b) => a.sourceSpan!.start - b.sourceSpan!.start)
+    : []
+  let at = 0
+  const timeline = markers.map((m) => {
+    while (at < sorted.length && sorted[at].sourceSpan!.start <= m.index!) at++
+    const next = sorted[at]
+    const time = m[2].trim()
+      ? Number(m[2].trim())
+      : (next?.effects?.[0]?.start ?? (next ? start : start + duration))
+    return { id: m[1].trim(), time }
+  })
   const live = controls.length || items.some((p) => p.kind === "dot" && p.draggable)
   const content = live
     ? [
@@ -116,6 +131,7 @@ export function fromTikz(source: string, options: TikzOptions = {}): LyranimTape
       : undefined,
     title: options.title ?? "TikZ diagram",
     duration: start + duration,
+    ...(timeline.length ? { timeline } : {}),
     metadata: Object.keys(macros).length ? { continuity: { macros } } : undefined,
     sliders: controls,
     blocks: [
@@ -130,3 +146,4 @@ export function fromTikz(source: string, options: TikzOptions = {}): LyranimTape
 }
 
 export { toTikzTex, toTikzTexMeasured } from "./export.js"
+export { extractFigures, type ManuscriptFigure, type ManuscriptDiagnostic } from "./manuscript.js"

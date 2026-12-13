@@ -48,7 +48,13 @@ With an existing working `../lyran-ai` checkout and Playwright Chromium, run `np
 
 The [bridge test](../scripts/bridge.mjs) compares source, continuity, cues and strokes by value. For each diagram it checks path and label counts, label math, label and path timings, effective stroke widths, dashes, opacity, fill and arrow presence, and geometry bounds against the native compiler. It repeats the comparison across the stepped slider values, then visits every block in the player to check width, overflow, overlap, clipping, math and diagram rendering. The suite also seeks to the start, midpoint and end of every cue in both directions. It compares caption text, math and highlighted terms with the authored timeline, checks connector endpoints against the rendered terms within 0.05 CSS px, and compares SVG length with the expected partial stroke length within 0.002 px per input point for coordinate rounding. Returning to each time must reproduce label boxes to 0.001 px, stroke and arrow paths, highlights and caption text. The check compares SHA-256 digests of every JSON file and the hosting configuration before and after. No sibling data is written to the release.
 
-### Endpoint regression
+### 2.1 compatibility run
+
+The 2.1 run checked 3,032 chapters with 55,037 blocks and 88,509 cues. All 181,321 forward and 181,321 reverse samples passed, including 16,478 frames with docked endpoints. The 90 slider states also passed. The source inventory included 160 catalogues and 157 compiler traces. A trace must have the expected fields and match the associated module, version and digest. Every input contributes to the before and after hash check.
+
+The classroom keeps the referenced source block alive when a continuity link spans many blocks. Long titles wrap above formulas and reserve space for the summary controls. Cue starts are compared in seconds without a second rounding step. For narration, `legacyWords` translates a cue’s word offsets to absolute seconds for the [sync controller](WEB_STUDIO.md#cue-synced-narration).
+
+### 2.0 endpoint regression
 
 The connector starts 7 px below its source and its visible point is 7 px above the target. After the round-cap change, the earlier test compared the shaft end with the intended point and reported 962 discrepancies. The exposed tip and the end of the shaft are now separate. For a full 9 px head the latter belongs 6.3 px behind the tip.
 

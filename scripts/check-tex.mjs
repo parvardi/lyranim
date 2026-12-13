@@ -8,6 +8,7 @@ import { showcase } from "../dist/showcase/index.js"
 const dir = "output/tex"
 mkdirSync(dir, { recursive: true })
 const cases = [
+  ["bezier", fromTikz(readFileSync("site/hero.tex", "utf8")), 5000],
   ...showcase.map((t, i) => [String(i + 1).padStart(2, "0"), t, t.duration * 1000]),
   ["strike", showcase[23], 7650],
   ...["projection", "chase", "bell"].map((n) => [

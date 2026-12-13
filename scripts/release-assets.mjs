@@ -66,7 +66,7 @@ const bundle = "lyranim-embed.global.js"
 const compare = data("output/contrast/report.json")
 const print = data("tmp/pdfs/print-tex/report.json")
 assert.equal(demo.packageSHA256, hash(join(out, pkgFile)))
-assert.ok(lstatSync(join(out, pkgFile)).size < 160000)
+assert.ok(lstatSync(join(out, pkgFile)).size < 195000)
 assert.equal(demo.htmlSHA256, hash(join(out, "lyranim-demo.html")))
 assert.equal(demo.jsonSHA256, hash(join(out, "lyranim-demo.json")))
 assert.equal(replay.packageSHA256, demo.packageSHA256)

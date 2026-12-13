@@ -239,7 +239,8 @@ export function options(
   let out = new Map(parent)
   for (const part of split(list)) {
     if (!part) continue
-    const i = part.indexOf("="),
+    // A quoted pic or tikz-cd label can itself contain an equality.
+    const i = part.startsWith('"') ? -1 : part.indexOf("="),
       key = (i < 0 ? part : part.slice(0, i)).trim(),
       value = i < 0 ? "" : unwrap(part.slice(i + 1).trim())
     if (key.endsWith("/.style")) styles.set(key.slice(0, -7), value)

@@ -94,6 +94,7 @@ async function cli() {
     define: { PACKED_STUDIO: "true" },
   })
   await chmod("dist/cli.js", 0o755)
+  await copyFile("python/lyranim/_manim.py", "dist/manim.py")
 }
 // Ship one stylesheet for ESM users, Studio and the embedded player.
 // Preserve the authored rules, including their cascade order.
@@ -119,6 +120,13 @@ await Promise.all([
     footer: { js: "Lyranim.defineLyranim(" + JSON.stringify(embedStyles()) + ");" },
   }),
 ])
+// Both one-file browser releases include KaTeX, scoped styles and WOFF2.
+// The ESM tarball reuses the user's installed KaTeX instead.
+await writeFile(
+  "dist/lyranim-autoload.global.js",
+  (await readFile("dist/lyranim-embed.global.js", "utf8")) +
+    '\nif(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>Lyranim.autoload(),{once:true});else Lyranim.autoload();\n',
+)
 for (const [file, wrapper] of wrappers) {
   await writeFile(file, wrapper)
   if (file === "dist/element.js" || file.startsWith("dist/adapters/")) continue

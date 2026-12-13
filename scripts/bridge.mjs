@@ -9,11 +9,12 @@ import { compileTikz } from "../../lyran-ai/lib/tikz-svg.ts"
 const hash = () =>
   createHash("sha256").update(readFileSync("../lyran-ai/.openai/hosting.json")).digest("hex")
 const before = hash()
-const { files, catalogues, hashes } = portableFiles()
+const { files, catalogues, hashes, traces } = portableFiles()
 assert.ok(files.length)
 const session = await browserSession()
 const totals = {
   catalogues,
+  traces,
   chapters: 0,
   forward: 0,
   reverse: 0,
@@ -66,11 +67,13 @@ try {
           paths = items.filter((x) => x.kind === "path")
         assert.equal(labels.length, native.labels.length)
         assert.equal(paths.length, native.paths.length)
+        // Compare in v1 seconds exactly. Multiplying a double back to integer
+        // milliseconds can change 4041 to 4041.0000000000005.
         labels.forEach((x, i) => {
           const y = native.labels[i]
           assert.equal(x.value, y.tex)
-          assert.equal(x.effects[0].start * 1000, y.tStartMs)
-          assert.equal(x.effects[0].duration * 1000, y.tEndMs - y.tStartMs)
+          assert.equal(x.effects[0].start, y.tStartMs / 1000)
+          assert.equal(x.effects[0].duration, (y.tEndMs - y.tStartMs) / 1000)
         })
         paths.forEach((x, i) => {
           const y = native.paths[i]
@@ -80,8 +83,8 @@ try {
           assert.equal(x.fillOpacity, y.fillOpacity)
           assert.equal(Boolean(x.fill), y.fill !== "none")
           assert.equal(x.arrow, y.arrow === "<->" ? "both" : Boolean(y.arrow))
-          assert.equal(x.effects[0].start * 1000, y.tStartMs)
-          assert.equal(x.effects[0].duration * 1000, y.tEndMs - y.tStartMs)
+          assert.equal(x.effects[0].start, y.tStartMs / 1000)
+          assert.equal(x.effects[0].duration, (y.tEndMs - y.tStartMs) / 1000)
           const u = x.points.map((p) => p[0]),
             v = x.points.map((p) => p[1])
           const box = [Math.min(...u), Math.max(...u), Math.min(...v), Math.max(...v)]
@@ -316,6 +319,8 @@ try {
     }, raw)
     for (const [k, v] of Object.entries(reports.checks)) totals[k] += v
     issues.push(...reports.errors.map((x) => [totals.chapters, ...x]))
+    if (totals.chapters % 100 === 0)
+      console.error(totals.chapters + "/" + files.length, issues.length, "issues")
   }
   assert.equal(hash(), before)
   assert.deepEqual(portableFiles().hashes, hashes, "Portable corpus changed while reading")

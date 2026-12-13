@@ -9,7 +9,7 @@ import { join, resolve } from "node:path"
 import meta from "../package.json" with { type: "json" }
 
 const tarball = "lyranim-" + meta.version + ".tgz"
-const release = resolve(process.argv[2] ?? "output/v2/release", tarball)
+const release = resolve(process.argv[2] ?? "output/v2.1/release", tarball)
 const review = process.argv[3] === "--review" ? (process.argv[4] ?? "current") : null
 if (process.argv[3]) assert.ok(review && /^[\w-]+$/.test(review), "Use --review <pass-name>")
 const original = readFileSync(release)
@@ -61,8 +61,9 @@ try {
     ),
   )
   console.log(counts)
-  assert.ok(counts.tests >= 500 && counts.tests === counts.pass)
+  assert.ok(counts.tests >= 1243 && counts.tests === counts.pass)
   for (const key of ["fail", "skipped", "cancelled", "todo"]) assert.equal(counts[key], 0)
+  exec(["run", "test:python"])
   if (review) {
     const preview = sha("gallery/public/previews.webp")
     const rendered = exec(["run", "render:gallery"])
@@ -99,7 +100,7 @@ try {
   assert.deepEqual(preview, packed)
   assert.equal(packed.filename, tarball)
   assert.equal(packed.size, read(tarball).length)
-  assert.ok(packed.size < 160000)
+  assert.ok(packed.size < 195000)
   assert.equal(
     packed.integrity,
     "sha512-" + createHash("sha512").update(read(tarball)).digest("base64"),
@@ -109,8 +110,13 @@ try {
   for (const file of [
     tarball,
     "dist/lyranim-embed.global.js",
+    "dist/lyranim-autoload.global.js",
     "dist/lyranim-gallery-" + meta.version + ".html",
     "dist/reference.txt",
+    "site/dist/index.html",
+    "site/dist/embed.html",
+    "site/dist/catalogue.json",
+    "site/dist/manuscript/index.html",
   ]) {
     const expected = hash(file === tarball ? original : readFileSync(file))
     const actual = sha(file)
