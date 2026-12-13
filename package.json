@@ -12,7 +12,7 @@
     "node": ">=22.13"
   },
   "bin": {
-    "lyranim": "dist/cli.mjs"
+    "lyranim": "scripts/cli.mjs"
   },
   "files": [
     "dist/index.d.ts",
