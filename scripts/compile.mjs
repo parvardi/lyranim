@@ -56,17 +56,28 @@ async function esm(entry, output, options) {
 async function cli() {
   const pages = {}
   for (const file of globSync("scripts/studio/*").sort()) {
-    const body = await readFile(file, "utf8")
-    pages[file.replace("scripts/", "./")] = file.endsWith(".html")
-      ? body
-      : (
-          await transform(body, {
-            loader: file.endsWith(".css") ? "css" : "js",
-            minify: true,
-            target: "es2022",
-            charset: "utf8",
-          })
-        ).code
+    let body = await readFile(file, "utf8")
+    // Only the static sandbox template contains an inline script. Minify
+    // the packaged code with the same target as its external worker.
+    const compact = (html) => html.replace(/\n\s*/g, " ")
+    if (file.endsWith("/sandbox.html")) {
+      const parts = body.split(/<\/?script>/)
+      if (parts.length !== 3) throw Error("Expected one inline sandbox script")
+      const [html, script, tail] = parts
+      const { code } = await transform(script, { format: "iife", target: "es2022", minify: true })
+      // Preserve newlines in script strings and generated template literals.
+      body = compact(html) + "<script>" + code + "</script>" + compact(tail)
+    } else if (file.endsWith(".html")) body = compact(body)
+    else
+      body = (
+        await transform(body, {
+          loader: file.endsWith(".css") ? "css" : "js",
+          minify: true,
+          target: "es2022",
+          charset: "utf8",
+        })
+      ).code
+    pages[file.replace("scripts/", "./")] = body
   }
   await writeFile("dist/studio.br", brotliCompressSync(JSON.stringify(pages)))
   await esm("scripts/lyranim.mjs", "dist/cli.mjs", {
