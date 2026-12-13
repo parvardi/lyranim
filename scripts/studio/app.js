@@ -173,6 +173,9 @@ function range(el) {
   return pair?.[1] <= source.length ? pair : undefined
 }
 function mark(el, select = false) {
+  // An incoming file is mounted for font measurement before its player and
+  // source map are committed. A pointer can enter it during this interval.
+  if (el && !player?.root.contains(el)) return
   active?.classList.remove("origin")
   active = el
   active?.classList.add("origin")

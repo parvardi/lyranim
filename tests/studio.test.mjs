@@ -410,3 +410,28 @@ test("Studio • reveal the selected item in a long line without scrolling throu
       assert.equal(metrics.offset, 0)
     }
   }, "json"))
+
+test("Studio • hovering over a file replacement before its fonts are ready", () =>
+  visit(async (p) => {
+    const changed = await p.evaluate(async () => {
+      const preview = document.getElementById("preview")
+      let touched = 0
+      const observer = new MutationObserver(() => {
+        const el = preview.querySelector("[data-item]")
+        if (!el || touched) return
+        touched++
+        for (const type of ["pointerover", "pointerdown", "pointerup"])
+          el.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+      })
+      observer.observe(preview, { childList: true, subtree: true })
+      await new Promise((resolve) => {
+        document.addEventListener("lyranim-preview", resolve, { once: true })
+        document.querySelector("[data-lang=json]").click()
+      })
+      observer.disconnect()
+      return touched
+    })
+    assert.equal(changed, 1)
+    await p.locator("#preview [data-latex]").click()
+    assert.equal(JSON.parse(await selected(p)).value, "e^{i\\theta}")
+  }))

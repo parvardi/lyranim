@@ -55,7 +55,10 @@ async function esm(entry, output, options) {
 // local plain files in development and one compressed resource in the CLI.
 async function cli() {
   const pages = {}
-  for (const file of globSync("scripts/studio/*").sort()) {
+  // Package just the five public resources. The markup and its style rules
+  // share selectors, so keep them together in the Brotli input.
+  for (const name of ["index.html", "studio.css", "app.js", "worker.js", "sandbox.html"]) {
+    const file = "scripts/studio/" + name
     let body = await readFile(file, "utf8")
     // Only the static sandbox template contains an inline script. Minify
     // the packaged code with the same target as its external worker.
