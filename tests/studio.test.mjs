@@ -645,3 +645,41 @@ test("Studio • reuse a kinetic plan only for equal fixed metrics and compare p
     assert.deepEqual(await revise(p, tape), replaced)
     await p.waitForSelector('[data-latex="r"]')
   }, "json"))
+
+test("Studio • a very wide offscreen row still controls horizontal scrolling on short rows", () =>
+  visit(async (p) => {
+    const item = { kind: "tex", value: "m", at: [210, 170] }
+    const source = JSON.stringify(
+      {
+        version: 1,
+        title: "x".repeat(320),
+        duration: 4,
+        blocks: [{ id: "wide", start: 0, height: 540, items: [item] }],
+      },
+      null,
+      2,
+    ).replace('"items": [', '"items": [' + "\n".repeat(150))
+    await p
+      .locator("#open")
+      .setInputFiles({
+        name: "wide.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(source),
+      })
+    await p.locator('[data-latex="m"]').click()
+    assert.deepEqual(JSON.parse(await selected(p)), item)
+    const deltas = await p.evaluate(() => {
+      const code = document.querySelector("#code"),
+        ink = document.querySelector("#highlight")
+      return [0, 50, 400, code.scrollWidth, 420, 0].map((x) => {
+        code.scrollLeft = x
+        code.dispatchEvent(new Event("scroll"))
+        return [code.scrollLeft, code.scrollLeft - ink.scrollLeft, code.scrollTop - ink.scrollTop]
+      })
+    })
+    assert.ok(deltas[3][0] > 500)
+    assert.deepEqual(
+      deltas.map((a) => a.slice(1)),
+      deltas.map(() => [0, 0]),
+    )
+  }, "json"))

@@ -149,6 +149,9 @@ function colorize() {
 }
 function paint() {
   const s = code.value
+  // The widest line can be offscreen. Preserve the textarea's scroll
+  // extent even when the visible slice contains only very short rows.
+  const width = code.scrollWidth
   const lines = s.split("\n")
   const head = Math.min(lines.length - 1, Math.max(0, section * 20 - 4))
   const limit = Math.min(
@@ -167,6 +170,7 @@ function paint() {
     const el = document.createElement("span")
     el.textContent = text
     el.style.cssText = "display:block;content-visibility:hidden;height:" + n * lineHeight + "px"
+    el.style.width = width + "px"
     out.append(el)
   }
   if (head) reserve(s.slice(0, start), head)
@@ -254,7 +258,7 @@ function mark(el, select = false) {
         cursor.setEnd(text, at + 1)
         const x =
           cursor.getBoundingClientRect().left + ink.scrollLeft - ink.getBoundingClientRect().left
-        code.scrollLeft = Math.max(0, x - Math.min(70, code.clientWidth / 5))
+        code.scrollLeft = x < code.clientWidth * 0.65 ? 0 : x - Math.min(70, code.clientWidth / 5)
         break
       }
       at -= text.length

@@ -8,12 +8,88 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "nod
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { chromium } from "playwright"
+import { format } from "prettier"
 import { measureEdits } from "./measure-edits.mjs"
 import pkg from "../package.json" with { type: "json" }
 
 const tarball = resolve(process.argv[2] ?? "output/v2/release", "lyranim-" + pkg.version + ".tgz")
 const files = "output/v2/lessons"
-const out = "output/v2/inspector"
+const formatted = process.argv.includes("--formatted")
+const out = formatted ? "output/v2/inspector/formatted" : "output/v2/inspector"
+const drafts = join(files, "studio")
+const sources = [],
+  timings = []
+// Use Chromium's native editing path so the textarea updates its selection,
+// undo history and scrolling. Time from capture of input to a geometry read.
+// Every trial changes the fixed-width two-character study number. This is a
+// separate workload from changing the scene structure or moving an anchor.
+async function measureLabel(page, id, source) {
+  const warmups = 6,
+    samples = 40
+  const values = await page.evaluate(
+    async ({ id, warmups, samples }) => {
+      const input = document.getElementById("code")
+      const start = input.value.indexOf('"value": "' + id + '"') + 10
+      if (input.value.slice(start, start + 2) !== id) throw Error("Missing study number " + id)
+      const values = []
+      const frame = document.querySelector("#preview .ly-frame")
+      for (let j = 0; j < warmups + samples; j++) {
+        const value = j % 2 ? id : "A" + id[1]
+        input.focus()
+        input.setSelectionRange(start, start + 2)
+        let time
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(
+            () => reject(Error(document.querySelector("#status").textContent)),
+            7000,
+          )
+          document.addEventListener(
+            "lyranim-preview",
+            () => {
+              clearTimeout(timer)
+              resolve()
+            },
+            { once: true },
+          )
+          input.addEventListener(
+            "input",
+            () => {
+              time = performance.now()
+            },
+            { once: true, capture: true },
+          )
+          if (!document.execCommand("insertText", false, value))
+            reject(Error("Failed native insertion"))
+        })
+        const el = document.querySelector('#preview .ly-type[data-item="0"]')
+        if (!el || el.textContent !== value || !el.getBoundingClientRect().width)
+          throw Error("Edit failed " + id)
+        const dt = performance.now() - time
+        if (!Number.isFinite(dt) || !frame.contains(el))
+          throw Error("Unexpected preview replacement " + id)
+        values.push(dt)
+        await new Promise(requestAnimationFrame)
+      }
+      return values
+    },
+    { id, warmups, samples },
+  )
+  assert.equal(await page.inputValue("#code"), source)
+  const sorted = values.slice(warmups).sort((a, b) => a - b)
+  const q = (k) => sorted[Math.ceil(samples * k) - 1]
+  const result = {
+    id,
+    warmups,
+    samples,
+    median: q(0.5),
+    p95: q(0.95),
+    max: q(1),
+    overruns: sorted.filter((t) => t >= 25).length,
+  }
+  console.log(JSON.stringify(result))
+  timings.push({ ...result, values })
+}
+if (formatted) mkdirSync(drafts, { recursive: true })
 const hash = (data) => createHash("sha256").update(data).digest("hex")
 const { lessons, packageSHA256 } = JSON.parse(readFileSync(join(files, "report.json"), "utf8"))
 assert.equal(lessons.length, 36)
@@ -43,7 +119,10 @@ try {
   }
   const page = await browser.newPage({ viewport: { width: 1480, height: 950 } })
   page.setDefaultTimeout(10000)
-  page.on("pageerror", (e) => errors.push(e.message))
+  page.on("pageerror", (e) => {
+    console.error(e.stack)
+    errors.push(e.message)
+  })
   page.on("request", (r) => {
     if (!r.url().startsWith(url) && !r.url().startsWith("data:")) errors.push(r.url().slice(0, 160))
   })
@@ -52,43 +131,73 @@ try {
   await page.locator("[data-lang=json]").click()
   await page.waitForSelector("#preview [data-item]")
   for (const { id, stem, tapeSHA256, title } of lessons) {
-    const json = readFileSync(join(files, stem + ".json"), "utf8")
-    assert.equal(hash(json), tapeSHA256)
+    const compact = readFileSync(join(files, stem + ".json"), "utf8")
+    assert.equal(hash(compact), tapeSHA256)
+    const json = formatted
+      ? await format(compact, { parser: "json", printWidth: 54, tabWidth: 2 })
+      : compact
+    const file = stem + ".json"
+    if (formatted) {
+      assert.equal(JSON.stringify(JSON.parse(json)), compact)
+      writeFileSync(join(drafts, file), json)
+      sources.push({ id, file, sha256: hash(json), lines: json.trimEnd().split("\n").length })
+    }
     const tape = JSON.parse(json)
     assert.equal(tape.blocks.length, 1)
     const { items } = tape.blocks[0]
     // Find exact endpoints independently, including repeats, escaped quotes
     // and braces in equations. No matching by a substring of a label.
-    let offset = json.indexOf('"items":[') + 9
-    assert.ok(offset >= 9)
+    const block = /"items":\s*\[/.exec(json)
+    let offset = block.index + block[0].length
     const spans = items.map((item) => {
-      const start = offset,
-        end = start + JSON.stringify(item).length
+      const start = json.indexOf("{", offset)
+      // Match just this item, preserving spaces within quoted strings.
+      // Indentation is immaterial. Verify the result with a second parse.
+      let end = start
+      for (const token of JSON.stringify(item).match(/"(?:\\.|[^"\\])*"|[^"]/gu)) {
+        while (/\s/.test(json.charAt(end))) end++
+        if (!json.startsWith(token, end)) throw Error("Unexpected item at " + end)
+        end += token.length
+      }
       assert.deepEqual(JSON.parse(json.slice(start, end)), item)
       offset = end + 1
       return [start, end]
     })
-    await page.evaluate(async (json) => {
-      const editor = document.getElementById("code")
-      const updated = new Promise((resolve, reject) => {
-        const timeout = setTimeout(
-          () => reject(Error(document.getElementById("status").textContent)),
-          7000,
-        )
-        document.addEventListener(
-          "lyranim-preview",
-          (e) => {
-            clearTimeout(timeout)
-            resolve(e.detail)
-          },
-          { once: true },
-        )
+    if (formatted) {
+      await page.locator("#open").setInputFiles(join(drafts, file))
+      await page.waitForFunction(
+        ({ file, json }) =>
+          document.getElementById("filename").textContent === file &&
+          document.getElementById("code").value === json &&
+          document.getElementById("status").textContent.startsWith("Preview updated") &&
+          document.querySelector("#preview [data-item]"),
+        { file, json },
+      )
+      await page.evaluate(async () => {
+        await document.fonts.ready
       })
-      editor.value = json
-      editor.dispatchEvent(new Event("input", { bubbles: true }))
-      await updated
-      await document.fonts.ready
-    }, json)
+    } else
+      await page.evaluate(async (json) => {
+        const editor = document.getElementById("code")
+        const updated = new Promise((resolve, reject) => {
+          const timeout = setTimeout(
+            () => reject(Error(document.getElementById("status").textContent)),
+            7000,
+          )
+          document.addEventListener(
+            "lyranim-preview",
+            (e) => {
+              clearTimeout(timeout)
+              resolve(e.detail)
+            },
+            { once: true },
+          )
+        })
+        editor.value = json
+        editor.dispatchEvent(new Event("input", { bubbles: true }))
+        await updated
+        await document.fonts.ready
+      }, json)
     for (const t of [1, 5, 9, 1]) {
       const info = await page.evaluate(
         ({ t, spans }) => {
@@ -185,11 +294,20 @@ try {
             if (
               document.activeElement !== code ||
               code.scrollLeft !== ink.scrollLeft ||
+              code.scrollTop !== ink.scrollTop ||
+              actual.top < editor.top ||
+              actual.bottom > editor.bottom ||
+              Number(document.querySelector("#numbers mark")?.textContent) !==
+                code.value.slice(0, code.selectionStart).split("\n").length ||
               actual.left < left ||
               actual.right > editor.right
             )
               return {
                 left,
+                y: actual.top,
+                yMin: editor.top,
+                yMax: editor.bottom,
+                dy: code.scrollTop - ink.scrollTop,
                 clip: editor.right,
                 actual: actual.left,
                 offset: code.scrollLeft - ink.scrollLeft,
@@ -200,8 +318,12 @@ try {
         })
         assert.equal(shown, true, id + " " + kind + " " + JSON.stringify(shown))
       }
-      if (t === 5 && ["02", "17", "22", "25", "28", "29", "34"].includes(id))
+      if (t === 5 && ["02", "17", "22", "25", "28", "29", "34"].includes(id)) {
+        await page.waitForFunction(
+          () => document.getElementById("issues").textContent === "0 collisions",
+        )
         await page.screenshot({ path: join(out, id + ".png") })
+      }
       results.push({
         id,
         t,
@@ -213,6 +335,7 @@ try {
         twoAxes: info.path.twoAxes,
       })
     }
+    if (formatted) await measureLabel(page, id, json)
     console.log(
       id,
       title,
@@ -240,8 +363,19 @@ try {
   console.log(summary)
   writeFileSync(
     join(out, "report.json"),
-    JSON.stringify({ packageSHA256, summary, results, errors }, null, 2),
+    JSON.stringify(
+      { packageSHA256, summary, results, errors, ...(formatted ? { sources, timings } : {}) },
+      null,
+      2,
+    ),
   )
+  if (formatted) {
+    assert.equal(timings.length, 36)
+    assert.ok(
+      timings.every((t) => t.p95 < 25),
+      "Fixed label p95 exceeds budget",
+    )
+  }
 } finally {
   cli?.kill()
   await browser?.close()
