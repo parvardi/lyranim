@@ -102,7 +102,10 @@ try {
           if (measured[k].length) problem = true
         }
         samples.push({ id, theme, at, ...measured })
-        if (problem || (at === 0.5 && ["01", "24", "25", "28", "29", "33", "34"].includes(id)))
+        if (
+          problem ||
+          (at === 0.5 && ["01", "17", "24", "25", "28", "29", "33", "34"].includes(id))
+        )
           await p.screenshot({ path: out + "/" + label + ".png", animations: "disabled" })
       }
     }
@@ -150,15 +153,56 @@ try {
       await new Promise(requestAnimationFrame)
     }, t)
     const box = await p.locator(".ly-type").first().boundingBox()
+    const painted = () =>
+      p.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+    await painted()
+    const neutral = await p.screenshot({ animations: "disabled" })
     const y = box.y + box.height / 2
     await p.mouse.move(box.x + 2, y)
     await p.mouse.down()
     await p.mouse.move(box.x + box.width - 1, y, { steps: 20 })
     await p.mouse.up()
+    await painted()
     const selected = await p.evaluate(() => getSelection().toString())
-    selections.push({ t, selected })
-    console.log("Selection", t, JSON.stringify(selected))
-    await p.screenshot({ path: out + "/selection-" + t + ".png", animations: "disabled" })
+    const suffix = selections.length === 3 ? "-second" : ""
+    const active = await p.screenshot({
+      path: out + "/selection-" + t + suffix + ".png",
+      animations: "disabled",
+    })
+    // Verify the drag changed actual pixels in the formula, independently of the DOM range.
+    const pixels = await p.evaluate(
+      async ({ before, after, box }) => {
+        const canvas = document.createElement("canvas")
+        const k = devicePixelRatio
+        canvas.width = Math.ceil(box.width * k)
+        canvas.height = Math.ceil(box.height * k)
+        const ctx = canvas.getContext("2d")
+        async function crop(bytes) {
+          const img = new Image()
+          img.src = "data:image/png;base64," + bytes
+          await img.decode()
+          ctx.drawImage(img, -Math.round(box.x * k), -Math.round(box.y * k))
+          return ctx.getImageData(0, 0, canvas.width, canvas.height).data
+        }
+        const a = await crop(before),
+          b = await crop(after)
+        let n = 0
+        for (let i = 0; i < a.length; i += 4) {
+          const delta =
+            Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])
+          if (delta > 45) n++
+        }
+        return n
+      },
+      { before: neutral.toString("base64"), after: active.toString("base64"), box },
+    )
+    selections.push({ t, selected, pixels })
+    console.log("Selection", t, JSON.stringify(selected), pixels, "changed formula pixels")
   }
   const copies = []
   for (const t of [0.5, 2, 3.5]) {
@@ -218,7 +262,11 @@ try {
   assert.equal(summary.overlaps + summary.clipped + summary.broken + summary.contrast, 0)
   assert.ok(summary.minContrast >= 4.5)
   assert.deepEqual(errors.slice(0, 5), [])
-  for (const { selected } of selections) {
+  for (const { selected, pixels } of selections) {
+    assert.ok(
+      pixels > 1000,
+      "Selection must be visibly highlighted (" + pixels + " pixels changed)",
+    )
     for (const token of "a+bc=d") assert.ok(selected.includes(token), selected)
   }
   for (const { t, copied } of copies)
