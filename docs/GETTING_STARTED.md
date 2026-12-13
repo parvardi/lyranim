@@ -4,7 +4,9 @@
 
 [Release and downloads](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) · [Authoring guide](../SKILL.md) · [API and format](API.md) · [Visual audit](../gallery/VISUAL_AUDIT_V2.md) · [MIT](../LICENSE)
 
-![An orbiting teal torus with gold field lines, winding twice around the ring and five times around the tube](torus.png)
+[![Spherical medians, Fourier epicycles and an isometry of the disk](cover.png)](../examples/cover.mjs)
+
+[Download the interactive cover](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-demo.html) to run it offline. The [source](../examples/cover.mjs) reuses the models from studies 25, 27 and 26. Each has a separate slider. Choose **Reset** to return the sliders to the shared clock.
 
 ## Run the 36 studies
 
@@ -84,6 +86,9 @@ See [Studio](STUDIO.md) for live source inspection, [web embedding](EMBED.md) fo
 From the checkout, run `npm run compile` and use `node scripts/lyranim.mjs`. Installed projects can use `npx lyranim`. Install `playwright@1.63.0` as a development dependency and its Chromium browser for audit and export.
 
 ```sh
+node examples/cover.mjs > /tmp/cover.json
+node scripts/lyranim.mjs bundle-html /tmp/cover.json -o /tmp/cover.html
+node scripts/lyranim.mjs render-video /tmp/cover.json -o /tmp/cover.mp4
 node scripts/lyranim.mjs from-tikz examples/projection.tex -o /tmp/projection.json
 node scripts/lyranim.mjs export /tmp/projection.json -o /tmp/projection.html
 node scripts/lyranim.mjs from-manim examples/distribute.py -o /tmp/distribute.json

@@ -4,7 +4,9 @@ Animate a mathematical argument in code. Readers can select the equations, drag 
 
 [Download v2.0.0](https://github.com/parvardi/lyranim/releases/tag/v2.0.0) · [36 studies](https://github.com/parvardi/lyranim/blob/main/docs/GETTING_STARTED.md) · [Authoring guide](https://github.com/parvardi/lyranim/blob/main/SKILL.md) · [Visual audit](https://github.com/parvardi/lyranim/blob/main/gallery/VISUAL_AUDIT_V2.md)
 
-![An orbiting teal torus with a gold winding](https://raw.githubusercontent.com/parvardi/lyranim/main/docs/torus.png)
+[![Three spherical medians, epicycles tracing π and a hyperbolic tiling](https://raw.githubusercontent.com/parvardi/lyranim/main/docs/cover.png)](https://github.com/parvardi/lyranim/blob/main/examples/cover.mjs)
+
+[Interactive HTML](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-demo.html) · [1080p60 MP4](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-demo.mp4) · [Scene source](https://github.com/parvardi/lyranim/blob/main/examples/cover.mjs)
 
 ## Try Studio
 
