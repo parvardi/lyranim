@@ -47,3 +47,22 @@ The [400 measured editor changes](studio.txt) start at the input event and end a
 | TypeScript, change a declaration | 4.8 ms | 5.6 ms | 7.2 ms |
 
 The first Studio run on pass 13 had a TypeScript p95 of 21.7 ms and a maximum of 50.9 ms. A separate instrumented run with 400 changes timed the transform request, the sandbox worker and the player mount. The two edits at or above 25 ms spent 21.9 and 27.2 ms on the loopback transform. Studio can now reuse a matching type erasure for ordinary string edits. I repeated the trace with 200 alternating edits and 200 distinct formula values. The maximum was 4.7 ms. These runs took place under different system loads. The expanded benchmark therefore counts actual transform requests as well. It saw zero extra requests during the formula test and all 110 expected requests during the declaration test. Every edit still ran the program in the sandbox and required a change on screen.
+
+## Drawing by distance
+
+I ran `node scripts/check-ink.mjs` on the compiled ESM bundle. The [coordinate measurements](ink.json) cover six routes over five seconds. I tested a corner with stationary ends, a reversal along a line, a loop, a tight bend, a Hobby spline and a centripetal Catmull–Rom spline.
+
+The reference calculation repeatedly halves a cubic and adds up its chord and control polygon lengths as lower and upper bounds. The sum of the half-gaps was under 0.000003 CSS px on each route. The reference chooses a point by bisecting the remaining short span 48 times. It does not use the engine's quadrature or Newton iteration.
+
+In each direction I sought to all 601 positions at 120 samples per second, including both endpoints. I compared `Create` with linear easing and `Write` with quintic easing. The independent marker in both scenes used `MoveAlongPath`. These are the maximum observed Euclidean distances from the reference.
+
+| Measurement | Positions | Largest difference in CSS px |
+| --- | ---: | ---: |
+| Arc-length lookup | 14,424 | 0.00000000487 |
+| Stroke endpoint in SVG | 14,400 | 0.000703 |
+| Centre of the leading glow | 14,376 | 0.000703 |
+| Centre of the moving marker | 14,424 | 0.000703 |
+
+At time zero the stroke is absent. The glow appears only in the interior of its cue. The script checks those counts, the presence of a glow filter and equality on reverse seeks. SVG coordinates round to the nearest thousandth of a pixel. The numerical differences are rounded up. This measures serialized geometry before rasterization, independently of playback throughput.
+
+A separate case draws two finite cubic approximations to the branches of a clipped reciprocal. The clock changes branches at 2.56895728555 seconds. The first stroke remains in place as the second one starts. No line joins them. At 1,202 positions the largest endpoint difference from the reference was below 0.000682 px for the SVG and below 0.00000000012 px for `drawBranches`.

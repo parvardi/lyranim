@@ -56,7 +56,7 @@ export function reviewIndex(root, passes) {
   for (const file of [
     "gallery/VISUAL_AUDIT_V2.md",
     ...readdirSync("gallery/performance")
-      .filter((f) => /^[\w-]+\.(md|txt)$/.test(f))
+      .filter((f) => /^[\w-]+\.(md|txt|json)$/.test(f))
       .map((f) => "gallery/performance/" + f),
     "docs/SPATIAL.md",
     "docs/MOTION.md",
