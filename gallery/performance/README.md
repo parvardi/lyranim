@@ -50,7 +50,7 @@ The first Studio run on pass 13 had a TypeScript p95 of 21.7 ms and a maximum of
 
 ### Checking the packaged editor
 
-The final change to Studio brings the selected source into view on long lines. I measured both the [installed package](installed-studio.txt) and the [source checkout](release-studio.txt) after that change. They use the [same four edits](../../scripts/measure-edits.mjs) and a fresh editor in each run. The table covers 400 timed changes in each environment. The slowest edit across both runs took 20.7 ms. These are observations on the release machine.
+At commit `af1a441` Studio began bringing the selected source into view on long lines. I measured both the [installed package](installed-studio.txt) and the [source checkout](release-studio.txt) after that change. They use the [same four edits](../../scripts/measure-edits.mjs) and a fresh editor in each run. The table covers 400 timed changes in each environment. The slowest edit across both runs took 20.7 ms. These are observations on the release machine.
 
 | Edit | Installed p95 | Installed maximum | Source p95 | Source maximum |
 | --- | ---: | ---: | ---: | ---: |
@@ -62,6 +62,25 @@ The final change to Studio brings the selected source into view on long lines. I
 I also used the [installed inspector](../../scripts/check-inspector.mjs) to open each of the 36 compact JSON lessons. At 1, 5, 9 and again 1 second I moved the cursor to every displayed source item. The player highlighted the corresponding item [3,683 times](inspector.txt). Several items generate more than one piece of ink, for a total of 12,086 rendered elements across the 144 frames.
 
 I clicked a formula and a path in every frame. The first version of the click test often picked a separator simply because it came last. I repeated the check with priority given to shapes spanning both axes. In 139 frames the path spanned more than two logical pixels in each direction. In the five remaining frames in 24 and 28 it was a vertical rule. Each of the 288 mouse clicks selected the expected object in the JSON. An independent text range check confirmed that the start of each selection was visible to the right of the line numbers.
+
+### Editing complete lessons
+
+The [next installed run](before-labels-installed.txt) included a 49.8 ms outlier on a JSON equation. The [checkout run](before-labels-source.txt) had a maximum of 7.0 ms. I then measured edits in larger multiline documents. In a diagnostic run, rebuilding the inversion example for a two-character label edit took a median 643 ms. About 600 ms went into mounting the player and computing its label paths. Syntax highlighting alone took a median 55.7 ms in the phase example.
+
+I limited highlighting to a window of rows and added a [narrow path for fixed labels](../../docs/STUDIO.md#edit-latency). The first multiline test also caught horizontal drift when the widest line was outside that window. Studio now reserves the hidden width. A regression test scrolls by more than 2,000 pixels and compares the text and syntax layers.
+
+After this work I timed the [installed editor](labels-installed.txt), [multiline drafts](labels-multiline.txt) and [source build](labels-source.txt). A separate test showed that packing only the shortest declaration comments lost unit hints. After restoring them I ran all three checks again on the release build. These are the results of that [installation](verified-installed.txt) and [checkout](verified-source.txt).
+
+| Edit | Installed p95 | Installed maximum | Source p95 | Source maximum |
+| --- | ---: | ---: | ---: | ---: |
+| TikZ | 6.7 ms | 8.0 ms | 3.7 ms | 6.6 ms |
+| TypeScript formula | 5.2 ms | 5.6 ms | 3.6 ms | 4.0 ms |
+| JSON | 2.8 ms | 6.0 ms | 2.6 ms | 2.9 ms |
+| TypeScript declaration | 9.6 ms | 11.5 ms | 5.1 ms | 5.4 ms |
+
+For the [36 formatted lessons](verified-multiline.txt), I used Studio's file picker, repeated all 3,683 source selections and 288 canvas clicks, then edited the two-character study number with Chromium's native text insertion command. Each measurement began with the input event and required a changed, visible label in the same player. Each file got six warm-ups and 40 measured edits. All 1,440 completed in under 25 ms. Across the full sample the median was 1.8 ms, p95 was 5.2 ms and the maximum was 10.7 ms. The highest individual study p95 was 8.1 ms. The inversion example had a median of 2.2 ms and the 7,051-line phase example had a median of 7.7 ms.
+
+The [lesson archive](../../docs/RELEASE.md) includes the individual measurements, including warm-ups, in `studio-report.json`. These timings apply to the tested changes on this host. A structural edit can still require a new simulation, typesetting pass or full layout plan.
 
 ## Drawing by distance
 
