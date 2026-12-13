@@ -1,4 +1,4 @@
-import { preparePaper } from "./styles.js"
+import { preparePaper, fontStyle } from "./styles.js"
 import { type State } from "../models.js"
 import { type LyranimTapeV1, type Stroke } from "../tape.js"
 import { Frame, html, svg } from "./frame.js"
@@ -59,7 +59,14 @@ async function vectorPage(frames: Frame[], s?: Snapshot) {
   root.setAttribute("viewBox", "0 0 960 " + height)
   const style = svg("style", root)
   const rules: string[] = []
-  for (const sheet of document.styleSheets) {
+  const scope = frames[0].root.getRootNode()
+  // A blog's own .katex rules do not belong in an isolated SVG.
+  const sheets =
+    scope instanceof ShadowRoot
+      ? [...scope.styleSheets, fontStyle(document)?.sheet]
+      : document.styleSheets
+  for (const sheet of sheets) {
+    if (!sheet) continue
     try {
       for (const rule of sheet.cssRules) {
         if (rule instanceof CSSFontFaceRule && rule.cssText.includes("KaTeX")) {
@@ -112,8 +119,8 @@ export async function worksheet(
   notes: Stroke[],
   format: "tex" | "svg" | "pdf",
 ) {
-  const page = html("div", "ly-paper", document.body)
-  preparePaper(page)
+  const host = html("div", "ly-paper", document.body)
+  const page = preparePaper(host, format === "pdf")
   page.style.setProperty("--paper", "#FAF8F3")
   try {
     const frames = t.blocks.map((b) => new Frame(page, t, b, "warm-monograph", true))
@@ -128,7 +135,7 @@ export async function worksheet(
     await window.print()
     return ""
   } finally {
-    page.remove()
+    host.remove()
   }
 }
 

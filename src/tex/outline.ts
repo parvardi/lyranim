@@ -19,8 +19,7 @@ export async function glyphContours(
   root.style.cssText = "position:fixed;visibility:hidden;overflow:visible;top:0;left:-10000px"
   el.className = "ly-type"
   el.style.cssText = "font-size:240px;left:0;top:0;width:max-content"
-  preparePaper(root)
-  root.append(el)
+  preparePaper(root).append(el)
   document.body.append(root)
   try {
     typeset(el, source, options.macros)

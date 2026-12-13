@@ -110,6 +110,7 @@ npm run check:dev -- --built
 npm run check:dev -- --offline
 npm test
 npm run render:gallery
+node scripts/check-embed.mjs       # compare the standalone script with the captured frames
 npm run audit -- --both-themes
 npm run audit -- --both-themes --fps 24 --all-sliders
 npm run worksheets

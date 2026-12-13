@@ -1,3 +1,11 @@
+/* Inherited typography can change the case and order of math in an embed. */
+:where(:host > :is(.ly-paper, .ly-frame, [part="player"]), lyranim-player > [part="player"]) {
+  all: initial;
+  display: block;
+  visibility: inherit;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
 .ly-player,
 .ly-paper,
 .ly-frame {

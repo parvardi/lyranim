@@ -1,4 +1,4 @@
-import { installMeasurements } from "./player/styles.js"
+import { installMeasurements, fontStyle } from "./player/styles.js"
 import { type Player, player } from "./player/index.js"
 import { type LyranimTapeV1, type Theme, themes } from "./tape.js"
 import { type LyranVectorTapeV6 } from "./adapters/lyran-ai-v6.js"
@@ -30,9 +30,9 @@ export type PlayerStyles = { css: string; fonts: string }
  * installs scoped styles and registers font faces once per owning document. */
 export function defineLyranim(styles?: PlayerStyles) {
   if (typeof customElements === "undefined") return
+  if (styles) installMeasurements(styles)
   const registered = customElements.get(tag)
   if (registered) return registered
-  if (styles) installMeasurements(styles.css)
   class LyranimPlayerElement extends HTMLElement implements LyranimElement {
     static observedAttributes = [
       "src",
@@ -59,12 +59,7 @@ export function defineLyranim(styles?: PlayerStyles) {
       const root = styles ? this.attachShadow({ mode: "open" }) : this
       if (styles) {
         const doc = this.ownerDocument
-        if (!doc.querySelector("style[data-lyranim-fonts]")) {
-          const sheet = doc.createElement("style")
-          sheet.dataset.lyranimFonts = ""
-          sheet.textContent = styles.fonts
-          doc.head.append(sheet)
-        }
+        fontStyle(doc)
         const sheet = doc.createElement("style")
         sheet.textContent = ":host{display:block}" + styles.css
         root.append(sheet)

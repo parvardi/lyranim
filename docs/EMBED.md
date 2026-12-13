@@ -1,6 +1,6 @@
 # Embed a lesson
 
-Upload the standalone script and your JSON tape to your own static site. A standards-mode HTML page needs two lines. The script includes the engine, KaTeX, styles and WOFF2 fonts. It registers one custom element, exposes the engine on `window.Lyranim` and isolates player styles in an open shadow root. A second embed reuses the same font faces.
+Upload the standalone script and your JSON tape to your own static site. A standards-mode HTML page needs two lines. The script includes the engine, KaTeX, styles and WOFF2 fonts. It registers one custom element, exposes the engine on `window.Lyranim` and isolates player styles in an open shadow root. A second embed reuses the same font faces. Lyranim lays out the mathematics from left to right even inside a right-to-left article. Inherited casing, italics and word spacing stay outside the player. The standalone script also measures vector exports and glyph outlines in an isolated root so other math styles on your site stay in place.
 
 ```html
 <script defer src="./lyranim-embed.global.js"></script>

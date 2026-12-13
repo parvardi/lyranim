@@ -655,3 +655,161 @@ test("Embed • pausing during a request cancels pending autoplay and a queued p
     await tab.close()
   }
 })
+
+const inherited =
+  "font:italic 800 22px/2 serif;text-transform:uppercase;letter-spacing:1px;word-spacing:4px;direction:rtl"
+const outside =
+  "<style>body{" +
+  inherited +
+  '}.ly-type,.katex,svg,path{display:none!important}</style><p id="host">Gallery</p>'
+
+test("Embed • the host keeps its typography and cannot reorder or capitalize a formula", async () => {
+  const tab = await page(outside + "<lyranim-player></lyranim-player>")
+  try {
+    const checks = await tab.evaluate(async (t) => {
+      const el = document.querySelector("lyranim-player")
+      el.tape = t
+      const p = await el.ready
+      return [0, 1.45, 2, 1.45, 0].map((time) => {
+        p.seek(time)
+        const style = getComputedStyle(p.root.querySelector(".katex-html"))
+        const host = getComputedStyle(document.querySelector("#host"))
+        return [
+          style.direction,
+          style.textTransform,
+          style.letterSpacing,
+          style.wordSpacing,
+          style.fontStyle,
+          style.userSelect,
+          host.direction,
+          host.textTransform,
+          host.letterSpacing,
+          host.fontStyle,
+        ]
+      })
+    }, data)
+    for (const check of checks)
+      assert.deepEqual(check, [
+        "ltr",
+        "none",
+        "normal",
+        "0px",
+        "normal",
+        "text",
+        "rtl",
+        "uppercase",
+        "1px",
+        "italic",
+      ])
+  } finally {
+    await tab.close()
+  }
+})
+test("Embed • SVG export before the first player includes only its own styles and typefaces", async () => {
+  const tab = await page(outside)
+  try {
+    const { svg, faceCount, unchanged, metrics } = await tab.evaluate(async (t) => {
+      const before = document.body.innerHTML
+      const svg = await Lyranim.toSVG(t, 0)
+      const unchanged = before === document.body.innerHTML
+      const faceCount = document.fonts.size
+      const el = document.createElement("lyranim-player")
+      document.body.append(el)
+      el.tape = t
+      const p = await el.ready
+      const b = p.root.querySelector(".katex").getBoundingClientRect()
+      const c = p.root.querySelector(".katex .katex-base").getBoundingClientRect()
+      return { svg, faceCount, unchanged, metrics: [b.width, b.height, c.width, c.height] }
+    }, data)
+    assert.equal(faceCount, 20)
+    assert.equal(unchanged, true)
+    assert.equal(svg.match(/data:font\/woff2/g)?.length, 20)
+    assert.doesNotMatch(svg, /\.ly-type,\s*\.katex,\s*svg,\s*path/)
+    const file = join(dir, "first-export.svg")
+    writeFileSync(file, svg)
+    await tab.goto(pathToFileURL(file).href)
+    const r = await tab.evaluate(async () => {
+      const math = document.querySelector(".katex")
+      math.getBoundingClientRect()
+      await document.fonts.ready
+      const b = math.getBoundingClientRect()
+      const c = math.querySelector(".katex-base").getBoundingClientRect()
+      return [
+        b.width,
+        b.height,
+        c.width,
+        c.height,
+        document.querySelector("path").getBoundingClientRect().width,
+      ]
+    })
+    assert.deepEqual(r.slice(0, 4), metrics)
+    assert.ok(r[0] > 90 && r[3] > 70 && r[4] > 500, JSON.stringify(r))
+  } finally {
+    await tab.close()
+  }
+})
+test("Embed • a host site's styles cannot change vector metrics or Fourier outlines", async () => {
+  const tab = await page("<p class='katex'>Outside the player</p>")
+  try {
+    const r = await tab.evaluate(
+      async ({ t, html }) => {
+        const outside = document.querySelector("p")
+        const before = getComputedStyle(outside).fontFamily
+        async function sample() {
+          const pending = Lyranim.toTikzTexMeasured(t, 1450)
+          const during = getComputedStyle(outside).fontFamily
+          const tex = await pending
+          const contours = await Lyranim.glyphContours("\\pi", { resolution: 96 })
+          return { during, tex, contours }
+        }
+        const a = await sample()
+        document.body.insertAdjacentHTML("beforeend", html)
+        const b = await sample()
+        return [
+          before,
+          a.during,
+          a.tex === b.tex,
+          a.contours[0].length,
+          JSON.stringify(a.contours) === JSON.stringify(b.contours),
+          document.querySelectorAll(".ly-frame,.ly-paper").length,
+        ]
+      },
+      { t: data, html: outside },
+    )
+    assert.equal(r[0], r[1])
+    assert.ok(r[2] && r[3] > 30 && r[4], JSON.stringify(r))
+    assert.equal(r[5], 0)
+  } finally {
+    await tab.close()
+  }
+})
+test("Embed • only the isolated worksheet is visible during browser printing", async () => {
+  const tab = await page(outside + "<lyranim-player></lyranim-player>")
+  try {
+    await tab.emulateMedia({ media: "print" })
+    const r = await tab.evaluate(async (t) => {
+      const el = document.querySelector("lyranim-player")
+      el.tape = t
+      const p = await el.ready
+      const host = document.querySelector("#host")
+      const states = []
+      window.print = () => {
+        const paper = document.querySelector(".ly-paper").shadowRoot
+        const view = paper.querySelector(".ly-frame")
+        states.push(
+          getComputedStyle(host).display,
+          view.getBoundingClientRect().width,
+          paper.querySelector(".katex").getBoundingClientRect().width,
+          getComputedStyle(view).direction,
+        )
+      }
+      await p.exportPage("pdf")
+      return [...states, getComputedStyle(host).display, !!document.querySelector(".ly-paper")]
+    }, data)
+    assert.equal(r[0], "none")
+    assert.ok(Math.abs(r[1] - 960 * 0.68) < 0.1 && r[2] > 50, JSON.stringify(r))
+    assert.deepEqual(r.slice(3), ["ltr", "block", false])
+  } finally {
+    await tab.close()
+  }
+})

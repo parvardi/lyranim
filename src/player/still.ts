@@ -29,8 +29,8 @@ export function snapshot(tape: LyranimTapeV1, timestampMs: number, options: Fram
 export type Snapshot = ReturnType<typeof snapshot>
 
 export function renderStill(s: Snapshot) {
-  const paper = html("div", "ly-paper", document.body)
-  preparePaper(paper)
+  const host = html("div", "ly-paper", document.body)
+  const paper = preparePaper(host)
   paper.style.setProperty("--paper", themes[s.theme].paper)
   try {
     const frame = new Frame(paper, s.tape, s.block, s.theme, true)
@@ -39,9 +39,9 @@ export function renderStill(s: Snapshot) {
       if (paper.querySelector("[data-broken]")) throw Error("Cannot export invalid math")
     }
     render()
-    return { frame, render, dispose: () => paper.remove() }
+    return { frame, render, dispose: () => host.remove() }
   } catch (e) {
-    paper.remove()
+    host.remove()
     throw e
   }
 }
