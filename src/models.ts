@@ -55,6 +55,9 @@ import { LinearTransformGrid, NonlinearWarpGrid, type Matrix2 } from "./discrete
 import { riemann, type SumMode } from "./graphing/index.js"
 
 export type Reactive = { center: XY; scale: number; timing: Timing; slider?: string; range?: XY }
+// Only these fixed, private surfaces share lighting between poses. User
+// meshes can be deformed or relit in place and always get fresh shading.
+const shades = new WeakMap<Face, string>()
 let ringMesh: Face[] | undefined,
   saddleMesh: Face[] | undefined,
   saddleHalves: ReturnType<typeof splitAtLevel> | undefined
@@ -368,14 +371,20 @@ export function expandModel(
                 "#b396fa",
               )
       const layersOf = (faces: Face[]) =>
-        stage.mesh(faces, m.shape === "torus").map((f) =>
-          path(f.points, {
-            color: m.flux ? "#0F344B" : ((f.stroke ?? f.fill) as Color),
-            width: m.flux ? 0.62 : 0.76,
-            closed: true,
-            fill: (m.flux ? hexMix(f.fill, "#073151", 0.28) : f.fill) as Color,
-          }),
-        )
+        stage
+          .mesh(
+            faces,
+            m.shape === "torus",
+            m.shape === "torus" || m.shape === "saddle" ? shades : undefined,
+          )
+          .map((f) =>
+            path(f.points, {
+              color: m.flux ? "#0F344B" : ((f.stroke ?? f.fill) as Color),
+              width: m.flux ? 0.62 : 0.76,
+              closed: true,
+              fill: (m.flux ? hexMix(f.fill, "#073151", 0.28) : f.fill) as Color,
+            }),
+          )
       if (m.shape === "saddle" && m.tangent) {
         // A depth average cannot order intersecting facets. Split at the
         // tangent plane first, then paint each side from far to near.

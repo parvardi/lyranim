@@ -422,3 +422,108 @@ for (const [name, tri] of Object.entries({
   })
   test(name + " • inversion involution", () => point(g.invertPoint(g.invertPoint(a, o), o), a))
 }
+
+test("SVG numbers retain the v1 decimal spelling on all thousandth suffixes", () => {
+  const xs = [
+    -1e25, -0.0004, -0, 0, 0.00049999, 0.0005, 0.9995, 1.99999, 480, 960, 2147483.647, 2147483.648,
+    1e24,
+  ]
+  for (const x of xs) {
+    const pts = m.seq(1000, (i) => [x + i / 1000, x - i / 1000])
+    const expected = pts
+      .map(([a, b], i) => (i ? "L" : "M") + m.round(a) + " " + m.round(b))
+      .join("")
+    assert.equal(m.pathData(pts), expected)
+    assert.equal(m.pathData(pts, true), expected + "Z")
+  }
+  assert.equal(m.pathData([], true), "")
+  for (const p of [
+    [0, NaN],
+    [Infinity, 2],
+    [-Infinity, 10],
+  ])
+    assert.throws(() => m.pathData([[0, 0], p]), RangeError)
+})
+
+test("Colour interpolation preserves per-channel v1 rounding and clamping", () => {
+  const pigments = [
+    "#000000",
+    "#000001",
+    "#0100ff",
+    "#FFC27A",
+    "#61c8ff",
+    "#0a1633",
+    "#ffffff",
+    "#abc",
+  ]
+  const reference = (a, b, t) =>
+    "#" +
+    [1, 3, 5]
+      .map((i) => {
+        const start = parseInt(a.slice(i, i + 2), 16)
+        const end = parseInt(b.slice(i, i + 2), 16)
+        return Math.round(start + (end - start) * Math.max(0, Math.min(t, 1)))
+          .toString(16)
+          .padStart(2, "0")
+      })
+      .join("")
+  for (const a of pigments)
+    for (const b of pigments) {
+      for (const t of [-Infinity, -0.25, 0, 0.003, 0.5, 0.75, 1, 1.5, Infinity, NaN])
+        assert.equal(m.hexMix(a, b, t), reference(a, b, t))
+      for (let i = 0; i < 256; i++) {
+        const t = (i + 0.5) / 256
+        assert.equal(m.hexMix(a, b, t), reference(a, b, t))
+      }
+    }
+})
+
+test("Sampling preserves callback order and checks counts before touching the callback", () => {
+  const seen = []
+  assert.deepEqual(
+    m.seq(4, (...args) => {
+      seen.push(args)
+      return args[0] ** 2
+    }),
+    [0, 1, 4, 9],
+  )
+  assert.deepEqual(seen, [[0], [1], [2], [3]])
+  for (const n of [-2, 0, 3.5, Infinity, NaN, 100001])
+    assert.throws(() => m.seq(n, () => assert.fail("Bad count")), RangeError)
+})
+
+test("Fixed lighting can be reused across orbits, projections and front-face culling", () => {
+  const faces = s.torus(1, 0.43, 22, 11)
+  const shades = new WeakMap()
+  for (const projection of ["perspective", "orthographic"]) {
+    const view = new s.ThreeDStage({ projection })
+    for (const theta of [0, 1.5, 3, 4.5, 6, 1]) {
+      view.camera.theta = theta
+      for (const cull of [true, false])
+        assert.deepEqual(view.mesh(faces, cull, shades), view.mesh(faces, cull))
+    }
+  }
+  for (const face of faces) assert.ok(shades.has(face))
+})
+
+test("The normal projection path responds to live mesh and lighting edits", () => {
+  const view = new s.ThreeDStage()
+  const face = {
+    color: "#0099ff",
+    vertices: [
+      [0, 0, 1],
+      [0, 1, 0],
+      [1, 0, 0],
+    ],
+  }
+  const shade = () => view.mesh([face])[0].fill
+  const before = shade()
+  view.light = [1, 0, 0]
+  assert.notEqual(shade(), before)
+  const lit = shade()
+  face.color = "#ff9900"
+  assert.notEqual(shade(), lit)
+  const orange = shade()
+  face.vertices[0][2] = 0
+  assert.notEqual(shade(), orange)
+})

@@ -227,10 +227,12 @@ export class ThreeDStage {
     ).map((v) => this.vector(v))
   }
   /** Cull only closed, opaque solids with outward-oriented facets.
-   * The screen right × screen down basis points towards the observer. */
-  mesh(faces: Face[], cull = false): Projection[] {
+   * The screen right × screen down basis points towards the observer.
+   * Reuse a shade map only while vertices, pigments and light are fixed. */
+  mesh(faces: Face[], cull = false, shades?: WeakMap<Face, string>): Projection[] {
     const sorted: Projection[] = []
-    for (const { vertices, color, wire } of faces) {
+    for (const face of faces) {
+      const { vertices, color, wire } = face
       const points: XY[] = []
       let depth = 0
       for (const vertex of vertices) {
@@ -245,10 +247,14 @@ export class ThreeDStage {
         }
         if (area <= 0) continue
       }
-      const [a, b, c] = vertices
-      const normal = cross3(delta(b, a), delta(c, a))
-      const d = Math.hypot(...normal) ? Math.abs(dot3(unit3(normal), this.light)) : 0
-      const fill = hexMix(hexMix("#0a1633", color, 0.26 + 0.7 * d), "#ffffff", 0.32 * d ** 12)
+      let fill = shades?.get(face)
+      if (!fill) {
+        const [a, b, c] = vertices
+        const normal = cross3(delta(b, a), delta(c, a))
+        const d = Math.hypot(...normal) ? Math.abs(dot3(unit3(normal), this.light)) : 0
+        fill = hexMix(hexMix("#0a1633", color, 0.26 + 0.7 * d), "#ffffff", 0.32 * d ** 12)
+        shades?.set(face, fill)
+      }
       sorted.push({ points, depth: depth / points.length, fill, stroke: wire })
     }
     return sorted.sort((a, b) => a.depth - b.depth)

@@ -408,3 +408,34 @@ for (const [p, q, layers] of [
       assert.ok(trails.length < g.edges.length)
     }
   })
+
+test("Hyperbolic trails preserve shared endpoints and the complex quotient at the rim", () => {
+  const h = L.hyperbolicTessellation(7, 3, 3)
+  const base = [0.23, -0.6],
+    theta = 0.719
+  const cc = Math.cos(theta),
+    ss = Math.sin(theta)
+  const image = h.vertices.map((z) => {
+    const x = z[0] - base[0],
+      y = z[1] - base[1]
+    const a = 1 - base[0] * z[0] - base[1] * z[1]
+    const b = base[1] * z[0] - base[0] * z[1]
+    const re = (x * a + y * b) / (a * a + b * b)
+    const im = (y * a - x * b) / (a * a + b * b)
+    const w = L.diskIsometry(z, base, theta)
+    same(w, [cc * re - ss * im, ss * re + cc * im], 1e-14)
+    return w
+  })
+  for (const tile of h.tiles) {
+    for (const [j, i] of tile.indices.entries()) {
+      const u = image[i],
+        v = image[tile.indices[(j + 1) % tile.indices.length]]
+      const p = L.diskGeodesic(u, v, 0.08 / 208)
+      assert.equal(p[0], u)
+      assert.equal(p.at(-1), v)
+      const rev = L.diskGeodesic(v, u, 0.08 / 208).reverse()
+      assert.equal(p.length, rev.length)
+      for (let k = 1; k < p.length - 1; k++) same(p[k], rev[k], 1e-11)
+    }
+  }
+})

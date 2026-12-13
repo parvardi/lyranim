@@ -180,10 +180,9 @@ function through(a: XY, b: XY, o: XY, valid: (p: XY) => boolean, tolerance?: num
   const h = 4 * Math.asin(Math.sqrt(Math.min(1, tolerance / (2 * r))))
   const n = Math.max(1, Math.ceil(Math.abs(sweep) / h))
   if (n === 1) return [a, b]
-  const pts = arc(o, r, start, sweep, n)
-  pts[0] = a
-  pts[n] = b
-  return pts
+  // Most edges of a tessellation are short. Keep the exact shared
+  // endpoints and only evaluate trigonometric functions for interior knots.
+  return seq(n + 1, (i) => (i === 0 ? a : i === n ? b : add(o, cis(start + sweep * (i / n), r))))
 }
 export function diskGeodesic(a: XY, b: XY, tolerance: number | undefined = undefined) {
   if (tolerance !== undefined && !(Number.isFinite(tolerance) && tolerance > 0))
@@ -191,7 +190,12 @@ export function diskGeodesic(a: XY, b: XY, tolerance: number | undefined = undef
   if (Math.max(norm(a), norm(b)) > 1 + EPS) throw RangeError("Outside unit disk")
   const d = 2 * cross(a, b)
   if (Math.abs(d) < EPS) return [a, b]
-  const o = scale(sub(scale(perp(a), 1 + dot(b, b)), scale(perp(b), 1 + dot(a, a))), 1 / d)
+  // Solve 2a·o = 1+|a|² and 2b·o = 1+|b|² without allocating
+  // temporary vectors per edge. Keep the same rounding at the disk rim.
+  const u = 1 + dot(a, a),
+    v = 1 + dot(b, b),
+    s = 1 / d
+  const o: XY = [(b[1] * u - a[1] * v) * s, (a[0] * v - b[0] * u) * s]
   return through(a, b, o, (p) => norm(p) <= 1, tolerance)
 }
 export const hyperbolicPolygon = (v: XY[]) =>
@@ -218,8 +222,10 @@ export function diskIsometry(z: XY, p: XY, theta = 0): XY {
   if (norm(p) >= 1) throw RangeError("Center must be inside disk")
   const u = sub(z, p),
     d: XY = [1 - dot(p, z), -cross(p, z)],
-    a = cis(theta, 1 / dot(d, d))
-  return add(scale(a, dot(u, d)), scale(perp(a), cross(d, u)))
+    [c, s] = cis(theta, 1 / dot(d, d)),
+    x = dot(u, d),
+    y = cross(d, u)
+  return [c * x - s * y, s * x + c * y]
 }
 export const dot3 = (a: XYZ, b: XYZ) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 export const scale3 = ([x, y, z]: XYZ, s: number): XYZ => [x * s, y * s, z * s]

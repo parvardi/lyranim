@@ -58,3 +58,5 @@ The live models `sphere` (with `construction` set to `medians`, `polar`, `triang
 ### Mesh rendering
 
 For a closed, opaque solid with outward-oriented planar facets, `stage.mesh(faces, true)` discards back-facing polygons by their projected orientation. The default keeps both sides. This shortcut is useful on the torus. Keep both sides on open sheets and split intersecting surfaces or use the depth buffer. The live honeycomb precomputes trails of adjacent edges of the same weight. When the disk moves the geometry of every arc is recomputed, including edges very near the rim.
+
+A fixed mesh can reuse its lighting as the camera moves. Pass a fresh `WeakMap<Face, string>` as the optional third argument to `stage.mesh(faces, cull, shades)`. Keep the same face objects during the orbit. Replace the map whenever vertices, pigments or light change. The camera still reprojects, tests orientation and sorts depth on every frame. The player uses this for the fixed saddle and torus. User meshes are shaded afresh unless the caller supplies a map.
