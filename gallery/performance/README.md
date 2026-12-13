@@ -1,6 +1,6 @@
 # Timing measurements for 2.0.0
 
-I ran the three commands below separately on macOS 26.6.2 arm64 with Node 22.23.5 and Playwright 1.63.0's Chromium headless shell 153.0.8010.12. The files in this directory contain the original command output. For benchmark definitions and limitations see [Motion](../../docs/MOTION.md#timing-protocol) and [Studio](../../docs/STUDIO.md#export).
+I ran the three commands below separately on macOS 26.6.2 arm64 with Node 22.23.5 and Playwright 1.63.0's Chromium headless shell 153.0.8010.12. The files in this directory contain the original command output. For benchmark definitions and limitations see [Motion](../../docs/MOTION.md#timing-protocol) and [Studio](../../docs/STUDIO.md#edit-latency).
 
 ```sh
 npm run benchmark
@@ -14,23 +14,36 @@ The tests keep 240 callbacks per workload after 20 warm-ups. They measure the ti
 
 | Workload | Default p95 interval | Uncapped p95 interval | Uncapped p95 handler |
 | --- | ---: | ---: | ---: |
-| Triangle redraw | 18.6 ms | 1.4 ms | 1.1 ms |
-| Drag during playback | 18.7 ms | 1.4 ms | 0.2 ms |
-| Slider during playback | 18.3 ms | 0.4 ms | < 0.1 ms |
-| Fraction transform | 18.1 ms | 0.2 ms | 0.1 ms |
+| Triangle redraw | 17.2 ms | 2.6 ms | 1.2 ms |
+| Drag during playback | 17.4 ms | 1.7 ms | 0.2 ms |
+| Slider during playback | 17.8 ms | 0.4 ms | 0.1 ms |
+| Fraction transform | 17.8 ms | 0.3 ms | 0.1 ms |
 
-See [all eight runs](interactions.txt). Values round to 0.1 ms. The slider handler was below the browser timer's resolution in most samples.
+See [all eight runs](interactions.txt). Values round to 0.1 ms. The slider handler was below the browser timer's resolution in most samples. The maximum p95 interval among these four uncapped runs was 2.6 ms.
 
-I measured all [72 study and theme pairs](studies.txt) on engine commit `b170f14`. The lowest mean throughput was 229.75 callbacks per second (22, Warm Monograph). The highest p95 interval was 5.2 ms (31, Obsidian Cinema). The highest p95 handler cost was 2.8 ms (22, Warm Monograph). The full sweep contains 17,280 measured intervals.
+I measured all [72 study and theme pairs](studies.txt) on engine commit `037fec2`. The lowest mean throughput was 219.92 callbacks per second (22, Obsidian Cinema). The highest p95 interval was 5.7 ms (31, Warm Monograph). The highest p95 handler cost was 2.8 ms (22, Obsidian Cinema). The full sweep contains 17,280 measured intervals. All 72 runs met both timing tests and the throughput test. I took this measurement alongside the expanded editor benchmark below. The one-minute system load average on the ten-core host was 10.40 shortly before the first command and 6.29 when the last one finished.
+
+### Effect of host load
 
 On the [earlier build under load](pass-10-loaded.txt) eight runs in 21, 22, 26 and 31 failed the 8 ms interval test, with a worst p95 of 12.4 ms. A [second run on that same build](pass-10.txt) passed with a maximum p95 of 5.4 ms. CPU availability and power management can affect callback timing. I ran the new optimizations after both measurements. See the [visual comparison](../VISUAL_AUDIT_V2.md#pass-11--geometry-and-rendering-cost) for geometry and image checks.
 
+For pass 11, engine commit `b170f14`, the 72 study runs had a maximum p95 interval of 5.2 ms and a minimum average throughput of 229.75 callbacks per second. See [interactions](pass-11-interactions.txt), [studies](pass-11-studies.txt) and [Studio](pass-11-studio.txt).
+
+On pass 12, four study runs missed the p95 interval target, both themes of 21 and 22. The maximum p95 was 9.8 ms. See [interactions](pass-12-interactions.txt), [studies](pass-12-studies.txt) and [Studio](pass-12-studio.txt). After that run I reduced the degree of the torus visibility polynomial and removed temporary allocations for complete paths and curve subdivisions.
+
+I also compared the two builds in the same Chromium process, alternating which build ran first. Each block sought 100 positions from 0 through 10 seconds. The lower median of eight timed blocks after two warm-ups went from 2.237 to 2.052 ms per seek for the torus and from 0.960 to 0.941 ms for the saddle. These are synchronous times within a single callback. They exclude paint. Variation in machine load is larger than these differences, so I use the complete callback sweeps as the release test.
+
+With those changes in place I ran the same pass 13 renderer twice. The [first interaction run](pass-13-interactions.txt) and [first study sweep](pass-13-studies.txt) also passed. That sweep had a maximum p95 interval of 7.9 ms, a slowest average of 187.51 callbacks per second and a maximum p95 handler of 4.3 ms. The one-minute load average was 20.29 before those tests and 17.76 during the [first Studio run](pass-13-studio.txt). The second measurement at the top of this page used the same player bytes. The editor changed between runs.
+
 ## Editor
 
-The [300 measured editor changes](studio.txt) start at the input event and end after a font-ready mount and a forced geometry read. Each pane gets 10 warm-up edits before the 100 timed edits. The reported latency excludes startup and display scan-out. Node prints a development notice when Studio first uses its built-in TypeScript transformer.
+The [400 measured editor changes](studio.txt) start at the input event and end after a font-ready mount and a forced geometry read. Each scenario gets 10 warm-up edits before the 100 timed edits. The reported latency excludes startup and display scan-out. Node prints a development notice when Studio first uses its built-in TypeScript transformer.
 
 | Language | Median | p95 | Maximum |
 | --- | ---: | ---: | ---: |
-| TikZ | 3.0 ms | 3.6 ms | 4.8 ms |
-| TypeScript | 4.4 ms | 5.1 ms | 7.4 ms |
-| JSON | 6.3 ms | 7.1 ms | 7.4 ms |
+| TikZ | 3.1 ms | 3.7 ms | 3.9 ms |
+| TypeScript, change a formula | 3.3 ms | 4.7 ms | 5.2 ms |
+| JSON | 6.3 ms | 6.8 ms | 7.2 ms |
+| TypeScript, change a declaration | 4.8 ms | 5.6 ms | 7.2 ms |
+
+The first Studio run on pass 13 had a TypeScript p95 of 21.7 ms and a maximum of 50.9 ms. A separate instrumented run with 400 changes timed the transform request, the sandbox worker and the player mount. The two edits at or above 25 ms spent 21.9 and 27.2 ms on the loopback transform. Studio can now reuse a matching type erasure for ordinary string edits. I repeated the trace with 200 alternating edits and 200 distinct formula values. The maximum was 4.7 ms. These runs took place under different system loads. The expanded benchmark therefore counts actual transform requests as well. It saw zero extra requests during the formula test and all 110 expected requests during the declaration test. Every edit still ran the program in the sandbox and required a change on screen.
