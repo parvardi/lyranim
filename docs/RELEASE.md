@@ -59,11 +59,11 @@ node scripts/check-worksheets.mjs
 node scripts/check-tex.mjs
 ```
 
-The executable at `scripts/cli.mjs` lets npm check the `bin` field on a fresh clone. Run `npm run compile` before using the CLI directly from source. `npm test` and `npm pack` each include that compilation step.
+The executable at `scripts/cli.mjs` lets npm check the `bin` field on a fresh clone. The package exposes `lyranim/style.css` from the whitespace-compacted build in `dist/`. The browser suite compares every CSS rule with the source in cascade order. Run `npm run compile` before using the CLI directly from source. `npm test` and `npm pack` each include that compilation step.
 
 Run the [development server check](../CONTRIBUTING.md) separately. Run performance tests one at a time. The [motion guide](MOTION.md) explains callback timing and the continuous solver's assumptions. A fresh render establishes reference PNGs for the same machine. Different font installations, browser builds and graphics backends can change them.
 
-To check the published v1 baseline, run `mkdir -p output/v2`, `npm pack lyranim@1.0.0 --ignore-scripts --pack-destination output/v2` and `node scripts/check-v1.mjs` after compilation. The script verifies the archive against its pinned SHA-512 digest. The [v6 bridge](BRIDGE.md) uses a separate local checkout only if you choose to run `npm run bridge`. The release archives include no data from that checkout.
+To check the published v1 baseline, run `mkdir -p output/v2`, `npm pack lyranim@1.0.0 --ignore-scripts --pack-destination output/v2` and `node scripts/check-v1.mjs` after compilation. The script verifies the archive against its pinned SHA-512 digest. The [v6 bridge](BRIDGE.md) uses an optional, read-only sibling checkout. Run `npm run bridge` to compare against its parser and compiler. After packing, the additional `scripts/check-bridge-embed.mjs` checks use only JSON from that checkout. They compare the installed package to the standalone Web Component in Chromium, Firefox and WebKit. The release archives include no chapter data from that checkout.
 
 ## Exercise the installed CLI
 

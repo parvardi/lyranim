@@ -44,7 +44,7 @@ I ran the complete study sweep three times on this build. Each measurement below
 
 The first miss was the torus in Warm Monograph. On the second sweep the dark saddle and both tori exceeded the interval target. Between the second and third sweeps I timed the mesh scenes separately in Chromium. Inside a callback, 100 synchronous seeks averaged 0.927 ms for the saddle and 2.093 ms for the torus. This excludes paint and the wait for the next callback. In the third sweep the slowest interval p95 was the Lorenz attractor in Warm Monograph. The code and test settings stayed the same throughout. These measurements show a full passing run and how much frame delivery can vary on a shared machine.
 
-### Pass 15 on the release package
+### Pass 15 after changing the stroke lighting
 
 I measured engine `eb6192f` after changing the pen and edge lighting. I stopped the video jobs before testing. In the [full sweep](pass-15-studies.txt), all 72 pairs passed. The slowest average was 232.04 callbacks per second for the torus in Obsidian Cinema. The highest p95 interval was 5.4 ms for the Lorenz attractor in Warm Monograph. The highest handler p95 was 2.6 ms for the dark torus. This covers 17,280 uncapped callback intervals. The one-minute system load average shortly after the sweep was 5.67.
 
@@ -73,7 +73,7 @@ With those changes in place I ran the same pass 13 renderer twice. The [first in
 
 The [layer check](../../scripts/check-compositor.mjs) uses a 960 × 540 page at device scale two, without visible controls. It runs a fraction, distribution, substitution, matrix row exchange, scripts, nested fractions, marked terms and a highlighted rewrite. The clock stays within the match during measurement. It samples 240 interior times in both directions per example. The check measures layout independently of the JavaScript geometry-read counters.
 
-The [previous bundle](compositor-before.txt) had all 39 moving terms on separate compositor layers. It still triggered 19 layouts and 217 paint events in 3,840 updates. The fraction trace showed a partial layout of the line containing the arriving operator when its opacity reached one. Keeping fading spans composited for the whole cue eliminated the layout. The [updated trace](compositor.txt) shows all 39 terms on layers, with zero layouts, zero paint events and only style mutations to the formula. Style recalculation still occurs. I repeated the [trace on the final engine](pass-15-compositor.txt) with the same 3,840 updates, 39 composited terms and zero layout and paint events.
+The [previous bundle](compositor-before.txt) had all 39 moving terms on separate compositor layers. It still triggered 19 layouts and 217 paint events in 3,840 updates. The fraction trace showed a partial layout of the line containing the arriving operator when its opacity reached one. Keeping fading spans composited for the whole cue eliminated the layout. The [updated trace](compositor.txt) shows all 39 terms on layers, with zero layouts, zero paint events and only style mutations to the formula. Style recalculation still occurs. I repeated the trace on [pass 15](pass-15-compositor.txt) and [pass 16](pass-16-compositor.txt). Each covered 3,840 updates with 39 composited terms and zero layout and paint events.
 
 ## Editor
 
@@ -153,13 +153,13 @@ I loaded the compact and multiline versions of all 36 lessons from the installed
 | [First](pass-15-multiline-a.txt) | 1.9 ms | 6.6 ms | 53.2 ms | 12.4 ms | 1 |
 | [Repeat](pass-15-multiline-b.txt) | 1.7 ms | 5.2 ms | 8.6 ms | 8.4 ms | 0 |
 
-The [first recording](pass-15-native-a.json) includes every sample. The second is in `studio-report.json` in the lesson archive and `studio.json` in the render archive. These results support a p95 target for the stated edits. They cannot guarantee a maximum time on every keystroke.
+The [first recording](pass-15-native-a.json) and [second recording](pass-15-native-b.json) include every sample, including the slow edit. These results support a p95 target for the stated edits. They cannot guarantee a maximum time on every keystroke.
 
 ## Drawing by distance
 
 I ran `node scripts/check-ink.mjs` on the compiled ESM bundle. The [coordinate measurements](ink.json) cover six routes over five seconds. I tested a corner with stationary ends, a reversal along a line, a loop, a tight bend, a Hobby spline and a centripetal Catmull–Rom spline.
 
-The [repeat on the final engine](pass-15-ink.json) has a different bundle digest after the change in pen lighting. All positions and error measurements are identical.
+The [pass 15 measurements](pass-15-ink.json) and [pass 16 measurements](pass-16-ink.json) have different bundle digests after the changes to pen lighting and the v6 palette. The position counts and error measurements are identical.
 
 The reference calculation repeatedly halves a cubic and adds up its chord and control polygon lengths as lower and upper bounds. The sum of the half-gaps was under 0.000003 CSS px on each route. The reference chooses a point by bisecting the remaining short span 48 times. It does not use the engine's quadrature or Newton iteration.
 
