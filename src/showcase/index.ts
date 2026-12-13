@@ -74,6 +74,8 @@ const draw = (start = 0.25, duration = 4): Pick<Path, "effects"> => ({
 const write = (start = 0.4, duration = 0.7): Pick<Path, "effects"> => ({
   effects: [{ kind: "write", start, duration, ease: "rushFrom" }],
 })
+// Enter a short label as one unit, including signs, digits and denominators.
+const appear = (start: number) => ({ ...write(start, 0.32), reveal: "scale" as const })
 const pen = (points: XY[], color: Color = "cyan", width = 3.2, opts: Partial<Path> = {}) =>
   path(points, { color, width, ...opts })
 const pin = (p: XY, color: Color = "amber", radius = 5.5) => dotAt(p, { color, radius, glow: true })
@@ -341,7 +343,7 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
         const hit = 0.6 + (x + 1.8) * 1.2
         return [
           dotAt(f([x, 1]), { color: "amber", radius: 6, glow: true, ...draw(hit, 0.38) }),
-          tex(String(x), [f([x, 0])[0], 506], { size: 20, color: "amber", ...write(hit, 0.42) }),
+          tex(String(x), [f([x, 0])[0], 506], { size: 20, color: "amber", ...appear(hit) }),
         ]
       }),
       ...note(
@@ -703,9 +705,9 @@ for (const inverse of [false, true]) {
         }),
       ),
       ...[0, 1].map((i) => tex(String(i), [50 + i * 459, 477], { size: 19 })),
-      tex("1/2", f([0.5, 1 / 8]), { size: 22, color: "cyan", ...write(1.95) }),
+      tex("1/2", f([0.5, 1 / 8]), { size: 22, color: "cyan", ...appear(1.95) }),
       ...[1, 2].map((p) =>
-        tex(p + "/3", f([p / 3, 1 / 18]), { size: 16, color: "cyan", ...write(2.75) }),
+        tex(p + "/3", f([p / 3, 1 / 18]), { size: 16, color: "cyan", ...appear(2.75) }),
       ),
       ...disks.map(({ q, center, radius }) =>
         ring(f(center), radius * 459, {
@@ -721,7 +723,7 @@ for (const inverse of [false, true]) {
         .map(({ p, q, center }) =>
           tex("\\frac{" + p + "}{" + q + "}", [f(center)[0], 477], {
             size: 19,
-            ...write((q - 2) * 0.92 + 0.5),
+            ...appear((q - 2) * 0.92 + 0.5),
           }),
         ),
       ...note(
@@ -758,14 +760,14 @@ for (const inverse of [false, true]) {
     ...["Side midpoints", "Feet of the altitudes", "Midpoints from vertices to H"].flatMap(
       (v, i) => {
         const y = 268 + i * 39,
-          start = [0.25, 2.42, 4.45][i]
+          start = [0.16, 2.26, 4.3][i]
         return [
           dotAt([597, y], {
             radius: 5.5,
             color: (["emerald", "violet", "ink"] as const)[i],
             ...draw(start, 0.29),
           }),
-          text(v, [618, y], { size: 21, align: "left", family: "serif", ...write(start, 0.45) }),
+          text(v, [618, y], { size: 21, align: "left", family: "serif", ...appear(start) }),
         ]
       },
     ),
@@ -1455,25 +1457,25 @@ plate(
       ["01", "Multiply both sides by c."],
       ["02", "Subtract b from both sides."],
     ].flatMap(([n, line], i) => [
-      { ...mono(n, 168, 414 + i * 51, "cyan", 16), ...write(0.18 + i * 4.1, 0.61) },
+      { ...mono(n, 168, 414 + i * 51, "cyan", 16), ...appear(0.18 + i * 4.1) },
       text(line, [220, 414 + i * 51], {
         family: "serif",
         align: "left",
         size: 25,
-        ...write(0.18 + i * 4.1, 0.61),
+        ...appear(0.18 + i * 4.1),
       }),
     ]),
     tex("\\frac{a+b}{c}\\cdot c=dc", [785, 414], {
       align: "right",
       size: 22,
       color: "cyan",
-      ...write(0.32, 0.63),
+      ...appear(0.22),
     }),
     tex("a+b-b=cd-b", [785, 465], {
       align: "right",
       size: 22,
       color: "cyan",
-      ...write(4.42, 0.54),
+      ...appear(4.32),
     }),
   ])
 }
@@ -1648,7 +1650,7 @@ plate(
         size: 21,
         align: "left",
         family: "serif",
-        ...write(1.35),
+        ...appear(1.3),
       }),
     ],
     [control("query", 0, 1, 0.005, "Query")],

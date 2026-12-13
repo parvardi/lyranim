@@ -157,3 +157,11 @@ I inspected all twelve paired six-column PNGs and all twelve four-column PNGs at
 - The highlighted part of 31 leaves the first lobe near 50%. The plane in 32 narrows almost to a line at 70% and opens up again. In 33 the routing highlights follow the rows, although the sentence below the arrows reads “Each row mix” at 15%. The assumptions remain visible in 34. In 35 the new key is readable in both themes. In 36 the upper lobe stays at the top as the lower lobe divides.
 
 The three text fragments are intentional ink wipes inside their own labels. They still make awkward stills when a reader pauses. I will check the cue boundaries and bring those instructions in as complete units.
+
+## Seventh render · Whole instructions during a pause
+
+I checked the write progress of every authored text item at all nine checkpoints. In addition to 13, 28 and 33, a digit in 04 and the smaller fractions in 12 were still being written at 30%. I gave the five groups of labels a 320 ms scale entrance and kept the crossing times of the cubic roots. The three lines of the key in 13 start just before their corresponding points move. In 28 the line number, sentence and calculation arrive together, with a 40 ms delay for the equation.
+
+I rendered the full series again and compared SHA-256 hashes for all 648 masters. Ten changed. I inspected each of those ten at 960 × 540 in addition to reviewing all five updated PNG sheets. The zero in 04 and both thirds in 12 are complete. The third line of 13 stays aligned with the first two, the second calculation in 28 reads all the way to −b, and the sentence in 33 stays clear of the sign key. The other 638 masters matched the previous run byte for byte. The new regression checks the reveal mode of partially drawn text at all published times.
+
+All 7,262 boxes passed again, with no clipping, overlaps, broken maths, text contrast flags or browser errors and a largest compressed tape of 26,214 bytes. The render report SHA-256 is `36e5f5fae1e5ca41a40d640cae503ca91e6959b2cdaf2b0ff5898c5a5fabf7ec`. The [render archive](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-renders-2.0.0.zip) includes the masters, motion strips, tapes, review sheets and detailed reports, including the two contrast flags in the initial fourth render.

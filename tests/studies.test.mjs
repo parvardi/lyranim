@@ -275,3 +275,19 @@ test("Study 35 • the two periodic solutions vanish at the centre even as the f
     )
   }
 })
+
+test("Gallery • published stills keep each text item intact through its reveal", () => {
+  for (const tape of showcase)
+    for (const block of tape.blocks)
+      for (const item of block.items)
+        if (item.kind === "text" || item.kind === "tex")
+          for (const percent of [10, 15, 30, 45, 50, 70, 75, 90, 100]) {
+            const { draw } = L.atTime(item, (tape.duration * percent) / 100)
+            if (draw > 0 && draw < 1)
+              assert.equal(
+                item.reveal,
+                "scale",
+                tape.title + " at " + percent + "% • " + item.value,
+              )
+          }
+})
