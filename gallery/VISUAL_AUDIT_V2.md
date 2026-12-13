@@ -289,3 +289,15 @@ I ran `LYRANIM_PASS=pass-15 npm run render:gallery` and inspected all 24 sheets.
 - In 28 the rule below the equation starts with a softer tip. At 30% the moving denominator remains above that rule, and at 70% the second arc follows the same corridor. In 29 the long dashed arrow still clears the endpoint label.
 
 The 7,262 text boxes had zero flagged overlaps, clipping, broken math or low contrast. Minimum text contrast was 5.14977 to 1. The browser reported no errors. I also ran `npm run build` and `node scripts/check-studies.mjs output/v2/release`. All 36 HTML lessons made by the installed CLI reproduced all 648 PNGs and all the box measurements.
+
+### Final frame and print comparisons
+
+I examined the highest-change region of every altered master beside its earlier version. Across those 41 image pairs I counted 676,897 pixels where at least one RGB channel differed. Of these, 233 fell in the rectangular bounds of four labels. Enlarging the regions showed a weaker pen halo on the background. The biggest single-channel change under the box for x = 1 in 03 at 30% was four levels out of 255. The corresponding peaks under the fractions in 12 at 30%, 50% and 70% were one, two and one. The ink remained clear.
+
+I reran `node scripts/check-contrast.mjs` against a separate capture of the background behind each text fragment. Across 477,990 samples from 18,966 fragments, the lowest contrast was 5.14977 to 1. The embedded script reproduced every Chromium PNG exactly. I ran `scripts/check-browsers.mjs` and `scripts/check-input.mjs` in Chromium, Firefox and WebKit. Each engine passed the 648 frame checks, the selection and LaTeX copy checks, and the interaction checks at all three viewport widths.
+
+I ran `npm run audit -- --both-themes` and repeated it with `--fps 24 --all-sliders` and `--fps 120 --all-sliders`. The three runs checked 2,820, 33,844 and 102,514 states respectively. Each reported zero overlaps, clipped elements, broken math, low contrast or browser errors. The two denser grids share samples. The counts measure sampled states, independently of the frame delivery measurements in the [timing report](performance/README.md).
+
+I ran `npm run worksheets`, `node scripts/check-worksheets.mjs` and `node scripts/check-tex.mjs` again. The source comparison flagged two of 77 TeX documents. Both contain the triangle in 20. In each, the filled and stroked path became two paths with identical coordinates and the same color, opacity and line width as before. I compared the expanded sources and inspected the book, the compiled LuaLaTeX page, the standalone TikZ figure and the SVG side by side. All 113 rasterized PDF pages and 36 browser captures of the SVGs matched the previous review byte for byte.
+
+Finally, I repeated the cover comparison with `scripts/check-demo.mjs` and `scripts/check-replay.mjs`. In all five strips the tip of the phasor chain stayed at the end of its trace and the highlighted tile stayed inside the disk. Frame 492 matched the repository cover. All 600 PNG hashes agreed between the explicit and fallback exports. The two minimum video similarity scores remained unchanged from pass 14.

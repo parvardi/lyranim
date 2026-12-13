@@ -659,13 +659,11 @@ test("Studio • a very wide offscreen row still controls horizontal scrolling o
       null,
       2,
     ).replace('"items": [', '"items": [' + "\n".repeat(150))
-    await p
-      .locator("#open")
-      .setInputFiles({
-        name: "wide.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(source),
-      })
+    await p.locator("#open").setInputFiles({
+      name: "wide.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(source),
+    })
     await p.locator('[data-latex="m"]').click()
     assert.deepEqual(JSON.parse(await selected(p)), item)
     const deltas = await p.evaluate(() => {
