@@ -118,6 +118,7 @@ export function reviewIndex(root, passes, films = []) {
     "scripts/check-site.mjs",
     "scripts/check-tikz-coordinates.mjs",
     "scripts/check-tikz-drag.mjs",
+    "scripts/check-v1.mjs",
     "scripts/check-input.mjs",
     "scripts/measure-edits.mjs",
     "src/adapters/lyran-ai-v6.ts",

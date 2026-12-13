@@ -1,0 +1,253 @@
+{
+  "sha256": "b179c8ffea9eb31a4afaac4683ad50d49ab67dc490d6a2b799506ae75a4c3c18",
+  "fps": 120,
+  "seconds": 5,
+  "pole": {
+    "handoff": 2.568957285547901,
+    "frames": 1202,
+    "api": 1.1336490394674721e-10,
+    "svg": 0.0006818010159251452
+  },
+  "checks": [
+    {
+      "name": "corner",
+      "effect": "Create",
+      "ease": "linear",
+      "length": 1160,
+      "halfGap": 0,
+      "lengthError": 2.2737367544323206e-13,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 3.653326530184131e-10,
+        "stroke": 0.0003333333380055592,
+        "glow": 0.0003333333380055592,
+        "dot": 0.0003333333380055592
+      }
+    },
+    {
+      "name": "corner",
+      "effect": "Write",
+      "ease": "smooth",
+      "length": 1160,
+      "halfGap": 0,
+      "lengthError": 2.2737367544323206e-13,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 2.715410118980799e-10,
+        "stroke": 0.0004987654325532276,
+        "glow": 0.0004987654325532276,
+        "dot": 0.0004987654325532276
+      }
+    },
+    {
+      "name": "cusp",
+      "effect": "Create",
+      "ease": "linear",
+      "length": 537.9767992892722,
+      "halfGap": 1.1368683772161603e-13,
+      "lengthError": 4.547473508864641e-13,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 1.1368683772161603e-10,
+        "stroke": 0.0004998519315222438,
+        "glow": 0.0004998519315222438,
+        "dot": 0.0004998519315222438
+      }
+    },
+    {
+      "name": "cusp",
+      "effect": "Write",
+      "ease": "smooth",
+      "length": 537.9767992892722,
+      "halfGap": 1.1368683772161603e-13,
+      "lengthError": 4.547473508864641e-13,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 1.2659030656534903e-10,
+        "stroke": 0.0004993571255909046,
+        "glow": 0.0004993571255909046,
+        "dot": 0.0004993571255909046
+      }
+    },
+    {
+      "name": "loop",
+      "effect": "Create",
+      "ease": "linear",
+      "length": 1170.5006267215401,
+      "halfGap": 0.0000025316934777882757,
+      "lengthError": 8.531060302630067e-10,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 7.506262115117069e-10,
+        "stroke": 0.000690895676656216,
+        "glow": 0.000690895676656216,
+        "dot": 0.000690895676656216
+      }
+    },
+    {
+      "name": "loop",
+      "effect": "Write",
+      "ease": "smooth",
+      "length": 1170.5006267215401,
+      "halfGap": 0.0000025316934777882757,
+      "lengthError": 8.531060302630067e-10,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 7.556411100643845e-10,
+        "stroke": 0.0006898618247485434,
+        "glow": 0.0006898618247485434,
+        "dot": 0.0006898618247485434
+      }
+    },
+    {
+      "name": "tight",
+      "effect": "Create",
+      "ease": "linear",
+      "length": 1083.8367323725438,
+      "halfGap": 0.000002698741527684071,
+      "lengthError": 7.61679075367283e-9,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 4.860835860171021e-9,
+        "stroke": 0.0006622755379755654,
+        "glow": 0.0006622755379755654,
+        "dot": 0.0006622755379755654
+      }
+    },
+    {
+      "name": "tight",
+      "effect": "Write",
+      "ease": "smooth",
+      "length": 1083.8367323725438,
+      "halfGap": 0.000002698741527684071,
+      "lengthError": 7.61679075367283e-9,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 4.8575706078722655e-9,
+        "stroke": 0.0006869637553660266,
+        "glow": 0.0006869637553660266,
+        "dot": 0.0006869637553660266
+      }
+    },
+    {
+      "name": "hobby",
+      "effect": "Create",
+      "ease": "linear",
+      "length": 1434.4348350326593,
+      "halfGap": 0.000002634422154954713,
+      "lengthError": 4.454932422959246e-9,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 1.060061638899819e-9,
+        "stroke": 0.0007024624694238839,
+        "glow": 0.0007024624694238839,
+        "dot": 0.0007024624694238839
+      }
+    },
+    {
+      "name": "hobby",
+      "effect": "Write",
+      "ease": "smooth",
+      "length": 1434.4348350326593,
+      "halfGap": 0.000002634422154954713,
+      "lengthError": 4.454932422959246e-9,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 1.0566873938527835e-9,
+        "stroke": 0.0006850470986683692,
+        "glow": 0.0006850470986683692,
+        "dot": 0.0006850470986683692
+      }
+    },
+    {
+      "name": "centripetal",
+      "effect": "Create",
+      "ease": "linear",
+      "length": 1349.9215022373878,
+      "halfGap": 0.0000026349512866463004,
+      "lengthError": 8.568349585402757e-9,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 2.714339875332162e-9,
+        "stroke": 0.0006789618969457349,
+        "glow": 0.0006789618969457349,
+        "dot": 0.0006789618969457349
+      }
+    },
+    {
+      "name": "centripetal",
+      "effect": "Write",
+      "ease": "smooth",
+      "length": 1349.9215022373878,
+      "halfGap": 0.0000026349512866463004,
+      "lengthError": 8.568349585402757e-9,
+      "counts": {
+        "engine": 1202,
+        "stroke": 1200,
+        "glow": 1198,
+        "dot": 1202
+      },
+      "errors": {
+        "engine": 2.713827022251138e-9,
+        "stroke": 0.0006845035971232835,
+        "glow": 0.0006845035971232835,
+        "dot": 0.0006845035971232835
+      }
+    }
+  ]
+}
