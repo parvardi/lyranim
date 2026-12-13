@@ -1,6 +1,6 @@
 # Visual review of the 24 original studies in Lyranim 1
 
-**For Lyranim 2 see the [36-study visual review](VISUAL_AUDIT_V2.md).** It includes two themes, six-column motion strips, interactive checks, print comparisons and text contrast on the rendered backgrounds.
+**For Lyranim 2 see the [36-study visual review](VISUAL_AUDIT_V2.md).** It includes two themes, six-column motion strips, interactive checks, print comparisons and text contrast on the rendered backgrounds. The [pass 14 review](VISUAL_AUDIT_V2.md#pass-14--math-compositing) pairs the formula tests with actual Chromium layout traces.
 
 [Download all keyframes, contact sheets, tapes and telemetry](https://github.com/parvardi/lyranim/releases/download/v1.0.0/lyranim-renders-1.0.0.zip). From `v1.0.0`, run `npm run render:gallery` to reproduce them in `gallery/renders`. Each folder has four 1920 × 1080 PNGs, produced at device scale 2 with a 960 × 540 logical viewport. The 2 × 2 contact sheets show 15%, 45%, 75% and 100% in reading order.
 

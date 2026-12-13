@@ -23,6 +23,27 @@ See [all eight runs](interactions.txt). Values round to 0.1 ms. The slider handl
 
 I measured all [72 study and theme pairs](studies.txt) on engine commit `037fec2`. The lowest mean throughput was 219.92 callbacks per second (22, Obsidian Cinema). The highest p95 interval was 5.7 ms (31, Warm Monograph). The highest p95 handler cost was 2.8 ms (22, Obsidian Cinema). The full sweep contains 17,280 measured intervals. All 72 runs met both timing tests and the throughput test. I took this measurement alongside the expanded editor benchmark below. The one-minute system load average on the ten-core host was 10.40 shortly before the first command and 6.29 when the last one finished.
 
+### Pass 14 on the release package
+
+I measured [the four interactions](pass-14-interactions.txt) on `39acf20` after the compositing change. The paced runs averaged 60.0 callbacks per second. Each uncapped run passed the 60 callbacks per second and 8 ms p95 tests.
+
+| Workload | Default p95 interval | Uncapped p95 interval | Uncapped p95 handler |
+| --- | ---: | ---: | ---: |
+| Triangle redraw | 16.8 ms | 4.3 ms | 2.3 ms |
+| Drag during playback | 18.4 ms | 3.7 ms | 0.5 ms |
+| Slider during playback | 18.3 ms | 0.9 ms | 0.1 ms |
+| Fraction transform | 18.2 ms | 0.5 ms | 0.1 ms |
+
+I ran the complete study sweep three times on this build. Each measurement below covers all 17,280 intervals. The one-minute load averages recorded shortly after each sweep on this ten-core host were 16.11, 16.69 and 16.39.
+
+| Sweep | Lowest mean rate | Highest p95 interval | Highest p95 handler | Pairs meeting all three targets |
+| --- | ---: | ---: | ---: | ---: |
+| [First](pass-14-load-a.txt) | 190.28/s | 8.1 ms | 4.4 ms | 71 of 72 |
+| [Second](pass-14-load-b.txt) | 157.09/s | 10.4 ms | 5.6 ms | 69 of 72 |
+| [Third](pass-14-studies.txt) | 201.06/s | 7.8 ms | 4.0 ms | 72 of 72 |
+
+The first miss was the torus in Warm Monograph. On the second sweep the dark saddle and both tori exceeded the interval target. Between the second and third sweeps I timed the mesh scenes separately in Chromium. Inside a callback, 100 synchronous seeks averaged 0.927 ms for the saddle and 2.093 ms for the torus. This excludes paint and the wait for the next callback. In the third sweep the slowest interval p95 was the Lorenz attractor in Warm Monograph. The code and test settings stayed the same throughout. These measurements show a full passing run and how much frame delivery can vary on a shared machine.
+
 ### Effect of host load
 
 On the [earlier build under load](pass-10-loaded.txt) eight runs in 21, 22, 26 and 31 failed the 8 ms interval test, with a worst p95 of 12.4 ms. A [second run on that same build](pass-10.txt) passed with a maximum p95 of 5.4 ms. CPU availability and power management can affect callback timing. I ran the new optimizations after both measurements. See the [visual comparison](../VISUAL_AUDIT_V2.md#pass-11--geometry-and-rendering-cost) for geometry and image checks.
@@ -33,7 +54,7 @@ On pass 12, four study runs missed the p95 interval target, both themes of 21 an
 
 I also compared the two builds in the same Chromium process, alternating which build ran first. Each block sought 100 positions from 0 through 10 seconds. The lower median of eight timed blocks after two warm-ups went from 2.237 to 2.052 ms per seek for the torus and from 0.960 to 0.941 ms for the saddle. These are synchronous times within a single callback. They exclude paint. Variation in machine load is larger than these differences, so I use the complete callback sweeps as the release test.
 
-With those changes in place I ran the same pass 13 renderer twice. The [first interaction run](pass-13-interactions.txt) and [first study sweep](pass-13-studies.txt) also passed. That sweep had a maximum p95 interval of 7.9 ms, a slowest average of 187.51 callbacks per second and a maximum p95 handler of 4.3 ms. The one-minute load average was 20.29 before those tests and 17.76 during the [first Studio run](pass-13-studio.txt). The second measurement at the top of this page used the same player bytes. The editor changed between runs.
+With those changes in place I ran the same pass 13 renderer twice. The [first interaction run](pass-13-interactions.txt) and [first study sweep](pass-13-studies.txt) also passed. That sweep had a maximum p95 interval of 7.9 ms, a slowest average of 187.51 callbacks per second and a maximum p95 handler of 4.3 ms. The one-minute load average was 20.29 before those tests and 17.76 during the [first Studio run](pass-13-studio.txt). The second measurement in the first table on this page used the same player bytes. The editor changed between runs.
 
 ### Compositing selectable math
 
@@ -75,7 +96,7 @@ The [next installed run](before-labels-installed.txt) included a 49.8 ms outlier
 
 I limited highlighting to a window of rows and added a [narrow path for fixed labels](../../docs/STUDIO.md#edit-latency). The first multiline test also caught horizontal drift when the widest line was outside that window. Studio now reserves the hidden width. A regression test scrolls by more than 2,000 pixels and compares the text and syntax layers.
 
-After this work I timed the [installed editor](labels-installed.txt), [multiline drafts](labels-multiline.txt) and [source build](labels-source.txt). A separate test showed that packing only the shortest declaration comments lost unit hints. After restoring them I ran all three checks again on the release build. These are the results of that [installation](verified-installed.txt) and [checkout](verified-source.txt).
+After this work I timed the [installed editor](labels-installed.txt), [multiline drafts](labels-multiline.txt) and [source build](labels-source.txt). A separate test showed that packing only the shortest declaration comments lost unit hints. After restoring them I ran all three checks again on the build preceding pass 14. These are the results of that [installation](verified-installed.txt) and [checkout](verified-source.txt).
 
 | Edit | Installed p95 | Installed maximum | Source p95 | Source maximum |
 | --- | ---: | ---: | ---: | ---: |
@@ -87,6 +108,19 @@ After this work I timed the [installed editor](labels-installed.txt), [multiline
 For the [36 formatted lessons](verified-multiline.txt), I used Studio's file picker, repeated all 3,683 source selections and 288 canvas clicks, then edited the two-character study number with Chromium's native text insertion command. Each measurement began with the input event and required a changed, visible label in the same player. Each file got six warm-ups and 40 measured edits. All 1,440 completed in under 25 ms. Across the full sample the median was 1.8 ms, p95 was 5.2 ms and the maximum was 10.7 ms. The highest individual study p95 was 8.1 ms. The inversion example had a median of 2.2 ms and the 7,051-line phase example had a median of 7.7 ms.
 
 The [lesson archive](../../docs/RELEASE.md) includes the individual measurements, including warm-ups, in `studio-report.json`. These timings apply to the tested changes on this host. A structural edit can still require a new simulation, typesetting pass or full layout plan.
+
+### Last verification after the layer change
+
+On `39acf20` I repeated the [installed](pass-14-installed.txt) and [source](pass-14-source.txt) runs. Each includes 400 edits. In both environments the formula edits used the existing type erasure and the declaration test required 110 transformations including warm-ups.
+
+| Edit | Installed p95 | Installed maximum | Source p95 | Source maximum |
+| --- | ---: | ---: | ---: | ---: |
+| TikZ | 3.7 ms | 4.1 ms | 3.8 ms | 7.6 ms |
+| TypeScript formula | 5.1 ms | 6.1 ms | 5.4 ms | 7.7 ms |
+| JSON | 2.7 ms | 3.3 ms | 5.1 ms | 6.5 ms |
+| TypeScript declaration | 7.2 ms | 8.3 ms | 7.1 ms | 8.3 ms |
+
+The [formatted lessons](pass-14-multiline.txt) gave a median of 2.0 ms, a p95 of 5.4 ms and a maximum of 9.1 ms across 1,440 native changes to the study number. The 7,051-line phase lesson had the highest individual p95 at 8.6 ms. I also repeated the 3,683 source selections and 288 artwork clicks on both the formatted and compact sets. In each set the 144 inspected frames contained 12,086 rendered elements.
 
 ## Drawing by distance
 
