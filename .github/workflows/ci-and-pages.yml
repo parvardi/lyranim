@@ -31,9 +31,7 @@ jobs:
       - name: Install locked dependencies, Chromium and native export tools
         run: |
           npm ci --no-audit --no-fund
-          ./node_modules/.bin/playwright install --with-deps chromium
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg texlive-latex-extra texlive-pictures texlive-fonts-recommended texlive-plain-generic lmodern
+          bash .github/install-browser.sh ffmpeg texlive-latex-extra texlive-pictures texlive-fonts-recommended texlive-plain-generic lmodern
       - name: Engine, compatibility contracts, browser and Python tests
         run: |
           npm test
