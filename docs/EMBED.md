@@ -37,6 +37,54 @@ For a self-hosted copy, use the [release script](https://github.com/parvardi/lyr
 
 For narration and transcripts see [cue sync](WEB_STUDIO.md#cue-synced-narration). For an inline Jupyter or Colab scene, start with the [Python package](../python/README.md) and [example notebook](../site/public/lyranim.ipynb).
 
+### Keep the language marker in the published page
+
+When a fence stays visible, inspect its rendered HTML. The autoloader needs a language marker to distinguish an animation from an ordinary listing. These settings preserve that marker and leave other code available for highlighting.
+
+For **Quarto**, add the following to the YAML header of an HTML article. Quarto 1.11.9 puts the language on `pre`. The same Markdown fence shown above works in the body of the article.
+
+```yaml
+format:
+  html:
+    include-in-header:
+      text: |
+        <script defer src="https://parvardi.github.io/lyranim/lyranim-autoload.global.js"></script>
+```
+
+In **Astro**, put the script in the layout. Use `is:inline` to keep the external script tag intact.
+
+```astro
+<script is:inline defer src="https://parvardi.github.io/lyranim/lyranim-autoload.global.js"></script>
+```
+
+Astro 7.5.1 with Shiki classified an unknown fence as plaintext. Add `"lyranim"` to the languages excluded from highlighting in `astro.config.mjs`, keeping your existing exclusions. This preserves `<code class="language-lyranim">`.
+
+```mjs
+import { defineConfig } from "astro/config"
+export default defineConfig({
+  markdown: { syntaxHighlight: { type: "shiki", excludeLangs: ["math", "lyranim"] } },
+})
+```
+
+In **PreTeXt**, write a `program` whose `code` holds a TikZ picture or JSON tape. CDATA keeps the source literal.
+
+```xml
+<program language="lyranim"><code><![CDATA[
+\begin{tikzpicture}
+  \node at (0,0) {$x^2+y^2=1$};
+\end{tikzpicture}
+]]></code></program>
+```
+
+In a custom HTML stylesheet, place these declarations after the import of `pretext-html.xsl`. The first adds the script at the end of the page. Omit it if your template already loads the script. The second marks just these programs on `pre`, so Prism does not try to fetch a Lyranim syntax grammar. This was tested with the stylesheet distributed in PreTeXt 2.59.0.
+
+```xml
+<xsl:param name="html.js.extra" select="'https://parvardi.github.io/lyranim/lyranim-autoload.global.js'"/>
+<xsl:template match="program[@language='lyranim']" mode="code-inclusion">
+  <pre class="lyranim"><code><xsl:value-of select="code"/></code></pre>
+</xsl:template>
+```
+
 ## Web Component
 
 Upload the standalone script and your JSON tape to your own static site. A standards-mode HTML page needs two lines. The script includes the engine, KaTeX, styles and WOFF2 fonts. It registers one custom element, exposes the engine on `window.Lyranim` and isolates player styles in an open shadow root. A second embed reuses the same font faces. Lyranim lays out the mathematics from left to right even inside a right-to-left article. Inherited casing, italics and word spacing stay outside the player. The standalone script also measures vector exports and glyph outlines in an isolated root so other math styles on your site stay in place.
