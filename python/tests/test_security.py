@@ -1,9 +1,13 @@
 """Hostile input: exports and the Manim reader must stay inert."""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lyranim import Scene
+from lyranim import Scene, from_manim
 from lyranim.export import SAFE_MATH_MACROS, to_tikz
+
+from .helpers import program
 
 
 def tikz_of(tex):
@@ -76,3 +80,45 @@ class TikzAllowlist(TestCase):
         tape["blocks"][0]["items"][0]["value"] = r"\write18{id}"
         with self.assertRaises(ValueError):
             to_tikz(tape)
+
+
+class ManimReaderInert(TestCase):
+    def test_dunder_access_rejected(self):
+        with self.assertRaises(ValueError):
+            from_manim(program("x = ().__class__.__bases__[0].__subclasses__()"))
+
+    def test_no_eval_or_exec(self):
+        for call in ("eval('1')", "exec('x=1')", "__import__('os')", "compile('1','a','eval')", "globals()"):
+            with self.assertRaises(ValueError, msg=call):
+                from_manim(program(f"x = {call}"))
+
+    def test_open_never_runs(self):
+        with TemporaryDirectory() as d:
+            target = Path(d) / "pwned"
+            with self.assertRaises(ValueError):
+                from_manim(program(f"open({str(target)!r}, 'w').write('x')"))
+            self.assertFalse(target.exists())
+
+    def test_huge_power_is_bounded(self):
+        with self.assertRaisesRegex(ValueError, "too large"):
+            from_manim(program("x = 10 ** 10 ** 10"))
+
+    def test_infinite_loop_is_bounded(self):
+        with self.assertRaisesRegex(ValueError, "exceeds"):
+            from_manim(program("for i in range(10**6):\n    self.wait(0)"))
+
+    def test_recursion_is_bounded(self):
+        src = program("def f(n):\n    return f(n + 1)\nx = f(0)")
+        with self.assertRaisesRegex(ValueError, "depth"):
+            from_manim(src)
+
+    def test_string_bomb_is_bounded(self):
+        with self.assertRaisesRegex(ValueError, "too long"):
+            from_manim(program("s = 'a' * 10**8"))
+
+    def test_top_level_side_effects_ignored(self):
+        with TemporaryDirectory() as d:
+            target = Path(d) / "pwned"
+            src = f"import os\nos.system('touch {target}')\n" + program("self.add(Dot())")
+            from_manim(src)
+            self.assertFalse(target.exists())

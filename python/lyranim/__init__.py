@@ -6,7 +6,7 @@ and translate literal Manim Community scenes with :func:`from_manim`. The
 package has no dependencies and never executes the code it translates.
 """
 
-from . import models, plot, proof, science
+from . import manim, models, plot, proof, science
 from .export import standalone_html, to_tikz, typescript_module
 from .narration import parse_webvtt, to_webvtt, word_offsets
 from .plot import Axes
@@ -29,6 +29,7 @@ __all__ = [
     "from_manim",
     "is_valid_tape",
     "lean_anchor",
+    "manim",
     "models",
     "parse_webvtt",
     "plot",
