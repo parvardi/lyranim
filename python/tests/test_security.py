@@ -122,3 +122,35 @@ class ManimReaderInert(TestCase):
             src = f"import os\nos.system('touch {target}')\n" + program("self.add(Dot())")
             from_manim(src)
             self.assertFalse(target.exists())
+
+    def test_allocation_inside_comprehension_is_charged(self):
+        with self.assertRaisesRegex(ValueError, "budget|exceeds"):
+            from_manim(program("x = [list(range(100000)) for i in range(1000)]"))
+
+    def test_sum_of_lists_rejected(self):
+        with self.assertRaisesRegex(ValueError, "numbers only"):
+            from_manim(program("x = sum([[1], [2]], [])"))
+
+    def test_format_width_bounded(self):
+        with self.assertRaisesRegex(ValueError, "limited to 100"):
+            from_manim(program('self.add(MathTex(f"{1:>100000000}"))'))
+
+    def test_percent_formatting_unsupported(self):
+        with self.assertRaisesRegex(ValueError, "f-string"):
+            from_manim(program('x = "%0100000000d" % 1'))
+
+    def test_decimal_places_bounded(self):
+        with self.assertRaisesRegex(ValueError, "0 to 20"):
+            from_manim(program("self.add(DecimalNumber(1, num_decimal_places=10**6))"))
+
+    def test_dense_plane_bounded(self):
+        with self.assertRaisesRegex(ValueError, "grid lines"):
+            from_manim(program("self.add(NumberPlane(x_range=[-7, 7, 1e-9]))"))
+
+    def test_huge_arc_angle_is_clamped(self):
+        t = from_manim(program("self.add(Arc(angle=1e12))")).to_dict()
+        self.assertLessEqual(len(t["blocks"][0]["items"][0]["points"]), 2001)
+
+    def test_long_int_string_rejected(self):
+        with self.assertRaisesRegex(ValueError, "1000 characters"):
+            from_manim(program("x = int('9' * 5000)"))

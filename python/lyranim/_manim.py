@@ -564,6 +564,14 @@ class Translator:
         if self.steps > STEP_BUDGET:
             raise Problem(node, "E-budget", f"evaluation budget of {STEP_BUDGET:,} steps exceeded", "Reduce loop sizes or sampling density.")
 
+    def charge(self, amount, node):
+        """Count allocations against the step budget (lists, strings, samples)."""
+        self.steps += amount
+        if amount > MAX_SEQ:
+            raise Problem(node, "E-budget", f"sequence of {amount} elements exceeds {MAX_SEQ}")
+        if self.steps > STEP_BUDGET:
+            raise Problem(node, "E-budget", f"evaluation budget of {STEP_BUDGET:,} steps exceeded", "Reduce loop sizes or sampling density.")
+
     def warn(self, node, code, message, hint=None):
         self.diag.add("warning", node, code, message, hint)
 
@@ -797,8 +805,8 @@ class Translator:
                 else:
                     val = self.ev(v.value, env)
                     spec = ast.unparse(v.format_spec)[2:-1] if v.format_spec else ""
-                    if not re.fullmatch(r"[<>^=+\- 0-9.,_%a-zA-Z]{0,20}", spec or ""):
-                        raise Problem(v, "E-unsupported-syntax", "unsupported format specification")
+                    if not re.fullmatch(r"[<>^=+\- 0-9.,_%a-zA-Z]{0,20}", spec or "") or any(int(d) > 100 for d in re.findall(r"\d+", spec)):
+                        raise Problem(v, "E-unsupported-syntax", "unsupported format specification (width and precision are limited to 100)")
                     parts.append(format(val, spec) if isinstance(val, (int, float, str)) else str(val))
             return "".join(parts)
         if isinstance(n, ast.Subscript):
@@ -910,9 +918,7 @@ class Translator:
                 if not isinstance(k, int) or len(s) * max(k, 0) > MAX_BYTES:
                     raise Problem(node, "E-budget", "string repetition too long")
                 return s * k
-            if isinstance(op, ast.Mod) and isinstance(a, str):
-                return a % b
-            raise Problem(node, "E-type", "unsupported string operation")
+            raise Problem(node, "E-type", "unsupported string operation", "Use an f-string such as f\"{x:.2f}\".")
         if isinstance(a, list) and isinstance(b, list) and isinstance(op, ast.Add):
             self.cap(len(a) + len(b), node)
             return a + b
@@ -1001,7 +1007,12 @@ class Translator:
 
     def invoke(self, fn, args, kwargs, n):
         if isinstance(fn, Builtin):
-            return fn.fn(*args, **kwargs) if fn.name.startswith("py:") else fn.fn(n, args, kwargs)
+            if not fn.name.startswith("py:"):
+                return fn.fn(n, args, kwargs)
+            out = fn.fn(*args, **kwargs)
+            if isinstance(out, (list, tuple, str)):
+                self.charge(len(out), n)
+            return out
         if isinstance(fn, Closure):
             return self.call_closure(fn, args, dict(kwargs), n)
         if isinstance(fn, Bound):
@@ -1024,17 +1035,28 @@ class Translator:
                 raise ValueError(f"range of {len(r)} elements exceeds {MAX_SEQ}")
             return list(r)
 
+        def numeric_sum(x, start=0):
+            values = list(x.children) if isinstance(x, Mob) else list(x)
+            if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values + [start]):
+                raise ValueError("sum() is supported for numbers only")
+            return sum(values, start)
+
+        def bounded_int(x, *base):
+            if isinstance(x, str) and len(x) > 1000:
+                raise ValueError("int() of a string longer than 1000 characters")
+            return int(x, *base)
+
         py("range", safe_range)
         py("len", lambda x: len(x.children) if isinstance(x, Mob) else len(x))
         py("abs", abs)
         py("min", min)
         py("max", max)
         py("round", round)
-        py("int", int)
+        py("int", bounded_int)
         py("float", float)
         py("str", str)
         py("bool", bool)
-        py("sum", lambda x, start=0: sum(x, start))
+        py("sum", numeric_sum)
         py("list", lambda x=(): list(x.children) if isinstance(x, Mob) else list(x))
         py("tuple", lambda x=(): list(x))
         py("reversed", lambda x: list(reversed(x.children if isinstance(x, Mob) else x)))
@@ -1271,7 +1293,9 @@ class Translator:
                 raise Problem(n, "E-unsupported-call", "Variable is not supported", "Use always_redraw(lambda: MathTex(f'x = {t.get_value():.2f}')) with a ValueTracker.")
             self.kw(k, {"color", "font_size", "num_decimal_places", "number"}, n, name)
             v = self.num(a[0] if a else k.get("number", 0), n)
-            places = 0 if name == "Integer" else int(k.get("num_decimal_places", 2))
+            places = 0 if name == "Integer" else k.get("num_decimal_places", 2)
+            if not isinstance(places, int) or not 0 <= places <= 20:
+                raise Problem(n, "E-type", "num_decimal_places must be an integer from 0 to 20")
             return self.tex_mob(f"{v:.{places}f}", k, n)
         if name in ("Dot", "SmallDot"):
             self.kw(k, {"color", "radius", "point", "fill_opacity", "stroke_width", "opacity"}, n, name)
@@ -1300,7 +1324,7 @@ class Translator:
             s0 = self.num(k.get("start_angle", a[1] if len(a) > 1 else 0), n)
             ang = self.num(k.get("angle", a[2] if len(a) > 2 else math.tau / 4), n)
             c = self.point(k.get("arc_center", CONSTANTS["ORIGIN"]), n)
-            steps = max(8, int(abs(ang) / math.tau * 96))
+            steps = min(2000, max(8, int(abs(ang) / math.tau * 96)))
             pts = [(c[0] + r * math.cos(s0 + ang * i / steps), c[1] + r * math.sin(s0 + ang * i / steps)) for i in range(steps + 1)]
             return self.path_mob(pts, k, n)
         if name in ("Square", "Rectangle", "RoundedRectangle"):
@@ -1389,6 +1413,8 @@ class Translator:
             self.kw(k, {"x_range", "length", "color", "include_numbers", "include_tip", "unit_size", "stroke_width"}, n, name)
             xr = list(k.get("x_range", a[0] if a else [-8, 8, 1])) + [1]
             lo, hi, step = (self.num(v, n) for v in xr[:3])
+            if not (hi > lo and step > 0) or (hi - lo) / step > 400:
+                raise Problem(n, "E-budget", "NumberLine needs lo < hi and at most 400 ticks")
             length = self.num(k.get("length", (hi - lo) * k.get("unit_size", 1)), n)
             return self.number_line(lo, hi, step, length, k, n)
         if name in ("ParametricFunction", "FunctionGraph"):
@@ -1475,6 +1501,9 @@ class Translator:
             raise Problem(n, "E-geometry", "axis ranges must increase with positive steps")
         xl = self.num(k.get("x_length", (x1 - x0) if plane else 12), n)
         yl = self.num(k.get("y_length", (y1 - y0) if plane else 6), n)
+        lines = (x1 - x0) / xs + (y1 - y0) / ys
+        if lines > 400:
+            raise Problem(n, "E-budget", f"{name} would draw about {int(lines)} grid lines or ticks; the limit is 400", "Use a larger step in x_range / y_range.")
         mapping = {"x0": x0, "x1": x1, "y0": y0, "y1": y1, "xl": xl, "yl": yl, "cx": 0.0, "cy": 0.0}
         g = Mob("axes", None, children=[], node=n, map=mapping, plane=plane)
         c2p = lambda x, y: self.axes_point(g, x, y)  # noqa: E731
