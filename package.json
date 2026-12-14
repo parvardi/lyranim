@@ -90,7 +90,8 @@
     "benchmark:web": "node scripts/benchmark-web.mjs",
     "review:site": "node scripts/review-site.mjs",
     "check:web": "node scripts/check-web.mjs",
-    "pack:verified": "node scripts/pack-verified.mjs"
+    "pack:verified": "node scripts/pack-verified.mjs",
+    "verify:downstream": "node scripts/verify-downstream.mjs"
   },
   "dependencies": {
     "katex": "0.19.1"

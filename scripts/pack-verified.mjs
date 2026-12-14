@@ -32,8 +32,15 @@ for (const path of [
   "dist/cli.js",
   "scripts/cli.mjs",
   "dist/manim.py",
+  "dist/capabilities.json",
+  "dist/capabilities/index.mjs",
+  "dist/capabilities/manifest.js",
 ])
   assert.ok(paths.includes(path), path)
+// The release dispatch reports this manifest's schema version downstream.
+const caps = JSON.parse(readFileSync("dist/capabilities.json", "utf8"))
+assert.equal(caps.schemaVersion, 1)
+assert.equal(caps.engineVersion, meta.version)
 assert.deepEqual(Object.keys(meta.dependencies), ["katex"])
 assert.deepEqual(bundle.bundled, [])
 writeFileSync(resolve(dir, "npm-pack.json"), JSON.stringify(bundle, null, 2) + "\n")

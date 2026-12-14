@@ -64,3 +64,33 @@ jobs:
             if ("sha512-"+sum!==pack.integrity) throw Error("Archive changed")
           '
           npm publish "lyranim-${GITHUB_REF_NAME#v}.tgz" --ignore-scripts --access public --provenance
+      # Tell Lyran.AI that a new engine is on npm. Runs only after a
+      # successful publish and only when the token secret is configured.
+      # A failed notification never fails the release.
+      - name: Check for the Lyran.AI dispatch token
+        id: dispatch
+        env:
+          LYRAN_AI_DISPATCH_TOKEN: ${{ secrets.LYRAN_AI_DISPATCH_TOKEN }}
+        run: |
+          if [ -n "$LYRAN_AI_DISPATCH_TOKEN" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Notify Lyran.AI (repository_dispatch lyranim_published)
+        if: success() && steps.dispatch.outputs.enabled == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          LYRAN_AI_DISPATCH_TOKEN: ${{ secrets.LYRAN_AI_DISPATCH_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          tar -xzOf "lyranim-$VERSION.tgz" package/dist/capabilities.json > capabilities.json
+          payload=$(VERSION="$VERSION" node --input-type=module -e '
+            import {readFileSync} from "node:fs"
+            const caps=JSON.parse(readFileSync("capabilities.json","utf8"))
+            if (caps.schemaVersion!==1 || caps.engineVersion!==process.env.VERSION) throw Error("Unexpected capability manifest")
+            console.log(JSON.stringify({event_type:"lyranim_published",client_payload:{version:process.env.VERSION,tag:process.env.GITHUB_REF_NAME,capabilitiesSchemaVersion:caps.schemaVersion}}))
+          ')
+          curl --fail-with-body --silent --show-error --max-time 30 -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $LYRAN_AI_DISPATCH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/parvardi/lyran-ai/dispatches \
+            --data "$payload"

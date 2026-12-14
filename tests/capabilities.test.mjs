@@ -342,3 +342,26 @@ test("capabilities • every claimed TikZ command, operation and library compile
   }
   for (const e of T.environments) assert.ok(L.fromTikz(env[e] ?? assert.fail(e)).blocks.length)
 })
+
+test("capabilities • npm release notifies Lyran.AI after publishing, gated and non-blocking", () => {
+  const yml = readFileSync(".github/workflows/release-npm.yml", "utf8")
+  const publish = yml.indexOf("npm publish")
+  const gate = yml.indexOf("- name: Check for the Lyran.AI dispatch token")
+  const notify = yml.indexOf("- name: Notify Lyran.AI")
+  assert.ok(publish > 0 && gate > publish && notify > gate)
+  const step = yml.slice(notify)
+  assert.match(yml.slice(gate, notify), /secrets\.LYRAN_AI_DISPATCH_TOKEN/)
+  assert.match(yml.slice(gate, notify), /if \[ -n "\$LYRAN_AI_DISPATCH_TOKEN" \]/)
+  assert.match(step, /if: success\(\) && steps\.dispatch\.outputs\.enabled == 'true'/)
+  assert.match(step, /continue-on-error: true/)
+  assert.match(step, /repos\/parvardi\/lyran-ai\/dispatches/)
+  assert.match(step, /event_type:"lyranim_published"/)
+  assert.match(
+    step,
+    /client_payload:\{version:process\.env\.VERSION,tag:process\.env\.GITHUB_REF_NAME,capabilitiesSchemaVersion:caps\.schemaVersion\}/,
+  )
+  // Secrets never appear in a step condition or on a command line.
+  assert.doesNotMatch(yml, /if:[^\n]*secrets\./)
+  for (const line of yml.split("\n").filter((l) => l.includes("secrets.")))
+    assert.match(line, /^\s+[A-Z_]+: \$\{\{ secrets\.[A-Z_]+ \}\}$/, line)
+})
