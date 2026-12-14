@@ -16,7 +16,7 @@ Boundaries kept:
 | `389efed` | 2: `verify:downstream` and the `lyranim_published` release dispatch |
 | `38c2259` | 3: olympiad TikZ v2.2, manuscript context and constructive geometry |
 | `094ff34` | 3 (security follow-up): linear manuscript context and camera scans |
-| Wave 4 commit | 4: `tests/tikz-v22` corpus, native gate, coordinate-option semantics, this report |
+| `cf51085` | 4: `tests/tikz-v22` corpus, native gate, coordinate-option semantics, this report |
 
 ## Final verification summary
 
