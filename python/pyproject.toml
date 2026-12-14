@@ -4,16 +4,55 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lyranim"
-version = "2.1.0"
-description = "Author interactive mathematical animations and display them in Jupyter or Colab"
+version = "2.1.1"
+description = "Author interactive mathematical animations as data: notebooks, TikZ, WebVTT, Web Studio links and a safe Manim translator"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
+keywords = [
+  "animation",
+  "mathematics",
+  "katex",
+  "jupyter",
+  "manim",
+  "tikz",
+  "lean",
+  "education",
+  "visualization",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Framework :: Jupyter",
+  "Intended Audience :: Education",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Education",
+  "Topic :: Multimedia :: Graphics",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Topic :: Scientific/Engineering :: Visualization",
+  "Typing :: Typed",
+]
 
 [project.urls]
 Homepage = "https://parvardi.github.io/lyranim/"
 Repository = "https://github.com/parvardi/lyranim"
+Documentation = "https://github.com/parvardi/lyranim/tree/main/docs/cookbook"
+Changelog = "https://github.com/parvardi/lyranim/releases"
 
 [tool.setuptools]
 packages = ["lyranim"]
+
+[tool.setuptools.package-data]
+lyranim = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,6 +1,44 @@
-"""Small, dependency-free Lyranim scene builder for Python and notebooks."""
+"""Lyranim for Python: author interactive mathematical animations as inert data.
 
+Build a v1 tape with :class:`Scene`, display it in Jupyter, Colab, VS Code,
+Marimo or Quarto, export it to TikZ, HTML, WebVTT or a Web Studio permalink,
+and translate literal Manim Community scenes with :func:`from_manim`. The
+package has no dependencies and never executes the code it translates.
+"""
+
+from . import models, plot, proof, science
+from .export import standalone_html, to_tikz, typescript_module
+from .narration import parse_webvtt, to_webvtt, word_offsets
+from .plot import Axes
+from .proof import CalcChainBoard, CaseSplitTree, InductionTree, ProofGoalCard, lean_anchor
 from .scene import Scene, from_manim
+from .share import decode_scene, encode_scene, studio_url
+from .validate import TapeError, is_valid_tape, validate_tape
 
-__version__ = "2.1.0"
-__all__ = ["Scene", "from_manim"]
+__version__ = "2.1.1"
+__all__ = [
+    "Axes",
+    "CalcChainBoard",
+    "CaseSplitTree",
+    "InductionTree",
+    "ProofGoalCard",
+    "Scene",
+    "TapeError",
+    "decode_scene",
+    "encode_scene",
+    "from_manim",
+    "is_valid_tape",
+    "lean_anchor",
+    "models",
+    "parse_webvtt",
+    "plot",
+    "proof",
+    "science",
+    "standalone_html",
+    "studio_url",
+    "to_tikz",
+    "to_webvtt",
+    "typescript_module",
+    "validate_tape",
+    "word_offsets",
+]
