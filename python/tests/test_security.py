@@ -154,3 +154,20 @@ class ManimReaderInert(TestCase):
     def test_long_int_string_rejected(self):
         with self.assertRaisesRegex(ValueError, "1000 characters"):
             from_manim(program("x = int('9' * 5000)"))
+
+    def test_str_of_shared_nested_list_refused_before_allocating(self):
+        src = "x = list(range(100000))\ny = [x for i in range(100000)]\ns = str(y)"
+        with self.assertRaisesRegex(ValueError, "flat lists|budget|exceeds"):
+            from_manim(program(src))
+
+    def test_nested_comparison_refused(self):
+        with self.assertRaisesRegex(ValueError, "flat lists"):
+            from_manim(program("x = [[1], [2]] == [[1], [2]]"))
+
+    def test_fstring_field_must_be_scalar(self):
+        with self.assertRaisesRegex(ValueError, "f-string fields"):
+            from_manim(program('x = [1, 2]\nself.add(MathTex(f"{[x, x]}"))'))
+
+    def test_sorted_numbers_only(self):
+        with self.assertRaisesRegex(ValueError, "numbers only"):
+            from_manim(program("x = sorted([[2], [1]])"))

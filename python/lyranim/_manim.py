@@ -807,6 +807,8 @@ class Translator:
                     spec = ast.unparse(v.format_spec)[2:-1] if v.format_spec else ""
                     if not re.fullmatch(r"[<>^=+\- 0-9.,_%a-zA-Z]{0,20}", spec or "") or any(int(d) > 100 for d in re.findall(r"\d+", spec)):
                         raise Problem(v, "E-unsupported-syntax", "unsupported format specification (width and precision are limited to 100)")
+                    if not scalar(val) and not isinstance(val, Vec):
+                        raise Problem(v, "E-type", "f-string fields must be numbers or strings")
                     parts.append(format(val, spec) if isinstance(val, (int, float, str)) else str(val))
             return "".join(parts)
         if isinstance(n, ast.Subscript):
@@ -860,6 +862,7 @@ class Translator:
                 return self.group(value.children[slice(*parts)], node)
             if isinstance(value, (list, tuple, str)):
                 out = value[slice(*parts)]
+                self.charge(len(out), node)
                 return Vec(out) if isinstance(value, Vec) else out
         else:
             key = self.ev(sl, env)
@@ -877,6 +880,17 @@ class Translator:
         raise Problem(node, "E-type", f"cannot index {type(value).__name__}")
 
     def compare(self, op, a, b, node):
+        if not isinstance(op, (ast.Is, ast.IsNot)):
+            try:
+                if isinstance(op, (ast.In, ast.NotIn)):
+                    flat(a, "comparison")
+                    if isinstance(b, (list, tuple)):
+                        flat(b, "membership test")
+                else:
+                    flat(a, "comparison") if not isinstance(a, (Mob, Tracker, Vec)) else None
+                    flat(b, "comparison") if not isinstance(b, (Mob, Tracker, Vec)) else None
+            except ValueError as e:
+                raise Problem(node, "E-type", str(e))
         ops = {
             ast.Eq: lambda: a == b,
             ast.NotEq: lambda: a != b,
@@ -921,6 +935,7 @@ class Translator:
             raise Problem(node, "E-type", "unsupported string operation", "Use an f-string such as f\"{x:.2f}\".")
         if isinstance(a, list) and isinstance(b, list) and isinstance(op, ast.Add):
             self.cap(len(a) + len(b), node)
+            self.charge(len(a) + len(b), node)
             return a + b
         return self.arith(op, node)(self.num(a, node), self.num(b, node))
 
@@ -1049,12 +1064,12 @@ class Translator:
         py("range", safe_range)
         py("len", lambda x: len(x.children) if isinstance(x, Mob) else len(x))
         py("abs", abs)
-        py("min", min)
-        py("max", max)
+        py("min", lambda *a, **k: min(numbers(a[0] if len(a) == 1 else a, "min()"), **k))
+        py("max", lambda *a, **k: max(numbers(a[0] if len(a) == 1 else a, "max()"), **k))
         py("round", round)
         py("int", bounded_int)
         py("float", float)
-        py("str", str)
+        py("str", lambda x="": str(flat(x, "str()")))
         py("bool", bool)
         py("sum", numeric_sum)
         py("list", lambda x=(): list(x.children) if isinstance(x, Mob) else list(x))
@@ -1062,7 +1077,7 @@ class Translator:
         py("reversed", lambda x: list(reversed(x.children if isinstance(x, Mob) else x)))
         py("enumerate", lambda x, start=0: [[i + start, v] for i, v in enumerate(x.children if isinstance(x, Mob) else x)])
         py("zip", lambda *xs: [list(t) for t in zip(*[x.children if isinstance(x, Mob) else x for x in xs])])
-        py("sorted", sorted)
+        py("sorted", lambda x, reverse=False: sorted(numbers(x, "sorted()"), reverse=reverse))
 
         fns = {
             "sin": math.sin,
@@ -2888,6 +2903,26 @@ def _drop_self(fn):
     if clone.args.args and clone.args.args[0].arg == "self":
         clone.args.args = clone.args.args[1:]
     return clone
+
+
+def scalar(v):
+    return v is None or isinstance(v, (bool, int, float, str))
+
+
+def flat(v, what):
+    """Accept scalars and flat sequences of scalars; refuse nesting before any deep work."""
+    if scalar(v):
+        return v
+    if isinstance(v, (list, tuple)) and len(v) <= MAX_SEQ and all(scalar(x) for x in v):
+        return v
+    raise ValueError(f"{what} accepts numbers, strings and flat lists of them")
+
+
+def numbers(values, what):
+    values = list(values)
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values):
+        raise ValueError(f"{what} is supported for numbers only")
+    return values
 
 
 def tex_mode(text):
