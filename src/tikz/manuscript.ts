@@ -32,8 +32,11 @@ type Container = {
   title?: string
   label?: string
   start: number
-  end: number
+  /** Offset of \tcblower, or -1. */
   lower: number
+  /** A figure or picture has started inside the container. */
+  seen: boolean
+  contexts: ManuscriptContext[]
 }
 // Theorem-like and box environments whose title and label describe the
 // figures inside them. Declarations in the preamble extend the list.
@@ -204,12 +207,15 @@ export function extractFigures(text: string) {
     figures: ManuscriptFigure[] = []
   const diagnostics: ManuscriptDiagnostic[] = []
   const tokens =
-    /\\(?:\\|(?:begin|end)\s*\{\s*[\w*-]+\s*\}|(?:newcommand|renewcommand|providecommand|tikzset|definecolor)\b\*?)/g
+    /\\(?:\\|(?:begin|end)\s*\{\s*[\w*-]+\s*\}|(?:newcommand|renewcommand|providecommand|tikzset|definecolor)\b\*?|label\s*\{[^{}\n]*\}|tcblower\b|tdplotset(?:maincoords|rotatedcoords|rotatedcoordsorigin)\b)/g
   const stack: string[] = []
   const known = declarations(code)
   const containers: Container[] = []
   const counts = new Map<string, number>()
-  // Read the title and label of a container from its opening arguments.
+  // Read the title and label of a container from its opening arguments,
+  // within a bounded window. Everything else is found in the single token
+  // pass, so the scan stays linear in the manuscript length.
+  let parsedTitles = 0
   function open(name: string, at: number, after: number): Container {
     const kind = known.get(name)!
     const index = (counts.get(name) ?? 0) + 1
@@ -219,11 +225,12 @@ export function extractFigures(text: string) {
       display: kind.display,
       index,
       start: at,
-      end: code.length,
       lower: -1,
+      seen: false,
+      contexts: [],
     }
-    const c = new Cursor(code)
-    c.i = after
+    if (++parsedTitles > 20000) return box
+    const c = new Cursor(code.slice(after, after + 1024))
     try {
       if (kind.kind === "tcbtheorem") {
         c.options()
@@ -244,22 +251,18 @@ export function extractFigures(text: string) {
       if (kind.kind === "box" && kind.args && c.skip().rest.startsWith("{"))
         box.title = plain(c.group()) || box.title
     } catch {
-      // An unbalanced optional argument leaves the title unknown.
+      // An unbalanced or very long optional argument leaves the title unknown.
     }
-    const close = new RegExp("\\\\end\\s*\\{" + name.replace(/\*/g, "\\*") + "\\}", "g")
-    close.lastIndex = after
-    const end = close.exec(code)
-    if (end) box.end = end.index
-    if (!box.label) {
-      const body = code.slice(after, box.end)
-      const first = /\\label\s*\{([^{}]+)\}/.exec(body)
-      const picture = body.search(/\\begin\s*\{\s*(?:figure|tikzpicture|tikzcd)/)
-      if (first && (picture < 0 || first.index < picture)) box.label = first[1].trim()
-    }
-    const lower = code.slice(after, box.end).search(/\\tcblower\b/)
-    if (lower >= 0) box.lower = after + lower
     return box
   }
+  function close(box: Container, end: number) {
+    for (const ctx of box.contexts) {
+      ctx.lines.end = line(Math.max(box.start, end))
+      if (box.lower >= 0 && !ctx.part) ctx.part = "upper"
+    }
+  }
+  // The latest tikz-3dplot camera settings seen in the body.
+  const cameras = new Map<string, Fragment>()
   let start = 0,
     wrapper = -1,
     axes = 0,
@@ -311,11 +314,7 @@ export function extractFigures(text: string) {
       const parts = [...styles]
       // tikz-3dplot cameras are set in the body, before the picture.
       // Carry the latest main and rotated settings into the figure.
-      for (const kind of ["maincoords", "rotatedcoords", "rotatedcoordsorigin"]) {
-        const re = new RegExp("\\\\tdplotset" + kind + "\\s*(?:\\{[^{}]*\\}\\s*){1,3}", "g")
-        const last = [...code.slice(0, start).matchAll(re)].at(-1)
-        if (last) parts.push({ text: last[0], start: last.index! })
-      }
+      parts.push(...cameras.values())
       for (const m of directives.matchAll(/^[ \t]*%[ \t]*@(?:slider\b|cue\()[^\r\n]*/gm))
         parts.push({ text: m[0], start: start - directives.length + m.index! })
       parts.push({ text: visible, start })
@@ -344,8 +343,13 @@ export function extractFigures(text: string) {
       index: box.index,
       ...(box.title ? { title: box.title } : {}),
       ...(box.label ? { label: box.label } : {}),
-      ...(box.lower >= 0 ? { part: start > box.lower ? "lower" : "upper" } : {}),
-      lines: { start: line(box.start), end: line(Math.max(box.start, box.end)) },
+      ...(box.lower >= 0 ? { part: "lower" as const } : {}),
+      // The end line is set when the container closes.
+      lines: { start: line(box.start), end: line(Math.max(box.start, code.length - 1)) },
+    }
+    if (box && context) {
+      box.seen = true
+      box.contexts.push(context)
     }
     const name = context?.display ?? context?.environment.replace(/^\w/, (x) => x.toUpperCase())
     const heading = !context
@@ -374,6 +378,25 @@ export function extractFigures(text: string) {
     const env = /^\\(begin|end)\s*\{\s*([\w*-]+)\s*\}$/.exec(m[0])
     if (!env) {
       if (stack.length) continue
+      const box = containers.at(-1)
+      if (m[0].startsWith("\\label")) {
+        if (box && !box.label && !box.seen) box.label = m[0].slice(m[0].indexOf("{") + 1, -1).trim()
+        continue
+      }
+      if (m[0] === "\\tcblower") {
+        if (box) box.lower = m.index
+        continue
+      }
+      if (m[0].startsWith("\\tdplotset")) {
+        const args = /^(?:\s*\{[^{}\n]*\}){1,3}/.exec(
+          code.slice(tokens.lastIndex, tokens.lastIndex + 512),
+        )
+        if (args) {
+          cameras.set(m[0], { text: m[0] + args[0], start: m.index })
+          tokens.lastIndex += args[0].length
+        }
+        continue
+      }
       const c = new Cursor(code)
       c.i = tokens.lastIndex
       try {
@@ -390,10 +413,13 @@ export function extractFigures(text: string) {
     }
     const [, direction, name] = env
     if (name === "document" && direction === "end") break
-    if (/^figure\*?$/.test(name)) wrapper = direction === "begin" ? m.index : -1
+    if (/^figure\*?$/.test(name)) {
+      wrapper = direction === "begin" ? m.index : -1
+      if (wrapper >= 0 && containers.length) containers.at(-1)!.seen = true
+    }
     if (!stack.length && known.has(name)) {
       if (direction === "begin") containers.push(open(name, m.index, tokens.lastIndex))
-      else if (containers.at(-1)?.environment === name) containers.pop()
+      else if (containers.at(-1)?.environment === name) close(containers.pop()!, m.index)
       continue
     }
     if (!groupName.test(name)) continue
@@ -413,6 +439,7 @@ export function extractFigures(text: string) {
     else stack.pop()
   }
   if (stack.length) emit(text.length, "Missing end of " + stack.at(-1))
+  for (const box of containers) close(box, code.length - 1)
   if (!figures.length)
     diagnostics.push({
       line: 1,

@@ -409,3 +409,21 @@ Upper.
   near(seg[0][0], seg.at(-1)[0], 1e-9)
   for (const f of figures) assert.ok(L.fromTikz(f.source).blocks[0].items.length, f.id)
 })
+
+test("Manuscript • context and camera scans stay linear on adversarial input", () => {
+  const pictures = "\\tdplotsetmaincoords{70}{110}\\begin{tikzpicture}\\draw (0,0)--(1,0);\\end{tikzpicture}\n"
+  const doc =
+    "\\begin{document}\n" +
+    "\\begin{problem}[".repeat(60000) +
+    "\\tdplotsetmaincoords{1}{2}\\label{x}\\tcblower".repeat(20000) +
+    pictures.repeat(400) +
+    "\\end{document}"
+  const t = performance.now()
+  const { figures } = L.extractFigures(doc)
+  const ms = performance.now() - t
+  assert.equal(figures.length, 400)
+  assert.equal(figures.at(-1).context.environment, "problem")
+  assert.equal(figures.at(-1).context.index, 60000)
+  assert.ok(figures.at(-1).source.includes("\\tdplotsetmaincoords{70}{110}"))
+  assert.ok(ms < 30000, "extractFigures took " + ms + " ms")
+})
