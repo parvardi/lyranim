@@ -1,0 +1,3 @@
+# The tests need the whole repository (examples/, docs/, package.json); run them from a checkout.
+prune tests
+global-exclude __pycache__ *.py[cod]

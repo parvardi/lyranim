@@ -1,0 +1,20 @@
+---
+title: "A Lyranim lesson in Quarto"
+format: html
+jupyter: python3
+---
+
+Quarto executes the cell below and embeds the player that `Scene._repr_html_()` returns.
+
+```{python}
+from lyranim import Scene
+
+lesson = (Scene("Quarto")
+          .tex("x^2-1=0", name="eq", color="cyan")
+          .wait(0.5)
+          .match("eq", "(x-1)(x+1)=0", duration=2, path_arc=1)
+          .wait(1))
+lesson
+```
+
+For PDF output, include a TikZ still instead: `lesson.save_tikz("lesson.tex")`.

@@ -1,0 +1,132 @@
+name: PyPI trusted release
+
+# Builds, tests and publishes the pure-Python `lyranim` distribution from
+# python/. Publishing uses PyPI Trusted Publishing (OIDC): no API token is
+# stored. Enable it only after PyPI trusts parvardi/lyranim, workflow
+# release-pypi.yml and environment `pypi`, then set the repository variable
+# PYPI_TRUSTED_PUBLISH to 'true'. Without it, tags still build and test.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Explicit bash runs with -eo pipefail, so `cmd | tail` cannot hide a failure.
+    shell: bash
+
+concurrency:
+  group: release-pypi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the standard-library test suite from source
+        working-directory: python
+        run: python -m unittest -v 2>&1 | tail -n 5
+
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Check the tag against both package versions
+        if: github.ref_type == 'tag'
+        run: |
+          py=$(python -c 'import tomllib; print(tomllib.load(open("python/pyproject.toml", "rb"))["project"]["version"])')
+          npm=$(python -c 'import json; print(json.load(open("package.json"))["version"])')
+          echo "tag=$GITHUB_REF_NAME python=$py npm=$npm"
+          test "$GITHUB_REF_NAME" = "v$py"
+          test "$py" = "$npm"
+      - name: Build the wheel and sdist
+        run: |
+          python -m pip install --disable-pip-version-check "build==1.6.1" "twine==7.0.0"
+          python -m build python --outdir dist-py
+          python -m twine check --strict dist-py/*
+      - name: Audit the archives
+        run: |
+          python - <<'PY'
+          import pathlib, tarfile, zipfile
+          dist = pathlib.Path("dist-py")
+          wheels, sdists = sorted(dist.glob("*.whl")), sorted(dist.glob("*.tar.gz"))
+          assert len(wheels) == 1 and len(sdists) == 1, (wheels, sdists)
+          assert wheels[0].name.endswith("-py3-none-any.whl"), "expected a pure-Python wheel"
+          names = zipfile.ZipFile(wheels[0]).namelist()
+          assert "lyranim/py.typed" in names and "lyranim/_manim.py" in names
+          bad = [n for n in names if n.endswith((".so", ".pyd", ".dll", ".pyc", ".exe")) or "__pycache__" in n or "/tests/" in n]
+          assert not bad, bad
+          members = tarfile.open(sdists[0]).getnames()
+          assert not [m for m in members if "__pycache__" in m or m.endswith(".pyc")], members
+          print(wheels[0].name, len(names), "files;", sdists[0].name, len(members), "members")
+          PY
+      - name: Test the wheel in a clean virtual environment
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install --disable-pip-version-check --no-deps dist-py/*.whl
+          # Test a copy of the checkout without the source package, so only the wheel can be imported.
+          mkdir "$RUNNER_TEMP/repo"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/repo"
+          rm -rf "$RUNNER_TEMP/repo/python/lyranim"
+          cd "$RUNNER_TEMP/repo/python"
+          "$RUNNER_TEMP/wheel-env/bin/python" -c 'import lyranim, sys; assert "site-packages" in lyranim.__file__, lyranim.__file__; print(lyranim.__version__, lyranim.__file__)'
+          "$RUNNER_TEMP/wheel-env/bin/python" -m unittest 2>&1 | tail -n 3
+          "$RUNNER_TEMP/wheel-env/bin/lyranim-py" --version
+      - name: Record checksums
+        run: (cd dist-py && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-candidate
+          path: dist-py/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    # Enable only after PyPI trusts parvardi/lyranim, release-pypi.yml and environment `pypi`.
+    if: vars.PYPI_TRUSTED_PUBLISH == 'true' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/lyranim/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pypi-candidate
+          path: dist-py
+      - name: Verify the tested archives are unchanged
+        run: |
+          cd dist-py
+          sha256sum --check --strict SHA256SUMS
+          rm SHA256SUMS
+          ls -l
+      # TODO(maintainer): pin this action to a full commit SHA like the others.
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-py/
+          print-hash: true
