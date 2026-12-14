@@ -125,6 +125,35 @@ class Payloads(TestCase):
             self.assertIn('src="https://parvardi.github.io/lyranim/lyranim-autoload.global.js"', srcdoc)
 
 
+import math
+
+
+def _tape_diff(a, b, path="$"):
+    if type(a) is not type(b):
+        return f"{path}: {a!r} != {b!r}"
+    if isinstance(a, float):
+        if a == b or (math.isfinite(a) and math.isfinite(b) and math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)):
+            return None
+        return f"{path}: {a!r} != {b!r}"
+    if isinstance(a, dict):
+        if a.keys() != b.keys():
+            return f"{path}: keys {sorted(a.keys())} != {sorted(b.keys())}"
+        for k in a:
+            d = _tape_diff(a[k], b[k], f"{path}.{k}")
+            if d is not None:
+                return d
+        return None
+    if isinstance(a, list):
+        if len(a) != len(b):
+            return f"{path}: len {len(a)} != {len(b)}"
+        for i, (x, y) in enumerate(zip(a, b)):
+            d = _tape_diff(x, y, f"{path}[{i}]")
+            if d is not None:
+                return d
+        return None
+    return None if a == b else f"{path}: {a!r} != {b!r}"
+
+
 class Reproducible(TestCase):
     """Re-run each notebook's own code (repository examples, not user input)."""
 
@@ -144,7 +173,9 @@ class Reproducible(TestCase):
                 stored = [o for o in outputs(load(path)) if TAPE in o.get("data", {})][0]["data"][TAPE]
                 fresh = scene.to_dict()
                 if fresh != stored:  # report one path; a full diff of large tapes is quadratic
-                    self.fail(f"{path.name} is stale at {first_difference(fresh, stored)}: run build_notebooks.py")
+                    diff = _tape_diff(fresh, stored)
+                    if diff is not None:
+                        self.fail(f"{path.name} is stale at {diff}: run build_notebooks.py")
         finally:
             os.chdir(old)
             sys.path.remove(str(BOOKS))
@@ -156,3 +187,8 @@ class Reproducible(TestCase):
         finally:
             sys.path.remove(str(BOOKS))
         self.assertEqual(sorted(f"{slug}.ipynb" for slug, _, _ in build_notebooks.NOTEBOOKS), [p.name for p in NOTEBOOKS])
+
+    def test_tape_diff_tolerates_only_sub_nanopixel_libm_drift(self):
+        self.assertIsNone(_tape_diff({"p": [[10.0, 400.57669198066253]]}, {"p": [[10.0, 400.5766919806626]]}))
+        self.assertIsNotNone(_tape_diff({"p": [[10.0, 400.57669]]}, {"p": [[10.0, 400.57671]]}))
+        self.assertIsNotNone(_tape_diff({"ok": True}, {"ok": 1}))
