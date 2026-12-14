@@ -60,6 +60,12 @@ The [live-edit benchmark](../scripts/benchmark-web.mjs) changes text inside the 
 
 These are local measurements on the release build. Device load, source size, worker startup and the number of mathematical objects affect timing. Scene changes load complete lessons and are measured separately by the route check.
 
+## Notebook follow-up
+
+After publication I executed the unmodified [release notebook](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim.ipynb) in an isolated Jupyter kernel with its own wheel install. The equations passed their bounds checks, but a separate screenshot of both outputs showed part of the playback bar below the fold in a 944 × 560 cell. The [hosted autoloader](https://parvardi.github.io/lyranim/lyranim-autoload.global.js) now reserves space for the controls and fits the picture into the remaining height in single-player notebook frames. This keeps the original logical coordinates.
+
+I checked the same two cell outputs across nine resizes in Chromium, WebKit and Firefox. All 54 measurements kept the controls visible, the 16:9 aspect ratio intact and the board within one CSS pixel of its intended dimensions. The [route check](../scripts/check-web.mjs) also measures each notebook output after five width changes. For offline use the [Python guide](../python/README.md) describes both the hosted script and the original versioned archive.
+
 ## Reproduce
 
 ```sh

@@ -122,10 +122,14 @@ await Promise.all([
 ])
 // Both one-file browser releases include KaTeX, scoped styles and WOFF2.
 // The ESM tarball reuses the user's installed KaTeX instead.
+const bootstrap = await transform(await readFile("scripts/autoload.mjs", "utf8"), {
+  format: "iife",
+  target: "es2022",
+  minify: true,
+})
 await writeFile(
   "dist/lyranim-autoload.global.js",
-  (await readFile("dist/lyranim-embed.global.js", "utf8")) +
-    '\nif(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>Lyranim.autoload(),{once:true});else Lyranim.autoload();\n',
+  (await readFile("dist/lyranim-embed.global.js", "utf8")) + "\n" + bootstrap.code,
 )
 for (const [file, wrapper] of wrappers) {
   await writeFile(file, wrapper)

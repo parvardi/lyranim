@@ -439,10 +439,11 @@ async function embeds(page, url, context, report) {
     "from lyranim import Scene,from_manim",
     "from pathlib import Path",
     "s=Scene('Lesson').tex('x+x',name='x').match('x','2x',duration=1).wait(1)",
+    "m=from_manim(Path('examples/distribute.py'))",
+    "for clip in (s,m): print(clip.html(script=Path('dist/lyranim-embed.global.js')))",
     remote
-      ? "print(s._repr_html_())"
-      : "print(s.html(script=Path('dist/lyranim-embed.global.js')))",
-    "print(from_manim(Path('examples/distribute.py')).html(script=Path('dist/lyranim-embed.global.js')))",
+      ? "for clip in (s,m): print(clip._repr_html_())"
+      : "for clip in (s,m): print(clip.html(script=Path('dist/lyranim-autoload.global.js')))",
   ].join("\n")
   const proc = spawnSync("python3", ["-c", code], {
     encoding: "utf8",
@@ -450,15 +451,57 @@ async function embeds(page, url, context, report) {
     env: { ...process.env, PYTHONPATH: resolve("python"), PYTHONDONTWRITEBYTECODE: "1" },
   })
   assert.equal(proc.status, 0, proc.stderr)
+  await demo.setViewportSize({ width: 768, height: 2320 })
   await demo.setContent(proc.stdout)
-  assert.equal(demo.frames().length, 3)
-  for (const frame of demo.frames().slice(1)) {
+  const outputs = demo.frames().slice(1)
+  assert.equal(outputs.length, 4)
+  for (const frame of outputs) {
     const display = await playerReady(frame.locator("lyranim-player"))
     assert.ok(display.tape.duration > 0)
     assert.ok(await frame.locator(".ly-type[data-latex]").count())
   }
+  // A clean math audit does not catch a toolbar below the iframe's fold.
+  // Reuse the same two notebook cells so resize handling is also exercised.
+  let fits = 0
+  for (const width of [1440, 768, 375, 320, 960]) {
+    await demo.setViewportSize({ width, height: 2320 })
+    for (const frame of outputs.slice(2)) {
+      const result = await frame.evaluate(async () => {
+        await document.fonts.ready
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const root = document.querySelector("lyranim-player").shadowRoot
+        const rect = (s) => root.querySelector(s).getBoundingClientRect()
+        const aperture = rect(".ly-viewport")
+        const controls = rect(".ly-controls")
+        const board = rect(".ly-frame")
+        return {
+          overflow:
+            document.documentElement.scrollHeight > innerHeight ||
+            document.documentElement.scrollWidth > innerWidth,
+          overlap: aperture.bottom > controls.top + 0.5,
+          clipped:
+            controls.bottom > innerHeight + 0.5 ||
+            controls.left < 0 ||
+            controls.right > innerWidth ||
+            board.top < -0.5 ||
+            board.left < -0.5 ||
+            board.right > innerWidth + 0.5 ||
+            board.bottom > controls.top + 0.5,
+          scaleError: Math.abs(
+            board.width - Math.min(innerWidth, ((innerHeight - controls.height) * 16) / 9),
+          ),
+        }
+      })
+      assert.ok(
+        !result.overflow && !result.overlap && !result.clipped && result.scaleError <= 1,
+        "Notebook at " + width + " px " + JSON.stringify(result),
+      )
+      fits++
+    }
+  }
   await demo.close()
   report.notebooks = 2
+  report.notebookLayouts = fits
   const gallery = await page.goto(url + "manuscript/")
   assert.equal(gallery.status(), 200)
   await page.waitForFunction(
