@@ -75,6 +75,12 @@ import {extractFigures} from 'lyranim/tikz'
 import {autoload,encodeScene,decodeScene,type SceneView} from 'lyranim/web'
 import {cue,syncNarration,legacyWords,wordOffsets,parseWebVTT} from 'lyranim'
 import {morphComponents} from 'lyranim/morph'
+import {LYRANIM_CAPABILITIES,capabilityExports,type LyranimCapabilities} from 'lyranim/capabilities'
+import manifest from 'lyranim/capabilities.json' with {type:'json'}
+const caps:LyranimCapabilities=LYRANIM_CAPABILITIES
+const schema:1=caps.schemaVersion
+const tools:string[]=caps.mcpToolSchemas.map((x)=>x.name).concat(Object.keys(capabilityExports()))
+if(manifest.schemaVersion!==schema||!tools.length)throw Error("Capability manifest mismatch")
 const center:XY=[480,270]
 const c:Circle=circle(center,120)
 const t:LyranimTapeV1=scene("Distribution",function*(){
@@ -132,7 +138,10 @@ const p:Promise<Player>=el.ready
       "for(const [spec,names] of Object.entries(" +
       JSON.stringify(contracts) +
       ")){const entry=await import(spec);for(const key of names){assert.ok(Object.hasOwn(entry,key),spec+key);if(spec!=='lyranim/showcase'&&spec!=='lyranim/react')assert.equal(entry[key],root[key])}}" +
-      'assert.match(import.meta.resolve("lyranim/style.css"),/style\\.css$/);assert.equal((await import("lyranim/dist/adapters/lyran-ai-v6")).adaptTape,root.adaptTape);await import("lyranim/element");await import("lyranim/react")',
+      'assert.match(import.meta.resolve("lyranim/style.css"),/style\\.css$/);const caps=await import("lyranim/capabilities");const {default:json}=await import("lyranim/capabilities.json",{with:{type:"json"}});assert.deepEqual(caps.LYRANIM_CAPABILITIES,json);assert.equal(json.engineVersion,' +
+      JSON.stringify(meta.version) +
+      ");" +
+      'assert.equal((await import("lyranim/dist/adapters/lyran-ai-v6")).adaptTape,root.adaptTape);await import("lyranim/element");await import("lyranim/react")',
   ])
   const exe = join(dir, "node_modules/.bin/lyranim")
   assert.match(command(exe, ["--help"]), /lyranim studio/)

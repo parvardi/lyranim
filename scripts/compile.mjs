@@ -6,6 +6,7 @@ import { chmod, readFile, writeFile, copyFile } from "node:fs/promises"
 import { globSync } from "node:fs"
 import * as api from "../dist/index.js"
 import { embedStyles, notices } from "./standalone.mjs"
+import meta from "../package.json" with { type: "json" }
 
 // tsc emits declarations and the readable module graph. Re-export each
 // public subpath from one bundled runtime, keeping constructors identical.
@@ -16,7 +17,8 @@ const files = [
   ...["author", "tape", "math", "models", "easing", "element"].map((x) => "dist/" + x + ".js"),
 ]
 for (const file of files) {
-  if (file === "dist/showcase/index.js") continue
+  // The showcase and the capability manifest are standalone modules.
+  if (file === "dist/showcase/index.js" || file === "dist/capabilities/index.js") continue
   const mod = await import("../" + file)
   const keys = Object.keys(mod)
   for (const key of keys)
@@ -31,6 +33,8 @@ const config = {
   format: "esm",
   target: "es2022",
   legalComments: "none",
+  // The capability manifest reports the engine version of this build.
+  define: { __LYRANIM_VERSION__: JSON.stringify(meta.version) },
 }
 async function esm(entry, output, options) {
   const { outputFiles } = await build({
@@ -91,11 +95,33 @@ async function cli() {
     platform: "node",
     target: "node22",
     external: ["../dist/index.js", "../dist/showcase/index.js", "playwright", "katex"],
-    define: { PACKED_STUDIO: "true" },
+    define: { ...config.define, PACKED_STUDIO: "true" },
   })
   await chmod("dist/cli.js", 0o755)
   await copyFile("python/lyranim/_manim.py", "dist/manim.py")
 }
+// Serialize the capability catalogue as JSON and as a dependency-free ESM
+// module holding the identical text. npm orders files by extension and
+// basename, so manifest.js directly precedes capabilities.json in the
+// tarball and the second copy costs almost nothing after compression.
+const manifest = await import("../dist/capabilities/index.js")
+const capabilities = JSON.stringify({
+  ...manifest.LYRANIM_CAPABILITIES,
+  engineVersion: meta.version,
+})
+const helper = (await minify("export " + manifest.capabilityExports, { module: true, ecma: 2022 }))
+  .code
+await writeFile("dist/capabilities.json", capabilities + "\n")
+await writeFile(
+  "dist/capabilities/manifest.js",
+  "export const LYRANIM_CAPABILITIES=" + capabilities + ";\n" + helper + "\n",
+)
+for (const ext of [".js", ".mjs"])
+  await writeFile(
+    "dist/capabilities/index" + ext,
+    'export{LYRANIM_CAPABILITIES,capabilityExports}from"./manifest.js";\n',
+  )
+await copyFile("dist/capabilities/index.d.ts", "dist/capabilities/index.d.mts")
 // Ship one stylesheet for ESM users, Studio and the embedded player.
 // Preserve the authored rules, including their cascade order.
 const css = await transform(await readFile("src/player/style.css", "utf8"), {

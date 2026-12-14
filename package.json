@@ -36,6 +36,8 @@
     "dist/tape.mjs",
     "dist/*/index.mjs",
     "dist/adapters/lyran-ai-v6.js",
+    "dist/capabilities/manifest.js",
+    "dist/capabilities.json",
     "dist/style.css",
     "dist/manim.py",
     "licenses/KaTeX-FONTS.txt"
@@ -44,6 +46,8 @@
     ".": "./dist/index.js",
     "./style.css": "./dist/style.css",
     "./adapters/*": "./dist/adapters/*.js",
+    "./capabilities": "./dist/capabilities/index.mjs",
+    "./capabilities.json": "./dist/capabilities.json",
     "./*": "./dist/*/index.mjs",
     "./showcase": "./dist/showcase/index.js",
     "./math": "./dist/math.mjs",
