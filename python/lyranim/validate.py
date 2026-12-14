@@ -146,7 +146,9 @@ def _resolve(color: Any, where: str) -> None:
 def _timing(c: Any, where: str) -> None:
     if not isinstance(c, dict):
         raise TapeError("Invalid timing", where)
-    start, duration, ease = c.get("start"), c.get("duration"), c.get("ease")
+    start: Any = c.get("start")
+    duration: Any = c.get("duration")
+    ease: Any = c.get("ease")
     if not (_num(start) and _num(duration) and start >= 0 and duration >= 0):
         raise TapeError("Invalid timing", where)
     if ease is not None:
@@ -183,7 +185,7 @@ def _geometry(p: Any) -> bool:
 
 
 def _structure(m: Mapping[str, Any], where: str) -> None:
-    s = m.get("structure")
+    s: Any = m.get("structure")
     atoms = s.get("atoms") if isinstance(s, dict) else None
     bonds = s.get("bonds") if isinstance(s, dict) else None
     if (
@@ -371,7 +373,7 @@ def _model(m: Any, where: str) -> None:
         ):
             raise TapeError("Expected three vertices", where)
     elif t == "sums":
-        d = m.get("domain")
+        d: Any = m.get("domain")
         if (
             m.get("curve") not in ("bell", "sine", "square")
             or m.get("method") not in ("left", "right", "midpoint", "trapezoid", "lower", "upper")
@@ -439,7 +441,7 @@ ODE_SYSTEMS = ("lorenz", "pendulum", "lotkaVolterra", "vanDerPol")
 
 
 def _ode(m: Mapping[str, Any], where: str) -> None:
-    f = m.get("system")
+    f: Any = m.get("system")
     dim = 3 if f == "lorenz" else 2
     if isinstance(f, str):
         ok = f in ODE_SYSTEMS
@@ -460,7 +462,9 @@ def _ode(m: Mapping[str, Any], where: str) -> None:
         )
     if not ok:
         raise TapeError("Invalid differential system", where)
-    init, params, samples = m.get("initial"), m.get("parameters"), m.get("samples")
+    init: Any = m.get("initial")
+    params: Any = m.get("parameters")
+    samples: Any = m.get("samples")
     if (
         not isinstance(init, list)
         or len(init) != dim
@@ -473,7 +477,7 @@ def _ode(m: Mapping[str, Any], where: str) -> None:
         or (samples is not None and not (type(samples) is int and 0 < samples < 50000))
     ):
         raise TapeError("Invalid trajectory", where)
-    bounds = m.get("bounds") or (None if isinstance(f, str) else f["bounds"])
+    bounds: Any = m.get("bounds") or (None if isinstance(f, str) else f["bounds"])
     if bounds and not _inside((init[0], init[dim - 1]), bounds):
         raise TapeError("Initial state outside phase window", where)
     if (

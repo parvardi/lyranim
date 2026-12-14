@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Dict, Iterable, List, Optional, Sequence, TypedDict
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, TypedDict
 
 __all__ = ["NarrationWord", "word_offsets", "parse_webvtt", "to_webvtt", "timestamp"]
 
@@ -113,7 +113,7 @@ def parse_webvtt(source: str) -> List[NarrationWord]:
         if not start < end:
             raise ValueError("Empty or reversed WebVTT cue")
         found = marker.match(name.strip())
-        state = {"from": start, "cue": found.group(1) if found else None}
+        state: Dict[str, Any] = {"from": start, "cue": found.group(1) if found else None}
         body = " ".join(lines).strip()
         m = marker.match(body)
         if m:
@@ -153,7 +153,7 @@ def parse_webvtt(source: str) -> List[NarrationWord]:
     return _validate(out)
 
 
-def to_webvtt(segments: Iterable[Dict[str, object]]) -> str:
+def to_webvtt(segments: Iterable[Mapping[str, Any]]) -> str:
     """Write narration segments as WebVTT.
 
     Each segment has ``text``, ``start`` and ``end`` (seconds), an optional
@@ -164,7 +164,7 @@ def to_webvtt(segments: Iterable[Dict[str, object]]) -> str:
     lines = ["WEBVTT", ""]
     last = 0.0
     for seg in segments:
-        text, start, end = str(seg["text"]), float(seg["start"]), float(seg["end"])  # type: ignore[arg-type]
+        text, start, end = str(seg["text"]), float(seg["start"]), float(seg["end"])
         words = text.split()
         if not words:
             raise ValueError("Empty narration segment")
@@ -178,7 +178,7 @@ def to_webvtt(segments: Iterable[Dict[str, object]]) -> str:
         lines.append(f"{timestamp(start)} --> {timestamp(end)}")
         starts = seg.get("words")
         if starts:
-            starts = [float(s) for s in starts]  # type: ignore[union-attr]
+            starts = [float(s) for s in starts]
             if len(starts) != len(words):
                 raise ValueError("Expected one offset per word")
             ms = [round(s * 1000) for s in starts]

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import copy
 import math
-from typing import Any, Dict, List, Optional, Sequence, TypedDict, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, TypedDict, Union
 
 from .geometry import cubic_path
 
@@ -75,11 +75,11 @@ def _times(times: Sequence[float]) -> None:
             raise ValueError("Proof steps must have increasing nonnegative times")
 
 
-def _anchor(s: Dict[str, Any]) -> Dict[str, Any]:
+def _anchor(s: Mapping[str, Any]) -> Dict[str, Any]:
     return {k: copy.deepcopy(s[k]) for k in ("reason", "sourceSpan") if s.get(k) is not None}
 
 
-def _span(s: Dict[str, Any]) -> Dict[str, Any]:
+def _span(s: Mapping[str, Any]) -> Dict[str, Any]:
     return {"sourceSpan": dict(s["sourceSpan"])} if s.get("sourceSpan") is not None else {}
 
 
@@ -151,7 +151,7 @@ def ProofGoalCard(states: Sequence[GoalState], **options: Any) -> List[Primitive
     ``solved_text``. Each state needs ``at`` (seconds), ``tactic`` and
     ``goal`` (``None`` once solved).
     """
-    states = [dict(s) for s in states]
+    states: List[Dict[str, Any]] = [dict(s) for s in states]  # type: ignore[no-redef]
     _times([s["at"] for s in states])
     x, y, w, size, h, duration = _panel(options, 80, 80, 400)
     rows = [
@@ -282,7 +282,7 @@ def ProofGoalCard(states: Sequence[GoalState], **options: Any) -> List[Primitive
             )
             out.append(current)
         else:
-            prev = "\\vdash\\; " + states[i - 1]["goal"]
+            prev = "\\vdash\\; " + str(states[i - 1]["goal"])  # non-None: a card is open
             if prev != value or s.get("sourceSpan"):
                 effect = {
                     "kind": "match",
@@ -309,7 +309,7 @@ def CalcChainBoard(initial: str, steps: Sequence[CalculationStep], **options: An
     Options: ``at``, ``width``, ``size``, ``line_height``, ``duration``,
     ``start``, plus an optional ``reason``/``sourceSpan`` for the first line.
     """
-    steps = [dict(s) for s in steps]
+    steps: List[Dict[str, Any]] = [dict(s) for s in steps]  # type: ignore[no-redef]
     _times([s["at"] for s in steps])
     x, y, w, size, h, duration = _panel(options, 60, 105, 510)
     start = options.get("start", 0)
@@ -372,7 +372,7 @@ def CalcChainBoard(initial: str, steps: Sequence[CalculationStep], **options: An
     return out
 
 
-def CaseSplitTree(root: CaseNode, **options: Any) -> List[Primitive]:
+def CaseSplitTree(root: Union[CaseNode, Mapping[str, Any]], **options: Any) -> List[Primitive]:
     """A case analysis tree with docked arrows; closed branches turn emerald."""
     x, y, width, size, line_height, duration = _panel(options, 60, 100, 840)
     key_root = options.get("id", "case" + str(abs(round(x * 10000 + y))))
@@ -382,7 +382,7 @@ def CaseSplitTree(root: CaseNode, **options: Any) -> List[Primitive]:
     weights: Dict[int, int] = {}
     total = 0
 
-    def visit(node: Dict[str, Any], depth: int = 0) -> int:
+    def visit(node: Mapping[str, Any], depth: int = 0) -> int:
         nonlocal total
         total += 1
         if total > 512 or depth > 32 or not node["tex"].strip():
@@ -391,8 +391,8 @@ def CaseSplitTree(root: CaseNode, **options: Any) -> List[Primitive]:
         weights[id(node)] = n
         return n
 
-    root = copy.deepcopy(dict(root))
-    unit = width / visit(root)
+    tree: Dict[str, Any] = copy.deepcopy(dict(root))
+    unit = width / visit(tree)
     out: List[Primitive] = []
     serial = 0
 
@@ -427,12 +427,12 @@ def CaseSplitTree(root: CaseNode, **options: Any) -> List[Primitive]:
             draw(child, left, depth + 1, label, begin)
             left += unit * weights[id(child)]
 
-    draw(root, x, 0)
+    draw(tree, x, 0)
     return out
 
 
 def InductionTree(theorem: CaseNode, base: CaseNode, step: CaseNode, hypothesis: Optional[CaseNode] = None, **options):
-    step = dict(step)
+    branch: Dict[str, Any] = dict(step)
     if hypothesis is not None:
-        step["children"] = [hypothesis, *(step.get("children") or [])]
-    return CaseSplitTree({**theorem, "children": [base, step]}, **options)
+        branch["children"] = [hypothesis, *(branch.get("children") or [])]
+    return CaseSplitTree({**theorem, "children": [base, branch]}, **options)

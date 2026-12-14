@@ -12,6 +12,7 @@ from unittest import TestCase
 
 from lyranim import decode_scene, from_manim, validate_tape
 from lyranim.cli import main as cli
+from lyranim import _manim as _manim_module
 from lyranim.manim import translate
 
 from .helpers import ROOT, items, program
@@ -397,7 +398,7 @@ class CommandLine(TestCase):
 
     def test_npm_stdin_contract(self):
         proc = subprocess.run(
-            [sys.executable, "-I", str(ROOT / "python" / "lyranim" / "_manim.py")],
+            [sys.executable, "-I", str(Path(_manim_module.__file__))],
             input=(ROOT / "examples" / "distribute.py").read_text(),
             capture_output=True,
             text=True,

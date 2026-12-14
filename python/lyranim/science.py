@@ -12,7 +12,7 @@ from __future__ import annotations
 import bisect
 import math
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from ._num import total
 
@@ -156,7 +156,8 @@ def rk45(
         or not 0 < max_steps <= 1000000
     ):
         raise ValueError("Invalid RK45 controls")
-    times, states, steps = [start], [y], []
+    times, states = [start], [y]
+    steps: List[_Step] = []
     t, size = start, _clamp(initial_step, min_step, max_step)
     rejected = evaluations = 0
     stopped = retry = False
@@ -325,7 +326,7 @@ def fractional_to_cartesian(basis: Sequence[Sequence[float]], f: Sequence[float]
 
 def crystal_structure(
     basis: Sequence[Sequence[float]],
-    sites: Sequence[Dict[str, object]],
+    sites: Sequence[Mapping[str, Any]],
     bonds: Sequence[Tuple[int, int]] = (),
     *,
     name: Optional[str] = None,
@@ -338,7 +339,7 @@ def crystal_structure(
     """
     atoms = []
     for s in sites:
-        frac = [float(v) for v in s["fractional"]]  # type: ignore[index]
+        frac = [float(v) for v in s["fractional"]]
         atom: Dict[str, object] = {
             "element": s["element"],
             "position": fractional_to_cartesian(basis, frac),

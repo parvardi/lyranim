@@ -284,7 +284,7 @@ notebook(
         scene.morph("contour", [shifted], duration=2.5)
         scene.indicate("pole").indicate("zero")
         scene.narrate("Each crossing leaves a residue behind.", 2.0, cue="residues")
-        scene.tex(r"\\operatorname{Res}_{s=1}=x,\\quad \\operatorname{Res}_{s=0}=\\zeta(0)=-\\tfrac12", at=(800, 250), size=22, name="res")
+        scene.tex(r"\\operatorname{Res}_{s=1}=x,\\quad \\operatorname{Res}_{s=0}=\\zeta(0)=-\\tfrac12", at=(800, 205), size=22, name="res")
         scene.tex(r"\\lfloor x\\rfloor = x-\\tfrac12+\\frac{1}{2\\pi i}\\int_{\\mathcal C'}\\zeta(s)\\frac{x^s}{s}\\,ds", at=(800, 380), size=22, color="amber", name="result")
         scene.validate()
         print(scene.to_webvtt())

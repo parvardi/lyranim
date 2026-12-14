@@ -337,7 +337,7 @@ class _Picture:
         self.lines.append(f"  \\node[{', '.join(opts)}] at {_coord([x + dx, y + dy])} {{{body}}};")
 
 
-def _redraw_frame(item: Mapping[str, Any], t: float) -> List[Mapping[str, Any]]:
+def _redraw_frame(item: Mapping[str, Any], t: float) -> Sequence[Mapping[str, Any]]:
     frames = item["frames"]
     k = _clamp(_progress(t, item["timing"]))
     index = (len(frames) - 1) * k

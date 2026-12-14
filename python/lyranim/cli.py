@@ -27,11 +27,12 @@ def _load(path: str) -> dict:
     return validate_tape(data)
 
 
-def _write(path: Optional[str], text: str) -> None:
-    if path in (None, "-"):
+def _write(path: Optional[str], text: str) -> int:
+    if path is None or path == "-":
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
     else:
         Path(path).write_text(text, encoding="utf-8")
+    return EXIT_OK
 
 
 def _script(value: Optional[str]):
@@ -117,26 +118,26 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--time", type=float)
     p.add_argument("--mode", choices=["cinema", "classroom"])
     p.add_argument("--base", default=STUDIO_URL)
-    p.set_defaults(run=lambda a: _write(None, studio_url(_load(a.file), base=a.base, **{k: v for k, v in (("time", a.time), ("mode", a.mode)) if v is not None})) or EXIT_OK)
+    p.set_defaults(run=lambda a: _write(None, studio_url(_load(a.file), base=a.base, **{k: v for k, v in (("time", a.time), ("mode", a.mode)) if v is not None})))
 
     p = sub.add_parser("tikz", help="export one frame as a standalone TikZ document")
     p.add_argument("file")
     p.add_argument("-o", "--out")
     p.add_argument("--time", type=float)
     p.add_argument("--theme", choices=["obsidian-cinema", "warm-monograph"])
-    p.set_defaults(run=lambda a: _write(a.out, to_tikz(_load(a.file), a.time, theme=a.theme)) or EXIT_OK)
+    p.set_defaults(run=lambda a: _write(a.out, to_tikz(_load(a.file), a.time, theme=a.theme)))
 
     p = sub.add_parser("html", help="export a standalone .html page")
     p.add_argument("file")
     p.add_argument("-o", "--out")
     p.add_argument("--mode", default="cinema", choices=["cinema", "classroom", "scroll"])
     p.add_argument("--script")
-    p.set_defaults(run=lambda a: _write(a.out, standalone_html(_load(a.file), mode=a.mode, script=_script(a.script))) or EXIT_OK)
+    p.set_defaults(run=lambda a: _write(a.out, standalone_html(_load(a.file), mode=a.mode, script=_script(a.script))))
 
     p = sub.add_parser("vtt", help="export the narration stored in a tape as WebVTT")
     p.add_argument("file")
     p.add_argument("-o", "--out")
-    p.set_defaults(run=lambda a: _write(a.out, to_webvtt(_load(a.file).get("metadata", {}).get("narration", []))) or EXIT_OK)
+    p.set_defaults(run=lambda a: _write(a.out, to_webvtt(_load(a.file).get("metadata", {}).get("narration", []))))
 
     args = parser.parse_args(argv)
     try:
