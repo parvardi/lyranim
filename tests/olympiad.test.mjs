@@ -411,7 +411,8 @@ Upper.
 })
 
 test("Manuscript • context and camera scans stay linear on adversarial input", () => {
-  const pictures = "\\tdplotsetmaincoords{70}{110}\\begin{tikzpicture}\\draw (0,0)--(1,0);\\end{tikzpicture}\n"
+  const pictures =
+    "\\tdplotsetmaincoords{70}{110}\\begin{tikzpicture}\\draw (0,0)--(1,0);\\end{tikzpicture}\n"
   const doc =
     "\\begin{document}\n" +
     "\\begin{problem}[".repeat(60000) +

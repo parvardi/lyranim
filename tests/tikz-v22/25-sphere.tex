@@ -1,0 +1,16 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{calc,intersections,quotes,decorations.pathreplacing,arrows.meta}
+% @points O N E
+\begin{document}
+\tdplotsetmaincoords{70}{110}
+% @title Equator and a meridian of a sphere
+\begin{tikzpicture}[tdplot_main_coords]
+  \coordinate (O) at (0,0,0); \coordinate (N) at (0,0,2); \coordinate (E) at (2,0,0);
+  \draw[thick] (O) circle (2);
+  \tdplotsetrotatedcoords{0}{90}{0}
+  \draw[blue, tdplot_rotated_coords] (0,0,0) circle (2);
+  \draw[->] (O) -- (N); \draw[->] (O) -- (E);
+  \node[above] at (N) {$N$};
+\end{tikzpicture}
+\end{document}

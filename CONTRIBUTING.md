@@ -25,6 +25,8 @@ npm run build
 npm test
 npm run test:python
 npm run check:manuscript
+npm run check:tikz-v22
+npm run verify:downstream
 npm run check:web
 npm run review:site -- local
 npm run benchmark:web

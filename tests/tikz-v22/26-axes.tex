@@ -1,0 +1,14 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{calc,intersections,quotes,decorations.pathreplacing,arrows.meta}
+% @points O X Y Z
+\begin{document}
+\tdplotsetmaincoords{60}{120}
+% @title Right-handed axes with Stealth tips
+\begin{tikzpicture}[tdplot_main_coords]
+  \coordinate (O) at (0,0,0); \coordinate (X) at (3,0,0); \coordinate (Y) at (0,3,0); \coordinate (Z) at (0,0,3);
+  \draw[-{Stealth}] (O) -- (X) node[anchor=north east] {$x$};
+  \draw[-{Stealth}] (O) -- (Y) node[anchor=north west] {$y$};
+  \draw[-{Stealth}] (O) -- (Z) node[anchor=south] {$z$};
+\end{tikzpicture}
+\end{document}

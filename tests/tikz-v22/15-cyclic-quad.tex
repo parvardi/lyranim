@@ -1,0 +1,14 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points A B C D X
+\begin{document}
+% @title A cyclic quadrilateral and its diagonals
+\begin{tikzpicture}
+  \coordinate (A) at (20:2.5); \coordinate (B) at (100:2.5); \coordinate (C) at (200:2.5); \coordinate (D) at (290:2.5);
+  \coordinate (X) at (intersection of A--C and B--D);
+  \draw (0,0) circle (2.5); \draw[thick] (A) -- (B) -- (C) -- (D) -- cycle;
+  \draw[blue] (A) -- (C) (B) -- (D);
+  \fill (X) circle (1.5pt) node[below=3pt] {$X$};
+  \node[right] at (A) {$A$}; \node[above] at (B) {$B$}; \node[left] at (C) {$C$}; \node[below] at (D) {$D$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,15 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points O P T S
+\begin{document}
+% @title Tangents from an external point
+\begin{tikzpicture}
+  \coordinate (O) at (0,0); \coordinate (P) at (5,0);
+  \path[name path=k] (O) circle (2); \path[name path=t] (2.5,0) circle (2.5);
+  \draw (O) circle (2); \draw[dashed, gray] (2.5,0) circle (2.5);
+  \path[name intersections={of=k and t,sort by=k,by={T,S}}];
+  \draw[thick] (P) -- ($(P)!1.25!(T)$) (P) -- ($(P)!1.25!(S)$);
+  \draw (O) -- (T); \draw (O) -- (S);
+  \foreach \p/\q in {O/left,P/right,T/above,S/below} \fill (\p) circle (1.5pt) node[\q] {$\p$};
+\end{tikzpicture}
+\end{document}

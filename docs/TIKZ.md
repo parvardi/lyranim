@@ -64,6 +64,16 @@ The compiler reads these additions:
 - `decoration={brace,mirror,raise=4pt}` for under and over braces.
 - `quotes` labels on `to` and `edge`: `to["$a$"]`, `'` or `swap`, `pos=`, `near start` and `near end`. Labels sit on the left of the direction of travel, as with TikZ's default `auto`.
 
+Options on `\coordinate[...]` behave like node options, as PGF applies them. The `at` point is read in the enclosing frame. Shifts are then applied in unscaled canvas units, so `xshift=1cm` is one centimetre even inside `scale=1.5`. A named `shift`, including the tikz-3dplot rotated origin, is absolute. Rotations and `x=`, `y=` and `z=` vectors in those options do not move the point. Put a frame style on a scope or a path, as in `\path[tdplot_rotated_coords] (1,1,0) coordinate (P);`.
+
+`npm run check:tikz-v22` runs the corpus in [`tests/tikz-v22`](../tests/tikz-v22): 35 olympiad, 3D and manuscript pictures. For every fixture it:
+
+- compares the named points listed in `% @points` with `\pgfpointanchor` from pdfLaTeX, allowing 0.03 mm,
+- audits the live tape in Chromium in both themes, requiring no label overlap, clipping or KaTeX failure and WCAG AA contrast,
+- exports the final frame in both themes, compiles each export with pdfLaTeX and re-imports it with the same formulas.
+
+The measured PGF coordinates are stored in `tests/tikz-v22/native.json`, kept apart from the compiler's model, so `npm test` checks them without TeX. Use `-- --update` after adding a fixture.
+
 The constructive helpers in `lyranim/geometry` cover `olympiadTriangle` (G, O, H, I, N and the symmedian point K with the three circles), `symmedianPoint`, `radicalCenter`, `circleInversion` for points, circles and lines, `cyclicPolygon`, `projectToCircle`, `power` and `dragVertex`. `dragVertex` keeps a dragged vertex on its circle in cyclic order, or rejects a move that would make the polygon degenerate or non-convex. `olympiadLabels` places point labels away from the centroid of the configuration, clear of each other, of every point marker and of the supplied ink. All of them are listed in `lyranim/capabilities` under `geometryModes`.
 
 ## Reuse a construction in another coordinate system

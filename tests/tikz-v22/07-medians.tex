@@ -1,0 +1,15 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points A B C G Ma Mb Mc
+\begin{document}
+% @title Medians and the centroid
+\begin{tikzpicture}
+  \coordinate (A) at (0.5,3); \coordinate (B) at (-2,-1); \coordinate (C) at (3.5,-0.5);
+  \coordinate (G) at (barycentric cs:A=1,B=1,C=1);
+  \coordinate (Ma) at ($(B)!.5!(C)$); \coordinate (Mb) at ($(C)!.5!(A)$); \coordinate (Mc) at ($(A)!.5!(B)$);
+  \draw[thick] (A) -- (B) -- (C) -- cycle;
+  \draw[blue] (A) -- (Ma) (B) -- (Mb) (C) -- (Mc);
+  \fill (G) circle (1.5pt) node[below=4pt] {$G$};
+  \node[above] at (A) {$A$}; \node[below left] at (B) {$B$}; \node[below right] at (C) {$C$};
+\end{tikzpicture}
+\end{document}

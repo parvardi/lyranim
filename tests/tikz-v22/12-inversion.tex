@@ -1,0 +1,12 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points O P Q
+\begin{document}
+% @title Inversion in a circle
+\begin{tikzpicture}
+  \coordinate (O) at (0,0); \coordinate (P) at (4,0); \coordinate (Q) at ($(O)!.25!(P)$);
+  \draw[thick] (O) circle (2); \draw[->] (O) -- (P);
+  \foreach \p/\q in {O/below,P/below,Q/below} \fill (\p) circle (1.5pt) node[\q] {$\p$};
+  \node[above] at (Q) {$P'$};
+\end{tikzpicture}
+\end{document}

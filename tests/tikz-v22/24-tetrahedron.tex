@@ -1,0 +1,15 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{calc,intersections,quotes,decorations.pathreplacing,arrows.meta}
+% @points A B C D G
+\begin{document}
+\tdplotsetmaincoords{65}{125}
+% @title A tetrahedron and its centroid
+\begin{tikzpicture}[tdplot_main_coords, scale=2]
+  \coordinate (A) at (0,0,0); \coordinate (B) at (2,0,0); \coordinate (C) at (1,1.7,0); \coordinate (D) at (1,0.6,1.6);
+  \coordinate (G) at (barycentric cs:A=1,B=1,C=1,D=1);
+  \draw[thick] (A) -- (B) -- (D) -- cycle (B) -- (C) -- (D); \draw[dashed] (A) -- (C);
+  \fill[red] (G) circle (1.2pt) node[right] {$G$};
+  \node[left] at (A) {$A$}; \node[right] at (B) {$B$}; \node[right] at (C) {$C$}; \node[above] at (D) {$D$};
+\end{tikzpicture}
+\end{document}

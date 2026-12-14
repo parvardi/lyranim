@@ -1,0 +1,13 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points P0 P1 P2 P3 P4 X
+\begin{document}
+% @title A regular pentagon and its star
+\begin{tikzpicture}
+  \foreach \i in {0,...,4} \coordinate (P\i) at (90+72*\i:2.4);
+  \draw[thick] (P0) -- (P1) -- (P2) -- (P3) -- (P4) -- cycle;
+  \draw[violet] (P0) -- (P2) -- (P4) -- (P1) -- (P3) -- cycle;
+  \coordinate (X) at (intersection of P0--P2 and P1--P4);
+  \fill (X) circle (1.5pt);
+\end{tikzpicture}
+\end{document}

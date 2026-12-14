@@ -1,0 +1,14 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points X Y P
+\begin{document}
+% @title Radical axis of two circles
+\begin{tikzpicture}
+  \path[name path=k] (0,0) circle (2); \path[name path=m] (3,0.5) circle (1.6);
+  \draw (0,0) circle (2); \draw (3,0.5) circle (1.6);
+  \path[name intersections={of=k and m,sort by=k,by={X,Y}}];
+  \draw[thick, red] ($(X)!-1!(Y)$) -- ($(X)!2!(Y)$);
+  \coordinate (P) at ($(X)!1.6!(Y)$);
+  \fill (X) circle (1.5pt) (Y) circle (1.5pt) (P) circle (1.5pt) node[right] {$P$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,16 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points P Q X Y M
+\begin{document}
+% @title Common chord and line of centres
+\begin{tikzpicture}
+  \coordinate (P) at (0,0); \coordinate (Q) at (3,1);
+  \path[name path=k] (P) circle (2); \path[name path=m] (Q) circle (2.2);
+  \draw (P) circle (2); \draw (Q) circle (2.2);
+  \path[name intersections={of=k and m,sort by=k,by={X,Y}}];
+  \coordinate (M) at (intersection of X--Y and P--Q);
+  \draw[thick] (X) -- (Y); \draw[dashed] (P) -- (Q);
+  \pic[draw, angle radius=3mm] {right angle=X--M--Q};
+  \foreach \p/\q in {P/left,Q/right,X/above,Y/below} \fill (\p) circle (1.5pt) node[\q] {$\p$};
+\end{tikzpicture}
+\end{document}

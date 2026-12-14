@@ -1,0 +1,18 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points A B C H N Ma Mb Mc Ha
+\begin{document}
+% @title The nine-point circle
+\begin{tikzpicture}
+  \coordinate (A) at (110:3); \coordinate (B) at (210:3); \coordinate (C) at (330:3); \coordinate (O) at (0,0);
+
+  \coordinate (H) at ($(A)+(B)+(C)$); \coordinate (N) at ($(O)!.5!(H)$);
+  \coordinate (Ma) at ($(B)!.5!(C)$); \coordinate (Mb) at ($(C)!.5!(A)$); \coordinate (Mc) at ($(A)!.5!(B)$);
+  \coordinate (Ha) at ($(B)!(A)!(C)$);
+  \draw (O) circle (3); \draw[blue, thick] (N) circle (1.5);
+  \draw[thick] (A) -- (B) -- (C) -- cycle; \draw[dashed] (A) -- (Ha);
+  \foreach \p in {Ma,Mb,Mc,Ha} \fill[blue] (\p) circle (1.5pt);
+  \fill (N) circle (1.5pt) node[right] {$N$}; \fill (H) circle (1.5pt) node[left] {$H$};
+  \node[above] at (A) {$A$}; \node[left] at (B) {$B$}; \node[right] at (C) {$C$};
+\end{tikzpicture}
+\end{document}

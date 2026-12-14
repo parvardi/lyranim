@@ -1,0 +1,18 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{calc,intersections,quotes,decorations.pathreplacing,arrows.meta}
+% @points M P Q
+\begin{document}
+\tdplotsetmaincoords{70}{110}
+% @title A square in a rotated plane
+\begin{tikzpicture}[tdplot_main_coords, scale=1.5]
+  \coordinate (M) at (1,1,0.5);
+  \tdplotsetrotatedcoords{30}{45}{0}
+  \tdplotsetrotatedcoordsorigin{(M)}
+  \draw[thick, tdplot_rotated_coords] (0,0,0) -- (1,0,0) -- (1,1,0) -- (0,1,0) -- cycle;
+  \path[tdplot_rotated_coords] (1,1,0) coordinate (P);
+  \begin{scope}[tdplot_rotated_coords] \coordinate (Q) at (0,0,1); \end{scope}
+  \draw[->, tdplot_rotated_coords] (0,0,0) -- (0,0,1);
+  \draw[dashed] (0,0,0) -- (M);
+\end{tikzpicture}
+\end{document}

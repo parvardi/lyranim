@@ -1,0 +1,14 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{calc,intersections,quotes,decorations.pathreplacing,arrows.meta}
+% @points O X Y Z P
+\begin{document}
+\tdplotsetmaincoords{70}{115}
+% @title A unit cube in tikz-3dplot coordinates
+\begin{tikzpicture}[tdplot_main_coords, scale=2.2]
+  \coordinate (O) at (0,0,0); \coordinate (X) at (1,0,0); \coordinate (Y) at (0,1,0); \coordinate (Z) at (0,0,1); \coordinate (P) at (1,1,1);
+  \draw[dashed] (O) -- (X) (O) -- (Y) (O) -- (Z);
+  \draw[thick] (1,0,0) -- (1,1,0) -- (0,1,0) (1,0,0) -- (1,0,1) -- (0,0,1) -- (0,1,1) -- (0,1,0) (1,1,0) -- (1,1,1) -- (1,0,1) (1,1,1) -- (0,1,1);
+  \fill (P) circle (1pt) node[above right] {$P$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,15 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points A B C I D E F
+\begin{document}
+% @title Incentre of the 3-4-5 triangle
+\begin{tikzpicture}
+  \coordinate (A) at (0,0); \coordinate (B) at (4,0); \coordinate (C) at (0,3);
+  \coordinate (I) at (barycentric cs:A=5,B=3,C=4);
+  \coordinate (D) at ($(B)!3/5!(C)$); \coordinate (E) at (0,1); \coordinate (F) at (1,0);
+  \draw[thick] (A) -- (B) -- (C) -- cycle; \draw[teal, thick] (I) circle (1);
+  \draw[dotted] (I) -- (D) (I) -- (E) (I) -- (F);
+  \fill (I) circle (1.5pt) node[above right] {$I$};
+  \node[below left] at (A) {$A$}; \node[below right] at (B) {$B$}; \node[above left] at (C) {$C$};
+\end{tikzpicture}
+\end{document}

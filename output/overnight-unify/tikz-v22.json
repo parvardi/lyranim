@@ -1,0 +1,1121 @@
+{
+  "summary": {
+    "fixtures": 35,
+    "pdflatex": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2024)",
+    "nativePoints": 170,
+    "maxErrorCm": 0.0016990169058143576,
+    "toleranceCm": 0.003,
+    "auditChecks": 2208,
+    "overlaps": 0,
+    "minContrast": 6.74,
+    "exportsCompiled": 70
+  },
+  "results": [
+    {
+      "file": "01-altitudes.tex",
+      "title": "Altitudes meet at the orthocentre",
+      "points": 7,
+      "maxErrorCm": 0.00044712204873337264,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 450,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 6211,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 6211,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "02-circumcircle.tex",
+      "title": "Perpendicular bisectors meet at the circumcentre",
+      "points": 8,
+      "maxErrorCm": 0.00003956167776114147,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 524,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 6769,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 6769,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "03-nine-point.tex",
+      "title": "The nine-point circle",
+      "points": 9,
+      "maxErrorCm": 0.000021808496532098276,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 88,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 526,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 29898,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 29898,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "04-incircle.tex",
+      "title": "Incentre of the 3-4-5 triangle",
+      "points": 7,
+      "maxErrorCm": 0.00008646010713406907,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 456,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 11337,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 11337,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "05-excircle.tex",
+      "title": "Excircle opposite A",
+      "points": 4,
+      "maxErrorCm": 0,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 444,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 10232,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 10232,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "06-symmedian.tex",
+      "title": "The symmedian point",
+      "points": 5,
+      "maxErrorCm": 0.0006595237035435408,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 70,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 440,
+        "minContrast": 7.36,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 10606,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 10606,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "07-medians.tex",
+      "title": "Medians and the centroid",
+      "points": 7,
+      "maxErrorCm": 0.000012960228900904536,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 451,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 6716,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 6716,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "08-euler-line.tex",
+      "title": "O, G and H are collinear",
+      "points": 6,
+      "maxErrorCm": 0.000021808496532098276,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 470,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 17020,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 17020,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "09-radical-axis.tex",
+      "title": "Radical axis of two circles",
+      "points": 3,
+      "maxErrorCm": 0.0015700120216837355,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 11339,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 17357,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 17357,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "10-secant.tex",
+      "title": "Power of a point along a secant",
+      "points": 3,
+      "maxErrorCm": 0.0005463230837903033,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 436,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 14725,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 14725,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "11-tangents.tex",
+      "title": "Tangents from an external point",
+      "points": 4,
+      "maxErrorCm": 0.0016990169058143576,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 76,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 491,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 22224,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 22224,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "12-inversion.tex",
+      "title": "Inversion in a circle",
+      "points": 3,
+      "maxErrorCm": 0,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 398,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 15386,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 15386,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "13-simson.tex",
+      "title": "The Simson line",
+      "points": 7,
+      "maxErrorCm": 0.000041219061051755556,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 76,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 503,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 11088,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 11088,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "14-angles.tex",
+      "title": "Angle marks with quotes",
+      "points": 3,
+      "maxErrorCm": 0.000006220909872345359,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 416,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 3831,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 3831,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "15-cyclic-quad.tex",
+      "title": "A cyclic quadrilateral and its diagonals",
+      "points": 5,
+      "maxErrorCm": 0.00003681381726632074,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 463,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 10191,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 10191,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "16-braces.tex",
+      "title": "Over and under braces on a segment",
+      "points": 3,
+      "maxErrorCm": 0.0000305682640282523,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 72,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 445,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 18747,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 18747,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "17-orthocentre-reflection.tex",
+      "title": "Reflecting H in a side lands on the circumcircle",
+      "points": 6,
+      "maxErrorCm": 0.000021808496532098276,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 76,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 482,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 13328,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 13328,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "18-calc-chains.tex",
+      "title": "Nested projection and rotation chains",
+      "points": 6,
+      "maxErrorCm": 0.00001623192380697765,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 52,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 449,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 12352,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 12352,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "19-pentagram.tex",
+      "title": "A regular pentagon and its star",
+      "points": 6,
+      "maxErrorCm": 0.00003100277775678068,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 54,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 398,
+        "minContrast": 21,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 6938,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 6938,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "20-quoted-sides.tex",
+      "title": "Side lengths labelled with quotes",
+      "points": 3,
+      "maxErrorCm": 0,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 54,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 348,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 2671,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 2671,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "21-arc-midpoint.tex",
+      "title": "The angle bisector meets the circumcircle at the arc midpoint",
+      "points": 6,
+      "maxErrorCm": 0.0006713097196427135,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 525,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 13169,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 13169,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "22-polar-chord.tex",
+      "title": "Chord of contact and the polar",
+      "points": 5,
+      "maxErrorCm": 0.0009545157902785658,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 70,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 506,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 22145,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 22145,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "23-cube.tex",
+      "title": "A unit cube in tikz-3dplot coordinates",
+      "points": 5,
+      "maxErrorCm": 0.00002291369469141212,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 449,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 7513,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 7513,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "24-tetrahedron.tex",
+      "title": "A tetrahedron and its centroid",
+      "points": 5,
+      "maxErrorCm": 0.000017494827962378026,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 492,
+        "minContrast": 6.74,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 7455,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 7455,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "25-sphere.tex",
+      "title": "Equator and a meridian of a sphere",
+      "points": 3,
+      "maxErrorCm": 0.000011666928797920708,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 427,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 9331,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 9331,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "26-axes.tex",
+      "title": "Right-handed axes with Stealth tips",
+      "points": 4,
+      "maxErrorCm": 0.000007524020802388619,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 66,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 401,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 3632,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 3632,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "27-pyramid.tex",
+      "title": "A square pyramid and the foot of its height",
+      "points": 6,
+      "maxErrorCm": 0.00024097196674939127,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 477,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 7874,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 7874,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "28-rotated-square.tex",
+      "title": "A square in a rotated plane",
+      "points": 3,
+      "maxErrorCm": 0.00009131693692376603,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 54,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 444,
+        "minContrast": 21,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 2140,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 2140,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "29-arc-xy.tex",
+      "title": "An arc in the xy plane of a 3D frame",
+      "points": 2,
+      "maxErrorCm": 0.000011957626421823802,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 54,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 377,
+        "minContrast": 21,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 4604,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 4604,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "30-default-z.tex",
+      "title": "The default z vector without tikz-3dplot",
+      "points": 2,
+      "maxErrorCm": 0.000023696895152704428,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 60,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 319,
+        "minContrast": 21,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 2206,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 2206,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "31-tangency.tex",
+      "title": "Incircle tangency points",
+      "points": 7,
+      "maxErrorCm": 0.00008646010713406907,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 476,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 16590,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 16590,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "32-two-circles.tex",
+      "title": "Common chord and line of centres",
+      "points": 5,
+      "maxErrorCm": 0.0009060656556576449,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 76,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 523,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 22214,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 22214,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "33-tcolorbox-problem.tex",
+      "title": "Olympiad Problem: Orthocentre",
+      "context": {
+        "environment": "olymp",
+        "display": "Olympiad Problem",
+        "index": 1,
+        "title": "Orthocentre",
+        "label": "op:orth",
+        "lines": {
+          "start": 8,
+          "end": 20
+        }
+      },
+      "points": 6,
+      "maxErrorCm": 0.00012513962874663345,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 58,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 399,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 5909,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 5909,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "34-tcolorbox-solution-3d.tex",
+      "title": "Solutionbox: Projecting a vertex",
+      "context": {
+        "environment": "solutionbox",
+        "index": 1,
+        "title": "Projecting a vertex",
+        "part": "lower",
+        "lines": {
+          "start": 6,
+          "end": 16
+        }
+      },
+      "points": 2,
+      "maxErrorCm": 0.000005197333776945488,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 64,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 377,
+        "minContrast": 16.62,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 2398,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 2398,
+          "compiled": true
+        }
+      ]
+    },
+    {
+      "file": "35-coordinate-options.tex",
+      "title": "Options on a coordinate shift it but keep the frame's xyz vectors",
+      "points": 4,
+      "maxErrorCm": 0.000008750196598388369,
+      "audit": {
+        "scenes": 1,
+        "themes": 2,
+        "checks": 48,
+        "failed": 0,
+        "overlaps": 0,
+        "clipped": 0,
+        "broken": 0,
+        "contrast": 0,
+        "peakGzipBytes": 414,
+        "minContrast": 21,
+        "browserErrors": 0
+      },
+      "exports": [
+        {
+          "theme": "warm-monograph",
+          "bytes": 3098,
+          "compiled": true
+        },
+        {
+          "theme": "obsidian-cinema",
+          "bytes": 3098,
+          "compiled": true
+        }
+      ]
+    }
+  ]
+}

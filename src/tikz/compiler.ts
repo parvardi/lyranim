@@ -222,7 +222,9 @@ export function picture(
     const o = new Map([...scope.style, ...local])
     // Path transforms are local. A node scale affects its face, not its anchor.
     const matrix =
-      kind === "node" || pixels ? scope.matrix : transform(local, scope.matrix, coords, vars)
+      kind === "node" || kind === "coordinate" || pixels
+        ? scope.matrix
+        : transform(local, scope.matrix, coords, vars)
     const p = (s: string) => tikzCoordinate(s, coords, vars, matrix)
     const name = () => (c.skip().rest.startsWith("(") ? c.group("(") : "")
     const style = (key: string) => {
@@ -252,6 +254,11 @@ export function picture(
       const attrs = options(c.options(), styles, o)
       const raw = c.eat("at") ? c.group("(") : "0,0"
       let at = p(raw)
+      // As for any node, PGF reads "at" in the enclosing frame and then
+      // applies the option transformations without scale or rotation:
+      // xshift=1cm is one canvas centimetre and a named shift is absolute.
+      if (kind === "coordinate" && !pixels && local.size)
+        at = transform(local, { o: at, x: [1, 0], y: [0, 1], b: scope.matrix.b }, coords, vars).o
       if (kind === "coordinate") {
         if (!id) throw Error("Missing coordinate name")
         if (config.draggable !== false && !/[$!]|\|-|-\|/.test(raw) && /[,:]/.test(raw)) {

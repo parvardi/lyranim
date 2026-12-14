@@ -1,0 +1,14 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points A B C J
+\begin{document}
+% @title Excircle opposite A
+\begin{tikzpicture}
+  \coordinate (A) at (0,0); \coordinate (B) at (4,0); \coordinate (C) at (0,3);
+  \coordinate (J) at (barycentric cs:A=-5,B=3,C=4);
+  \draw[thick] (A) -- (B) -- (C) -- cycle; \draw[orange] (J) circle (6);
+  \draw[dashed] (A) -- ($(A)!1.3!(J)$) (B) -- (8,0) (C) -- (0,8);
+  \fill (J) circle (2pt) node[right] {$I_A$};
+  \node[below left] at (A) {$A$}; \node[below] at (B) {$B$}; \node[left] at (C) {$C$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,11 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points A B C
+\begin{document}
+% @title Side lengths labelled with quotes
+\begin{tikzpicture}
+  \coordinate (A) at (0,0); \coordinate (B) at (4,0); \coordinate (C) at (0,3);
+  \draw[thick] (A) to["$c$" '] (B) to["$a$" '] (C) to["$b$" '] (A);
+  \pic[draw, angle radius=4mm] {right angle=B--A--C};
+\end{tikzpicture}
+\end{document}

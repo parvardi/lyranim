@@ -1,0 +1,14 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{tikz-3dplot}
+% @points W U V R
+\begin{document}
+\tdplotsetmaincoords{70}{110}
+% @title Options on a coordinate shift it but keep the frame's xyz vectors
+\begin{tikzpicture}[tdplot_main_coords, scale=1.5]
+  \coordinate (W) at (1,1,0);
+  \coordinate[xshift=1cm] (U) at (0,0,0);
+  \coordinate[x={(2cm,0cm)}] (V) at (1,0,0);
+  \coordinate[rotate=30] (R) at (1,0,0);
+  \draw[->] (0,0,0) -- (W); \draw (U) -- (V) -- (R);
+\end{tikzpicture}
+\end{document}

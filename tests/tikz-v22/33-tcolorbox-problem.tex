@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{tcolorbox,tikz}
+\usetikzlibrary{calc}
+\tcbuselibrary{theorems}
+\newtcbtheorem{olymp}{Olympiad Problem}{colback=white}{op}
+% @points A B C D E H
+\begin{document}
+\begin{olymp}{Orthocentre}{orth}
+Show that the altitudes of $ABC$ are concurrent.
+\begin{center}
+\begin{tikzpicture}
+  \coordinate (A) at (1,3); \coordinate (B) at (0,0); \coordinate (C) at (4,0);
+  \coordinate (D) at ($(B)!(A)!(C)$); \coordinate (E) at ($(C)!(B)!(A)$);
+  \coordinate (H) at (intersection of A--D and B--E);
+  \draw[dashed] (A) -- (D) (B) -- (E);
+  \draw[thick] (A) -- (B) -- (C) -- cycle;
+  \fill (H) circle (1.5pt) node[right] {$H$};
+\end{tikzpicture}
+\end{center}
+\end{olymp}
+\end{document}

@@ -91,7 +91,8 @@
     "review:site": "node scripts/review-site.mjs",
     "check:web": "node scripts/check-web.mjs",
     "pack:verified": "node scripts/pack-verified.mjs",
-    "verify:downstream": "node scripts/verify-downstream.mjs"
+    "verify:downstream": "node scripts/verify-downstream.mjs",
+    "check:tikz-v22": "npm run compile && node scripts/check-tikz-v22.mjs"
   },
   "dependencies": {
     "katex": "0.19.1"

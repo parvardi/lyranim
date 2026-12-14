@@ -1,0 +1,16 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points A B C M N P Q X
+\begin{document}
+% @title Perpendicular bisectors meet at the circumcentre
+\begin{tikzpicture}
+  \coordinate (A) at (0.6,2.6); \coordinate (B) at (-2,-1); \coordinate (C) at (3,-1);
+  \coordinate (M) at ($(B)!.5!(C)$); \coordinate (P) at ($(M)!1!90:(C)$);
+  \coordinate (N) at ($(C)!.5!(A)$); \coordinate (Q) at ($(N)!1!90:(A)$);
+  \coordinate (X) at (intersection cs:first line={(M)--(P)},second line={(N)--(Q)});
+  \draw[thick] (A) -- (B) -- (C) -- cycle;
+  \draw[dashed] ($(M)!-.6!(X)$) -- ($(M)!1.4!(X)$) ($(N)!-.6!(X)$) -- ($(N)!1.4!(X)$);
+  \fill (X) circle (1.5pt) node[right] {$O$};
+  \node[above] at (A) {$A$}; \node[below left] at (B) {$B$}; \node[below right] at (C) {$C$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,14 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points P U V
+\begin{document}
+% @title Power of a point along a secant
+\begin{tikzpicture}
+  \path[name path=k] (0,0) circle (2); \draw (0,0) circle (2);
+  \coordinate (P) at (5,1);
+  \path[name path=s] (P) -- (-3,-0.5);
+  \path[name intersections={of=s and k,sort by=s,by={U,V}}];
+  \draw[thick] (P) -- (V);
+  \foreach \p/\q in {P/right,U/above,V/above left} \fill (\p) circle (1.5pt) node[\q] {$\p$};
+\end{tikzpicture}
+\end{document}

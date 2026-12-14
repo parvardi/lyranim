@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{tcolorbox,tikz,tikz-3dplot}
+\newtcolorbox{solutionbox}[1]{title=#1}
+% @points O P
+\begin{document}
+\begin{solutionbox}{Projecting a vertex}
+The figure sits below the divider.
+\tcblower
+\tdplotsetmaincoords{70}{120}
+\begin{tikzpicture}[tdplot_main_coords]
+  \coordinate (O) at (0,0,0); \coordinate (P) at (1,1,1);
+  \draw[->] (O) -- (1,0,0); \draw[->] (O) -- (0,1,0); \draw[->] (O) -- (0,0,1);
+  \draw[thick] (O) -- (P);
+  \node[above] at (P) {$P$};
+\end{tikzpicture}
+\end{solutionbox}
+\end{document}

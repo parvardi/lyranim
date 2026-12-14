@@ -1,0 +1,13 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{calc,intersections,quotes,decorations.pathreplacing,arrows.meta}
+% @points O A
+\begin{document}
+\tdplotsetmaincoords{60}{110}
+% @title An arc in the xy plane of a 3D frame
+\begin{tikzpicture}[tdplot_main_coords]
+  \coordinate (O) at (0,0,0); \coordinate (A) at (2,0,0);
+  \draw[thick, blue] (A) arc (0:270:2);
+  \draw[->] (O) -- (A); \draw[->] (O) -- (0,0,2);
+\end{tikzpicture}
+\end{document}

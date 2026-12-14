@@ -63,3 +63,24 @@ Checks run (Wave 3):
 - `npm run audit -- --both-themes`: 2820 checks, 0 failed, min contrast 5.15
 - `npm run check:manuscript`: 6 documents and 32 round-trip formulas verified with pdfLaTeX
 - Package: 184 985 bytes (budget 195 000)
+
+## Wave 4 — pdfLaTeX round trips and the visual gate ✅
+
+- `tests/tikz-v22/`: 35 olympiad, 3D and manuscript fixtures. Each has a `% @title` and a `% @points` list. `native.json` holds the PGF-measured coordinates.
+- `scripts/check-tikz-v22.mjs` (`npm run check:tikz-v22`) checks each fixture in four ways:
+  - native coordinates against pdfLaTeX (`\pgfpointanchor`, 0.003 cm),
+  - a two-theme Chromium audit (overlaps, clipping, KaTeX, WCAG AA),
+  - final-frame screenshots for review,
+  - `toTikzTexMeasured` in both themes, compiled with pdfLaTeX and re-imported.
+- `tests/tikz-v22.test.mjs` (36 tests) repeats the native comparison and the export round trip without TeX.
+- Engine fix from native evidence: `\coordinate[...]` options behave like PGF node options (unscaled shifts, absolute named shifts, no frame change for `at`).
+- CONTRIBUTING lists `check:tikz-v22` and `verify:downstream`. `docs/TIKZ.md` documents the gate and the semantics.
+
+Checks run (Wave 4, final):
+- `npm test` with `--test-concurrency=2`: 1382/1382 passed
+- `npm run check:tikz-v22`: 35 fixtures, 170 points (max 0.0017 cm), 2208 audit checks, 0 overlaps, min contrast 6.74, 70 pdfLaTeX exports
+- `npm run build`, `npm run audit -- --both-themes` (2820 checks, 0 failed), `npm run check:manuscript`, `npm run render:gallery` (648 frames, 0 issues), `check-tikz-coordinates` (93 points)
+- `npm run check:package`: 185 128 bytes, katex only
+- `npm run verify:downstream`: ok, 0 regressions
+
+The full summary is in `REPORT.md`.

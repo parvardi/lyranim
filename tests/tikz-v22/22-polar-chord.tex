@@ -1,0 +1,15 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points O P T S N
+\begin{document}
+% @title Chord of contact and the polar
+\begin{tikzpicture}
+  \coordinate (O) at (0,0); \coordinate (P) at (0,4.5);
+  \path[name path=k] (O) circle (2); \path[name path=t] (0,2.25) circle (2.25);
+  \draw (O) circle (2);
+  \path[name intersections={of=k and t,sort by=k,by={T,S}}];
+  \coordinate (N) at (intersection of T--S and O--P);
+  \draw[thick] (T) -- (P) -- (S); \draw[red] (T) -- (S); \draw[dashed] (O) -- (P);
+  \foreach \p/\q in {O/below,P/above,T/right,S/left,N/below right} \fill (\p) circle (1.5pt) node[\q] {$\p$};
+\end{tikzpicture}
+\end{document}

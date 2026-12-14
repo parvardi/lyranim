@@ -1,0 +1,11 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{calc,intersections,angles,quotes,decorations.pathreplacing,arrows.meta}
+% @points P Q
+\begin{document}
+% @title The default z vector without tikz-3dplot
+\begin{tikzpicture}
+  \coordinate (P) at (1,2,3); \coordinate (Q) at (2,0,1);
+  \draw[->] (0,0,0) -- (1,0,0); \draw[->] (0,0,0) -- (0,1,0); \draw[->] (0,0,0) -- (0,0,1);
+  \draw[thick] (P) -- (Q);
+\end{tikzpicture}
+\end{document}
