@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 from unittest import TestCase
 
+import lyranim
 from lyranim import Scene, validate_tape
 
 from .helpers import ROOT, embedded_tape, iframe
@@ -84,7 +85,7 @@ class Executed(TestCase):
     def test_setup_cell_reports_version(self):
         for path in NOTEBOOKS:
             first = next(outputs(load(path)))
-            self.assertEqual("".join(first["text"]).strip(), "lyranim 2.1.1", path.name)
+            self.assertEqual("".join(first["text"]).strip(), "lyranim " + lyranim.__version__, path.name)
 
 
 class Payloads(TestCase):

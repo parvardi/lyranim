@@ -34,13 +34,21 @@ export type LyranimModule =
   | "lyranim/web"
   | "lyranim/capabilities"
 
-/** A unit of functionality. `tape` links it to the declarative JSON format. */
+/**
+ * A unit of functionality. `tape` links it to the declarative JSON format.
+ * `signatures` gives the call signature of single-construction functions in
+ * TypeScript notation over the engine types XY, Circle, Line and Camera, so a
+ * host can call them without reading declarations. `aliases` lists other
+ * names of a construction, such as British spellings.
+ */
 export type CapabilityEntry = {
   readonly id: string
   readonly module: LyranimModule
   readonly exports: readonly string[]
   readonly summary: string
   readonly tape?: { readonly item?: string; readonly effect?: string; readonly model?: string }
+  readonly signatures?: Readonly<Record<string, string>>
+  readonly aliases?: Readonly<Record<string, readonly string[]>>
 }
 export type LinterRule = {
   readonly id: string
@@ -92,6 +100,7 @@ export type TikzSupport = {
 }
 export type LyranimCapabilities = {
   readonly schemaVersion: 1
+  readonly package: "lyranim"
   readonly engineVersion: string
   readonly permalinkCodecVersion: 1
   readonly permalinkCodec: {
@@ -324,8 +333,56 @@ const scienceWidgets = rows("lyranim/science", [
     { item: "field" },
   ],
 ])
+// Signatures of single-construction functions over the engine types.
+// tests/capabilities.test.mjs calls each one and checks the result type.
+const triangle = "(a: XY, b: XY, c: XY) => "
+const calls: Record<string, Pick<CapabilityEntry, "signatures" | "aliases">> = {
+  "euclidean:centers": {
+    signatures: {
+      centroid: triangle + "XY",
+      circumcenter: triangle + "XY",
+      orthocenter: triangle + "XY",
+      incenter: triangle + "XY",
+      circumcircle: triangle + "Circle",
+      ninePointCircle: triangle + "Circle",
+      incircle: triangle + "Circle",
+      excircle: triangle + "Circle",
+      radicalAxis: "(a: Circle, b: Circle) => Line",
+    },
+    aliases: {
+      circumcenter: ["circumcentre"],
+      orthocenter: ["orthocentre"],
+      incenter: ["incentre"],
+      ninePointCircle: ["nine-point circle"],
+    },
+  },
+  "euclidean:inversion": {
+    signatures: {
+      invertPoint: "(p: XY, k: Circle) => XY",
+      invertCircle: "(c: Circle, k: Circle) => Circle | Line",
+    },
+    aliases: { invertCircle: ["circle inversion", "inversion in a circle"] },
+  },
+  "euclidean:olympiad": {
+    signatures: {
+      symmedianPoint: triangle + "XY",
+      radicalCenter: "(p: Circle, q: Circle, r: Circle) => XY",
+      circleInversion: "(x: XY | Circle | Line, k: Circle) => XY | Circle | Line",
+      projectToCircle: "(p: XY, k: Circle) => XY",
+    },
+    aliases: { symmedianPoint: ["Lemoine point"], radicalCenter: ["radical centre"] },
+  },
+  "3d:camera": {
+    signatures: {
+      orbitCamera: "(from: Partial<Camera>, to: Partial<Camera>, t: number) => Camera",
+    },
+  },
+}
+const withCalls = (entries: CapabilityEntry[]) =>
+  entries.map((e) => (calls[e.id] ? { ...e, ...calls[e.id] } : e))
+
 // Model types that are not science widgets live with their geometry mode.
-const geometryModes = [
+const geometryModes = withCalls([
   ...rows("lyranim/geometry", [
     [
       "euclidean",
@@ -403,7 +460,7 @@ const geometryModes = [
     ["complex:phasors", "", "Phasor model", { model: "phasors" }],
   ]),
   ...rows("lyranim/discrete", [["linear:map", "", "Linear map model", { model: "linear" }]]),
-]
+])
 
 const tikzSupport: TikzSupport = {
   entries: rows("lyranim/tikz", [
@@ -699,6 +756,7 @@ const mcpToolSchemas: MCPToolSchema[] = [
 
 export const LYRANIM_CAPABILITIES: LyranimCapabilities = {
   schemaVersion: 1,
+  package: "lyranim",
   engineVersion: typeof __LYRANIM_VERSION__ === "string" ? __LYRANIM_VERSION__ : "0.0.0-dev",
   permalinkCodecVersion: 1,
   permalinkCodec: {

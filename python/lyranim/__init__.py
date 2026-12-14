@@ -15,7 +15,7 @@ from .scene import Scene, from_manim
 from .share import decode_scene, encode_scene, studio_url
 from .validate import TapeError, is_valid_tape, validate_tape
 
-__version__ = "2.1.1"
+__version__ = "2.2.0"
 __all__ = [
     "Axes",
     "CalcChainBoard",

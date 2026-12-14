@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lyranim"
-version = "2.1.1"
+version = "2.2.0"
 description = "Author interactive mathematical animations as data: notebooks, TikZ, WebVTT, Web Studio links and a safe Manim translator"
 readme = "README.md"
 requires-python = ">=3.9"

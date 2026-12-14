@@ -189,6 +189,59 @@ test("capabilities • Studio templates follow the showcase and its domains", as
   )
 })
 
+test("capabilities • advertised call signatures and aliases hold for the real functions", () => {
+  assert.equal(C.package, "lyranim")
+  const samples = {
+    XY: [
+      [0, 0],
+      [4, 0],
+      [1, 3],
+    ],
+    Circle: [L.Circle([0.5, -2], 1.2), L.Circle([3, 0.5], 0.8), L.Circle([1, 2.5], 0.6)],
+    "Partial<Camera>": [{ phi: 0.2 }, { theta: 1.1 }],
+    number: [0.5],
+  }
+  const finite = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)
+  const is = {
+    XY: finite,
+    Circle: (v) => v?.kind === "circle" && finite(v.center) && v.radius > 0,
+    Line: (v) => v?.kind === "line" && finite(v.a) && finite(v.b),
+    Camera: (v) => ["phi", "theta", "gamma", "focal"].every((k) => Number.isFinite(v?.[k])),
+  }
+  let checked = 0
+  for (const e of categories) {
+    for (const [name, sig] of Object.entries(e.signatures ?? {})) {
+      assert.ok(e.exports.includes(name), e.id + " signs a foreign export " + name)
+      const m = /^\((.*)\) => ([A-Za-z<> |]+)$/.exec(sig)
+      assert.ok(m, sig)
+      const params = m[1].split(", ").map((p) => p.split(": ")[1])
+      const fn = modules[e.module][name]
+      assert.equal(typeof fn, "function", name)
+      assert.equal(fn.length, params.length, name + " arity")
+      const used = {}
+      const args = params.map((t) => {
+        const type = t.split(" | ").find((x) => samples[x])
+        assert.ok(type, name + " has no sample for " + t)
+        used[type] = (used[type] ?? -1) + 1
+        return samples[type][used[type] % samples[type].length]
+      })
+      const result = fn(...args)
+      const types = m[2].split(" | ")
+      for (const t of types) assert.ok(is[t], name + " returns unknown type " + t)
+      assert.ok(
+        types.some((t) => is[t](result)),
+        name + " returned " + JSON.stringify(result),
+      )
+      checked++
+    }
+    for (const [name, list] of Object.entries(e.aliases ?? {})) {
+      assert.ok(e.signatures?.[name], e.id + " aliases an unsigned export " + name)
+      assert.ok(list.length && list.every((a) => typeof a === "string" && a.length > 2), name)
+    }
+  }
+  assert.ok(checked >= 15, "Only " + checked + " signatures")
+})
+
 // A deliberately small validator for the JSON Schema subset the manifest uses.
 function validate(schema, value, at = "$") {
   const errors = []

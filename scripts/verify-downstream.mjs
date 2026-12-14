@@ -6,7 +6,9 @@
 // 2. Copy the Lyran.AI sources into a temp harness. Large read-only data
 //    folders are symlinked. Every dependency except lyranim is a symlink
 //    into the source node_modules. The candidate is extracted in place of
-//    lyranim, so imports of "lyranim" resolve only to the candidate.
+//    lyranim, so imports of "lyranim" resolve only to the candidate. The
+//    harness copies of package.json and package-lock.json pin the installed
+//    build, as a sync to that version would.
 // 3. Run the Lyran.AI type check, its tests that import lyranim, and a
 //    candidate contract test (capabilities, adapter, permalink codec).
 // 4. Re-run any failing step against the published lyranim to separate
@@ -164,6 +166,33 @@ try {
       for (const sub of readdirSync(from)) link(join(from, sub), join(modules, name, sub))
     } else link(from, join(modules, name))
   }
+  // Lyran.AI pins lyranim exactly and tests that the install matches its
+  // package.json and lockfile. Model the upgrade under test: the harness copies
+  // (never the source) pin whichever build is installed, as a sync would.
+  const manifests = ["package.json", "package-lock.json"].filter((f) => existsSync(join(source, f)))
+  const original = Object.fromEntries(manifests.map((f) => [f, readFileSync(join(source, f), "utf8")]))
+  const pin = (version, integrity) => {
+    if (original["package.json"]) {
+      const pkg = JSON.parse(original["package.json"])
+      if (pkg.dependencies?.lyranim) pkg.dependencies.lyranim = version
+      writeFileSync(join(harness, "package.json"), JSON.stringify(pkg, null, 2) + "\n")
+    }
+    if (original["package-lock.json"]) {
+      const lock = JSON.parse(original["package-lock.json"])
+      const root = lock.packages?.[""]?.dependencies
+      if (root?.lyranim) root.lyranim = version
+      const entry = lock.packages?.["node_modules/lyranim"]
+      if (entry)
+        Object.assign(entry, {
+          version,
+          resolved: "https://registry.npmjs.org/lyranim/-/lyranim-" + version + ".tgz",
+          integrity,
+        })
+      writeFileSync(join(harness, "package-lock.json"), JSON.stringify(lock, null, 2) + "\n")
+    }
+  }
+  const integrity =
+    "sha512-" + createHash("sha512").update(readFileSync(tarball)).digest("base64")
   const installCandidate = () => {
     clear(join(modules, "lyranim"))
     mkdirSync(join(modules, "lyranim"))
@@ -173,10 +202,12 @@ try {
       work,
     )
     if (!x.ok) throw Error("Could not extract candidate\n" + x.output)
+    pin(JSON.parse(readFileSync(join(modules, "lyranim/package.json"), "utf8")).version, integrity)
   }
   const installPublished = () => {
     clear(join(modules, "lyranim"))
     link(join(sourceModules, "lyranim"), join(modules, "lyranim"))
+    for (const f of manifests) writeFileSync(join(harness, f), original[f])
   }
   installCandidate()
   const installed = JSON.parse(readFileSync(join(modules, "lyranim/package.json"), "utf8"))

@@ -4,6 +4,7 @@ import { declarations } from "./declarations.mjs"
 import { brotliCompressSync } from "node:zlib"
 import { chmod, readFile, writeFile, copyFile } from "node:fs/promises"
 import { globSync } from "node:fs"
+import { spawnSync } from "node:child_process"
 import * as api from "../dist/index.js"
 import { embedStyles, notices } from "./standalone.mjs"
 import meta from "../package.json" with { type: "json" }
@@ -98,7 +99,16 @@ async function cli() {
     define: { ...config.define, PACKED_STUDIO: "true" },
   })
   await chmod("dist/cli.js", 0o755)
-  await copyFile("python/lyranim/_manim.py", "dist/manim.py")
+  // PyPI ships the readable translator. The npm CLI ships the same code
+  // without docstrings, comments or indentation width; the script refuses
+  // to write a module whose AST differs from the source.
+  const strip = spawnSync(
+    process.env.PYTHON ?? "python3",
+    ["-I", "scripts/strip-python.py", "python/lyranim/_manim.py", "dist/manim.py"],
+    { encoding: "utf8" },
+  )
+  if (strip.status !== 0)
+    throw Error("Cannot compact dist/manim.py: " + (strip.stderr || strip.error?.message))
 }
 // Serialize the capability catalogue as JSON and as a dependency-free ESM
 // module holding the identical text. npm orders files by extension and

@@ -412,6 +412,17 @@ def screen(p):
     return [480 + p[0] * UNIT, 270 - p[1] * UNIT]
 
 
+def translation(a, b, tol=1e-9):
+    """The common (dx, dy) if ``b`` is ``a`` rigidly translated, else None."""
+    if len(a) != len(b) or not a:
+        return None
+    dx, dy = b[0][0] - a[0][0], b[0][1] - a[0][1]
+    for p, q in zip(a, b):
+        if abs(q[0] - p[0] - dx) > tol or abs(q[1] - p[1] - dy) > tol:
+            return None
+    return [dx, dy]
+
+
 def unscreen(p):
     return vec((p[0] - 480) / UNIT, (270 - p[1]) / UNIT, 0)
 
@@ -1616,17 +1627,18 @@ class Translator:
                 boxes.append(self.bounds(leaf))
                 continue
             it = leaf.item
+            now = self.current(leaf)
             if it["kind"] == "path":
-                xs = [p[0] for p in it["points"]]
-                ys = [p[1] for p in it["points"]]
+                xs = [p[0] for p in now["points"]]
+                ys = [p[1] for p in now["points"]]
                 boxes.append((min(xs), min(ys), max(xs), max(ys)))
             elif it["kind"] == "dot":
-                x, y = it["at"]
+                x, y = now["at"]
                 r = it.get("radius", 6)
                 boxes.append((x - r, y - r, x + r, y + r))
             else:
                 w, h = text_box(it)
-                x, y = it["at"]
+                x, y = now["at"]
                 boxes.append((x - w / 2, y - h / 2, x + w / 2, y + h / 2))
         if not boxes:
             return (480, 270, 480, 270)
@@ -1959,6 +1971,29 @@ class Translator:
         py = y0 if d[1] > 0 else y1 if d[1] < 0 else cy
         return unscreen((px, py))
 
+    def current(self, leaf):
+        """Geometry of ``leaf`` after the animations emitted so far.
+
+        Emitted items keep their initial geometry; motion is recorded in
+        ``extra`` ("pos" for anchored items, "points" for paths) on the
+        canonical leaf that owns the effects.
+        """
+        c = self.canonical(leaf)
+        it = c.item if c.item is not None else leaf.item
+        if "at" in it:
+            return {"at": list(c.extra.get("pos", it["at"]))}
+        return {"points": [list(p) for p in c.extra.get("points", it["points"])]}
+
+    def snapshot(self, m):
+        """Detached copy of ``m`` at its current geometry, for positioning methods."""
+        shadow = self.copy(m)
+        for leaf, ghost in zip(m.leaves(), shadow.leaves()):
+            for key in ("alias_of", "pos", "points", "offset"):
+                ghost.extra.pop(key, None)
+            if leaf.kind != "redraw" and leaf.item is not None:
+                ghost.item.update(self.current(leaf))
+        return shadow
+
     def copy(self, m):
         c = Mob(m.kind, copy.deepcopy(m.item), children=[self.copy(x) for x in m.children], node=m.node, **copy.copy(m.extra))
         if m.kind == "axes":
@@ -2150,7 +2185,7 @@ class Translator:
         if not on:
             self.place(m, name, args, kw, n)
             return
-        shadow = self.copy(m)
+        shadow = self.snapshot(m)
         self.place(shadow, name, args, kw, n)
         self.retarget(m, shadow, self.time, 0, None, 0, n)
 
@@ -2423,10 +2458,14 @@ class Translator:
                     self.effect(leaf, {"kind": "along", "start": start, "duration": d, "route": {"points": [list(p) for p in route]}}, rate)
                     leaf.extra["pos"] = list(route[-1])
                 elif leaf.item:
-                    dx, dy = route[-1][0] - leaf.item["points"][0][0], route[-1][1] - leaf.item["points"][0][1]
+                    c = self.canonical(leaf)
+                    base = c.item["points"]
+                    off = c.extra.get("offset", [0, 0])
+                    new = [route[-1][0] - base[0][0], route[-1][1] - base[0][1]]
                     self.warn(a.node, "W-along-path", "MoveAlongPath on a path is approximated by a straight move of its first point")
                     self.effect(leaf, {"kind": "move", "start": start, "duration": d, "to": list(route[-1]), "pathArc": 0}, rate)
-                    _ = (dx, dy)
+                    c.extra["points"] = [[q[0] + new[0] - off[0], q[1] + new[1] - off[1]] for q in self.current(c)["points"]]
+                    c.extra["offset"] = new
             return start + d
         if a.kind == "retarget":
             target = a.kw["target"]
@@ -2461,7 +2500,7 @@ class Translator:
                 self.camera_method(target, name, args, kw, n, instant=False)
             self.focus_to(target, start, d, rate)
             return start + d
-        shadow = self.copy(target)
+        shadow = self.snapshot(target)
         style_ops = []
         for name, args, kw, n in p.ops:
             if name in ("set_color", "set_fill", "set_stroke", "set_opacity", "fade", "set_color_by_tex", "match_color"):
@@ -2503,11 +2542,32 @@ class Translator:
                 if ia.get("size") != ib.get("size") or ia.get("radius") != ib.get("radius"):
                     self.warn(node, "W-size-animation", "scaling text, math or dots on screen is not animatable in Lyranim; the size stays", "Scale before adding, or Transform into a resized copy.")
             else:
-                cur = a.extra.get("points", ia["points"])
-                if ib["points"] != cur:
-                    eff = {"kind": "morph", "start": start, "duration": d, "to": [{"points": [list(p) for p in ib["points"]], "closed": bool(ia.get("closed"))}]}
-                    self.effect(a, eff, rate)
-                    a.extra["points"] = ib["points"]
+                self.path_to(a, ib["points"], start, d, rate, arc, ia.get("closed"))
+
+    def path_to(self, leaf, points, start, d, rate, arc, closed, rigid=True):
+        """Animate a path leaf to absolute ``points``.
+
+        A rigid translation becomes a ``move`` of the whole item, so its
+        centre is ``mix(points[0], points[2]) + offset`` in the player. Other
+        changes morph. The player adds the accumulated move offset to morph
+        geometry, so morph targets are stored relative to that offset.
+        """
+        a = self.canonical(leaf)
+        base = a.item["points"]
+        cur = a.extra.get("points", base)
+        if points == cur:
+            return
+        off = a.extra.get("offset", [0, 0])
+        delta = translation(cur, points) if rigid else None
+        if delta is not None:
+            off = [off[0] + delta[0], off[1] + delta[1]]
+            to = [base[0][0] + off[0], base[0][1] + off[1]]
+            self.effect(a, {"kind": "move", "start": start, "duration": d, "to": to, "pathArc": arc or 0}, rate)
+            a.extra["offset"] = off
+        else:
+            rel = [[p[0] - off[0], p[1] - off[1]] for p in points]
+            self.effect(a, {"kind": "morph", "start": start, "duration": d, "to": [{"points": rel, "closed": bool(closed)}]}, rate)
+        a.extra["points"] = [list(p) for p in points]
 
     def transform(self, a, b, how, start, d, rate, arc, node):
         if how in ("CyclicReplace",):
@@ -2543,9 +2603,7 @@ class Translator:
             return
         if len(la) == len(lb) and all(x.kind == "path" and y.kind == "path" for x, y in zip(la, lb)):
             for src, dst in zip(la, lb):
-                eff = {"kind": "morph", "start": start, "duration": d, "to": [{"points": [list(p) for p in dst.item["points"]], "closed": bool(dst.item.get("closed"))}]}
-                self.effect(src, eff, rate)
-                src.extra["points"] = dst.item["points"]
+                self.path_to(src, self.current(dst)["points"], start, d, rate, arc, dst.item.get("closed"), rigid=False)
                 if dst.item.get("color") != src.item.get("color"):
                     self.warn(node, "W-style-animation", f"{how} keeps the source stroke color; the target color is not animatable")
             self.alias(b, a, how)
@@ -2588,6 +2646,8 @@ class Translator:
                 leaf_b.extra["pos"] = leaf_a.extra["pos"]
             if "points" in leaf_a.extra:
                 leaf_b.extra["points"] = leaf_a.extra["points"]
+            if "offset" in leaf_a.extra:
+                leaf_b.extra["offset"] = leaf_a.extra["offset"]
 
     # ------------------------------------------------------- item effects
     def canonical(self, leaf):
@@ -2621,6 +2681,7 @@ class Translator:
                 fresh.item.pop("effects", None)
             fresh.extra.pop("pos", None)
             fresh.extra.pop("points", None)
+            fresh.extra.pop("offset", None)
             fresh.extra.pop("effects", None)
             fresh.name = leaf.name
             leaf.extra["alias_of"] = fresh

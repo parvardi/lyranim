@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from lyranim import decode_scene, from_manim, validate_tape
+from lyranim import __version__ as lyranim_version, decode_scene, from_manim, validate_tape
 from lyranim.cli import main as cli
 from lyranim import _manim as _manim_module
 from lyranim.manim import translate
@@ -208,6 +208,54 @@ class Animate(TestCase):
         validate_tape(t)
 
 
+def settled_points(item):
+    """A path's absolute points after all effects, as the player draws them."""
+    base = item["points"]
+    pts, off = base, [0, 0]
+    for e in item.get("effects", []):
+        if e["kind"] == "morph":
+            pts = e["to"][-1]["points"]
+        elif e["kind"] == "move":
+            off = [e["to"][0] - base[0][0], e["to"][1] - base[0][1]]
+    return [[x + off[0], y + off[1]] for x, y in pts]
+
+
+def centre(points):
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2]
+
+
+class ChainedMotion(TestCase):
+    """Each positioning method starts from where earlier animations left a shape."""
+
+    def test_chained_animations_keep_the_moved_centre(self):
+        x = leaf("s = Square().shift(UP)\nself.play(s.animate.move_to(LEFT))\nself.play(s.animate.shift(RIGHT*2))")
+        moves = [e for e in x["effects"] if e["kind"] == "move"]
+        self.assertEqual([e["to"] for e in moves], [[345, 202.5], [480, 202.5]])
+        self.assertNotIn("morph", [e["kind"] for e in x["effects"]])
+        self.assertEqual(centre(settled_points(x)), [547.5, 270])
+
+    def test_chained_shifts_of_a_dot_accumulate(self):
+        e = leaf("d = Dot()\nself.add(d)\nself.play(d.animate.shift(RIGHT))\nself.play(d.animate.shift(UP))")["effects"][-1]
+        self.assertEqual(e["to"], [547.5, 202.5])
+
+    def test_get_center_follows_an_animated_shape(self):
+        t = tape_of("s = Square()\nself.play(s.animate.shift(RIGHT))\nself.add(Dot(s.get_center()))")
+        self.assertEqual(t["blocks"][0]["items"][1]["at"], [547.5, 270])
+
+    def test_morph_after_move_is_relative_to_the_offset(self):
+        x = leaf("s = Square()\nself.add(s)\nself.play(s.animate.shift(RIGHT*2))\nself.play(s.animate.rotate(PI / 4))")
+        self.assertEqual([e["kind"] for e in x["effects"]][-2:], ["move", "morph"])
+        c = centre(settled_points(x))
+        self.assertAlmostEqual(c[0], 615, places=6)
+        self.assertAlmostEqual(c[1], 270, places=6)
+
+    def test_static_shift_after_animation_starts_from_the_moved_shape(self):
+        x = leaf("s = Square()\nself.add(s)\nself.play(s.animate.shift(RIGHT))\ns.shift(UP)")
+        self.assertEqual(centre(settled_points(x)), [547.5, 202.5])
+        validate_tape(tape_of("s = Square()\nself.add(s)\nself.play(s.animate.shift(RIGHT))\ns.shift(UP)"))
+
+
 class Axes(TestCase):
     def test_plot_samples_function(self):
         t = tape_of("ax = Axes(x_range=[-2, 2, 1], y_range=[0, 4, 1])\ng = ax.plot(lambda x: x ** 2, color=BLUE)\nself.add(ax, g)")
@@ -394,7 +442,7 @@ class CommandLine(TestCase):
 
     def test_module_entry_point(self):
         proc = subprocess.run([sys.executable, "-m", "lyranim", "--version"], capture_output=True, text=True, cwd=str(ROOT / "python"))
-        self.assertEqual(proc.stdout.strip(), "lyranim 2.1.1")
+        self.assertEqual(proc.stdout.strip(), "lyranim " + lyranim_version)
 
     def test_npm_stdin_contract(self):
         proc = subprocess.run(
