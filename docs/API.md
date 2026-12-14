@@ -4,6 +4,8 @@ The animation format remains `LyranimTapeV1`. Version 2 retains the v1 entry poi
 
 | Subject | Guide |
 | --- | --- |
+| Deflated scenes, timed cues and word offsets | [Web Studio](WEB_STUDIO.md) |
+| Fences, notebook display and pure Python data | [Autoloader](EMBED.md) and [Python](../python/README.md) |
 | Arc length, splines, path alignment, math transitions and temporal layout | [Motion](MOTION.md) |
 | TikZ, commutative diagrams, PGFPlots and still-frame export | [Import and export](TIKZ.md) |
 | Hidden lines, spheres, hyperbolic geometry and the Tusi couple | [Spatial geometry](SPATIAL.md) |
@@ -13,7 +15,9 @@ The animation format remains `LyranimTapeV1`. Version 2 retains the v1 entry poi
 | Web Component, React, standalone files and video | [Embedding](EMBED.md) |
 | Preserving Lyran.AI clips, source references and authored ink | [v6 adapter](BRIDGE.md) |
 
-Press Command-K or Control-K in Studio to search the installed signatures. The npm package keeps short inline notes. [Download the full reference](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-reference-2.0.0.txt) for the expanded declarations and their longer comments.
+Press Command-K or Control-K in Studio to search the installed signatures. The npm package keeps short inline notes. [Download the full reference](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-reference-2.1.0.txt) for the expanded declarations and their longer comments.
+
+The 2.1 additions are available at the root and through `lyranim/web` (fences and links), `lyranim/player` (narration), `lyranim/author` (named cues), `lyranim/tikz` (manuscripts) and `lyranim/adapters/lyran-ai-v6` (legacy word offsets). The optional `timeline` array on a v1 tape holds `{ id, time }` in seconds. The [v2.0.0 export inventory](../tests/v2-exports.json) records module contracts, including the legacy adapter paths.
 
 ## Data flow
 

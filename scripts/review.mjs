@@ -84,6 +84,18 @@ export function reviewIndex(root, passes, films = []) {
   // Preserve relative links in the audit notes inside the archive.
   for (const file of [
     "gallery/VISUAL_AUDIT_V2.md",
+    "gallery/VISUAL_AUDIT_V2_1.md",
+    "docs/WEB_STUDIO.md",
+    "examples/manuscript.tex",
+    "python/README.md",
+    "site/hero.tex",
+    "site/public/lyranim.ipynb",
+    "site/public/octave.vtt",
+    "scripts/benchmark-web.mjs",
+    "scripts/check-web.mjs",
+    "scripts/review-site.mjs",
+    ".github/workflows/ci-and-pages.yml",
+    ".github/workflows/release-npm.yml",
     ...readdirSync("gallery/performance")
       .filter((f) => /^[\w-]+\.(md|txt|json)$/.test(f))
       .map((f) => "gallery/performance/" + f),

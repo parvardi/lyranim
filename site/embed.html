@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Copy a Markdown fence, a TikZ picture or a notebook example into your course notes. Test a cue-linked audio player and see a converted manuscript."
+    />
+    <title>Embed a lesson · Lyranim</title>
+    <link rel="icon" href="./mark.svg" />
+    <script defer src="/lyranim-autoload.global.js"></script>
+    <script type="module" src="./embed.ts"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="wrap">
+        <a href="./" class="brand"><img src="./mark.svg" width="36" height="36" alt="" />Lyranim</a>
+        <nav class="sections" aria-label="Workspace">
+          <a href="./"><i data-icon="code"></i>Studio</a>
+          <a href="./#showcase"><i data-icon="grid"></i>Showcase <small>36</small></a>
+          <a href="./embed.html" aria-current="page"><i data-icon="book"></i>Embed</a>
+        </nav>
+        <div class="actions">
+          <a
+            class="icon"
+            href="https://github.com/parvardi/lyranim"
+            title="GitHub repository"
+            aria-label="GitHub repository"
+            ><i data-icon="github"></i
+          ></a>
+          <a class="guide" href="./manuscript/"><i data-icon="tex"></i>TeX gallery</a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="lead">
+        <h1>Embed a lesson</h1>
+        <p>
+          Include the script once in your page or template. It finds Lyranim fences and TikZ blocks,
+          even when your site adds them later.
+        </p>
+        <div class="snippet">
+          <!-- prettier-ignore -->
+          <code id="script-tag">&lt;script defer src="https://parvardi.github.io/lyranim/lyranim-autoload.global.js"&gt;&lt;/script&gt;</code>
+          <button class="accent" data-copy="script-tag"><i data-icon="copy"></i>Copy script</button>
+        </div>
+      </section>
+      <div class="examples">
+        <section>
+          <div class="intro">
+            <h2>Markdown &amp; Quarto</h2>
+            <p>Replay the factorization, then drag across the equation to select a term.</p>
+          </div>
+          <pre
+            id="factor"
+          ><code class="language-lyranim">{"version":1,"title":"Factor a quadratic","duration":4,"blocks":[{"id":"main","start":0,"height":540,"items":[{"kind":"tex","value":"x^2-1","at":[480,241],"size":74,"color":"cyan","effects":[{"kind":"match","tex":"(x-1)(x+1)","start":0.65,"duration":2,"pathArc":1.25,"trail":true}]},{"kind":"tex","value":"a^2-b^2=(a-b)(a+b)","at":[480,393],"size":32,"color":"muted"}]}]}</code></pre>
+          <div class="links">
+            <button data-copy="fence" class="line"><i data-icon="copy"></i>Copy fence</button>
+            <details>
+              <summary>View source</summary>
+              <pre id="fence"></pre>
+            </details>
+          </div>
+        </section>
+        <section>
+          <div class="intro">
+            <h2>Inline TikZ</h2>
+            <p>Move a vertex. The dashed altitude stays perpendicular to the base.</p>
+          </div>
+          <script id="projection" type="text/tikz-lyranim" data-theme="warm-monograph">
+            \begin{tikzpicture}
+              \coordinate (A) at (0,0);
+              \coordinate (B) at (6,1);
+              \coordinate (P) at (2,3.4);
+              \coordinate (H) at ($(A)!(P)!(B)$);
+              \draw[blue,very thick,fill=blue,fill opacity=.08] (A)--(B)--(P)--cycle;
+              \draw[orange,thick,dashed] (P)--(H);
+              \pic[draw,orange,angle radius=3mm] {right angle=B--H--P};
+              \foreach \pt/\where in {A/left,B/right,P/above,H/below}
+                \node[\where] at (\pt) {$\pt$};
+            \end{tikzpicture}
+          </script>
+          <div class="links">
+            <button data-copy="tikz" class="line"><i data-icon="copy"></i>Copy TikZ block</button>
+            <details>
+              <summary>View source</summary>
+              <pre id="tikz"></pre>
+            </details>
+          </div>
+        </section>
+      </div>
+      <section class="narrated" id="narration">
+        <div class="intro">
+          <h2>Hear an octave</h2>
+          <p>
+            Play four synthesized notes. Each note has a named cue. Select a word to move both the
+            audio and the equation.
+          </p>
+          <audio
+            controls
+            preload="auto"
+            src="./octave.wav"
+            id="audio"
+            aria-label="Four rising notes"
+          >
+            <track kind="captions" src="./octave.vtt" srclang="en" label="Note names" />
+          </audio>
+          <div id="transcript" aria-label="Interactive transcript"></div>
+          <div class="links">
+            <a href="./octave.vtt" download>Download WebVTT</a
+            ><a href="./octave.wav" download>Download audio</a>
+          </div>
+        </div>
+        <pre
+          id="octave"
+          data-time="0"
+        ><code class="language-lyranim">{"version":1,"title":"Frequency and the octave","duration":6,"timeline":[{"id":"root","time":0},{"id":"third","time":1.5},{"id":"fifth","time":3},{"id":"octave","time":4.5}],"blocks":[{"id":"notes","start":0,"height":540,"items":[{"kind":"tex","value":"C_4\\quad 261.63\\,\\mathrm{Hz}","at":[480,224],"size":62,"color":"cyan","effects":[{"kind":"match","tex":"E_4\\quad 329.63\\,\\mathrm{Hz}","start":1.5,"duration":0.26},{"kind":"match","tex":"G_4\\quad 392.00\\,\\mathrm{Hz}","start":3,"duration":0.26},{"kind":"match","tex":"C_5\\quad 523.25\\,\\mathrm{Hz}","start":4.5,"duration":0.26}]},{"kind":"tex","value":"f(C_5)=2f(C_4)","size":37,"at":[480,365],"color":"amber"}]}]}</code></pre>
+      </section>
+      <div class="examples">
+        <section class="intro">
+          <h2>Jupyter &amp; Colab</h2>
+          <p>
+            Install the
+            <a
+              class="inline"
+              href="https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-2.1.0-py3-none-any.whl"
+              >Python wheel</a
+            >
+            in a trusted notebook. Leave the scene as the last expression in a cell.
+          </p>
+          <pre id="py">
+from lyranim import Scene
+
+(Scene("A square")
+ .tex("(x+1)^2", name="eq")
+ .match("eq", "x^2+2x+1", duration=2)
+ .wait(1))</pre>
+          <div class="links">
+            <button data-copy="py" class="line"><i data-icon="copy"></i>Copy Python</button
+            ><a href="./lyranim.ipynb" download>Notebook ↓</a>
+          </div>
+        </section>
+        <section class="intro">
+          <h2>LaTeX manuscripts</h2>
+          <p>
+            Extract each diagram, audit it in both themes and generate an interactive gallery
+            alongside standalone TikZ.
+          </p>
+          <pre id="cli">
+npm install https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-2.1.0.tgz
+npm install --save-dev playwright
+npx playwright install chromium
+npx lyranim upgrade-tex manuscript.tex</pre>
+          <div class="links">
+            <button data-copy="cli" class="line"><i data-icon="copy"></i>Copy commands</button>
+            <a href="./manuscript/">Open the gallery →</a
+            ><a href="./manuscript.tex" download>Source .tex ↓</a>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <span>Lyranim 2.1.0</span><a href="./">Studio</a
+        ><a href="https://github.com/parvardi/lyranim/tree/main/python">Python package</a
+        ><a href="./lyranim-autoload.global.js" download>Autoloader ↓</a
+        ><a href="./NOTICES.txt">Licenses</a>
+      </footer>
+    </main>
+    <dialog id="manual">
+      <form method="dialog">
+        <h2>Copy to clipboard</h2>
+        <button class="icon" aria-label="Close"><i data-icon="close"></i></button>
+      </form>
+      <textarea readonly aria-label="Copy manually" rows="5"></textarea>
+    </dialog>
+    <output id="toast" role="status" hidden></output>
+  </body>
+</html>

@@ -1,0 +1,40 @@
+% @slider t 0 1 0.01 0.32
+\begin{tikzpicture}
+  % Drag any of the four gold points
+  \coordinate (P0) at (0,0.6);
+  \coordinate (P1) at (2.3,5);
+  \coordinate (P2) at (9.1,-1.1);
+  \coordinate (P3) at (11.4,3.3);
+
+  % Interpolate along the control polygon
+  \coordinate (E) at ($(P0)!\t!(P1)$);
+  \coordinate (F) at ($(P1)!\t!(P2)$);
+  \coordinate (G) at ($(P2)!\t!(P3)$);
+  \coordinate (U) at ($(E)!\t!(F)$);
+  \coordinate (V) at ($(F)!\t!(G)$);
+  \coordinate (X) at ($(U)!\t!(V)$);
+
+  % @cue(polygon) 0
+  \draw[muted,dashed] (P0)--(P1)--(P2)--(P3);
+  \draw[violet,thick] (E)--(F)--(G);
+  \foreach \p in {E,F,G}
+    \fill[violet] (\p) circle (0.06);
+
+  % @cue(segment) 1.5
+  \draw[teal,very thick] (U)--(V);
+  \foreach \p in {U,V}
+    \fill[teal] (\p) circle (0.075);
+
+  % @cue(curve) 2.5
+  \draw[cyan,ultra thick]
+    (P0) .. controls (P1) and (P2) .. (P3);
+  \fill[orange,opacity=0.16] (X) circle (0.24);
+  \fill[orange] (X) circle (0.1);
+
+  \node[left]  at (P0) {$P_0$};
+  \node[left]  at (P1) {$P_1$};
+  \node[right] at (P2) {$P_2$};
+  \node[right] at (P3) {$P_3$};
+  \node[cyan,font=\Large] at (5.7,-2.3)
+    {$B(t)=(1-t)^3P_0+3(1-t)^2tP_1+3(1-t)t^2P_2+t^3P_3$};
+\end{tikzpicture}

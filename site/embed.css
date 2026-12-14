@@ -1,0 +1,208 @@
+.wrap {
+  max-width: 1240px;
+}
+.guide,
+.links a {
+  color: var(--focus);
+  font-size: 14px;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lead {
+  margin: clamp(28px, 4vw, 64px) 0 32px;
+}
+h1 {
+  font-size: clamp(34px, 4vw, 52px);
+  font-weight: 580;
+  letter-spacing: -1.8px;
+  line-height: 1.2;
+}
+h2 {
+  font-size: 22px;
+}
+p {
+  color: var(--muted);
+  line-height: 1.6;
+  max-width: 68ch;
+  margin-top: 8px;
+}
+.lead p {
+  font-size: 17px;
+}
+.inline {
+  color: var(--focus);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.snippet {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--pane);
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+code,
+pre {
+  font: 14px/1.68 var(--mono);
+  color: var(--sky);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.examples,
+.narrated {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 24px 0;
+}
+.examples section,
+.narrated {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  display: flex;
+  flex-direction: column;
+}
+.intro,
+.examples section.intro {
+  padding: 24px;
+}
+.examples .intro:not(section) {
+  flex: auto;
+}
+lyranim-player {
+  min-width: 0;
+  display: block;
+}
+.examples .links {
+  padding: 17px 22px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.links button,
+.snippet button {
+  font-size: 14px;
+  flex: none;
+}
+details {
+  max-width: 100%;
+}
+details[open] {
+  flex-basis: 100%;
+}
+summary {
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--focus);
+}
+pre {
+  margin: 16px 0;
+  background: var(--pane);
+  padding: 14px 18px;
+  border-radius: 9px;
+}
+details pre {
+  max-height: 250px;
+  overflow: auto;
+}
+.narrated {
+  display: grid;
+  align-items: center;
+  background: var(--surface);
+}
+.narrated .intro {
+  min-width: 0;
+}
+.narrated lyranim-player {
+  margin: 14px;
+}
+audio {
+  width: 100%;
+  margin: 18px 0 6px;
+}
+#transcript {
+  margin: 10px 0 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ly-word {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.ly-word[aria-current] {
+  background: var(--focus);
+  color: var(--bg);
+}
+.intro .links {
+  padding: 8px 0 0;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.examples .intro .links {
+  margin-top: auto;
+}
+footer {
+  margin-top: 52px;
+}
+@media (max-width: 900px) {
+  .examples,
+  .narrated {
+    grid-template-columns: 100%;
+    gap: 18px;
+  }
+  .wrap {
+    max-width: 710px;
+  }
+  .narrated .intro {
+    padding-bottom: 0;
+  }
+  .intro,
+  .examples section.intro {
+    padding: 20px;
+  }
+  .examples .links {
+    padding: 16px;
+  }
+  .intro .links {
+    padding: 0;
+  }
+}
+@media (max-width: 500px) {
+  .lead p {
+    font-size: 16px;
+  }
+  code,
+  pre {
+    font-size: 12px;
+  }
+  .snippet {
+    padding: 14px;
+  }
+  .intro,
+  .examples section.intro {
+    padding: 16px;
+  }
+  .guide {
+    font-size: 13px;
+  }
+  .narrated lyranim-player {
+    margin: 0;
+  }
+  .examples .links {
+    gap: 9px;
+  }
+  h2 {
+    font-size: 20px;
+  }
+}

@@ -9,15 +9,28 @@ import assert from "node:assert/strict"
 import ts from "typescript"
 import { browserSession } from "./browser.mjs"
 import v1 from "../tests/v1-exports.json" with { type: "json" }
+import v2 from "../tests/v2-exports.json" with { type: "json" }
 import { parseTape } from "../dist/index.js"
 
-const archive = resolve(process.argv[2] ?? "output/v2/lyranim-1.0.0.tgz")
-const sum = createHash("sha512").update(readFileSync(archive)).digest("base64")
-assert.equal(
-  sum,
-  "0l3tRZvzikovTiXFDNIbPBTvpI0p1LR6YT2ml/KYphYU98MQkZDtovzE/PMoOPbi+MfmCuF66AlGScVcpM5FeQ==",
-  "Expected the published lyranim@1.0.0 tarball",
+const second = process.argv[2] === "--v2"
+const version = second ? "2.0.0" : "1.0.0"
+const archive = resolve(
+  process.argv[second ? 3 : 2] ??
+    (second ? "output/v2/release/lyranim-2.0.0.tgz" : "output/v2/lyranim-1.0.0.tgz"),
 )
+const bytes = readFileSync(archive)
+// Verify against the GitHub release asset digest (v2) or npm integrity (v1)
+// before extracting or importing any code from the supplied archive.
+if (second)
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    "89b9496288a55f5fa91a62aee2b9202208b4b011172e3166d4ee99511e3b598d",
+  )
+else
+  assert.equal(
+    createHash("sha512").update(bytes).digest("base64"),
+    "0l3tRZvzikovTiXFDNIbPBTvpI0p1LR6YT2ml/KYphYU98MQkZDtovzE/PMoOPbi+MfmCuF66AlGScVcpM5FeQ==",
+  )
 mkdirSync("output/v2", { recursive: true })
 const dir = mkdtempSync(resolve("output/v2/release-v1-"))
 const root = join(dir, "package")
@@ -25,16 +38,35 @@ const entry = (s) => pathToFileURL(join(root, s)).href
 const read = (name) => JSON.parse(readFileSync(join(root, name), "utf8"))
 const client = join(dir, "client.mts")
 
-function checkClient(code) {
+function checkClient(code, comparePublic = false) {
   writeFileSync(client, code)
-  const program = ts.createProgram([client], {
+  const options = {
     strict: true,
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.NodeNext,
     noEmit: true,
     verbatimModuleSyntax: true,
     types: [],
-  })
+  }
+  const host = ts.createCompilerHost(options)
+  if (comparePublic) {
+    // Two copies of the *same* release get different nominal private brands
+    // and cannot both register the same HTML tag in one TS program. Project
+    // only their public shapes for cross-assignment. Each complete module,
+    // including its original DOM augmentation, also compiles on its own.
+    const read = host.readFile.bind(host)
+    host.readFile = (file) => {
+      const source = read(file)
+      if (!source) return source
+      if (file === join(root, "dist/index.d.ts"))
+        return source
+          .replaceAll("#private;", "")
+          .replace('"lyranim-player":LyranimElement', '"lyranim-player-2-0":LyranimElement')
+      if (file === resolve("dist/index.d.ts")) return source.replaceAll("#private;", "")
+      return source
+    }
+  }
+  const program = ts.createProgram([client], options, host)
   const issues = ts.getPreEmitDiagnostics(program)
   if (issues.length)
     throw Error(
@@ -55,10 +87,10 @@ try {
     dir,
     "package/dist",
     "package/package.json",
-    "package/examples/first.json",
+    ...(second ? [] : ["package/examples/first.json"]),
   ])
   const pkg = read("package.json")
-  assert.equal(pkg.version, "1.0.0")
+  assert.equal(pkg.version, version)
   // A v2 function must accept every v1 argument tuple. A v2 instance
   // must still supply every v1 member, including the old method calls.
   // The two new discriminants in Effect and additional models are allowed
@@ -74,7 +106,7 @@ try {
   `
   let modules = 0,
     names = 0
-  for (const [spec, keys] of Object.entries(v1)) {
+  for (const [spec, keys] of Object.entries(second ? v2 : v1)) {
     const k = spec.replace("lyranim", ".")
     let file = pkg.exports[k]
     for (const [pattern, path] of Object.entries(pkg.exports)) {
@@ -100,9 +132,23 @@ try {
       spec +
       '"\n'
     clientCode += "const calls" + i + ":Members<typeof Old" + i + ">=New" + i + "\n"
+    if (second) clientCode += "const api" + i + ":typeof Old" + i + "=New" + i + "\n"
     names += keys.length
   }
-  const base = checkClient(clientCode)
+  if (second) {
+    const imports = clientCode.split("\n").filter((line) => line.startsWith("import *"))
+    for (const version of ["Old", "New"]) {
+      checkClient(
+        imports.filter((line) => line.includes("as " + version)).join("\n") +
+          "\nconst element:" +
+          version +
+          '0.LyranimElement=document.createElement("lyranim-player")',
+      )
+    }
+    clientCode +=
+      '\nconst tag: HTMLElementTagNameMap["lyranim-player-2-0"]=document.createElement("lyranim-player")\n'
+  }
+  const base = checkClient(clientCode, second)
   const tc = base.getTypeChecker()
   let types = 0
   for (const statement of base.getSourceFile(client).statements) {
@@ -122,12 +168,12 @@ try {
       clientCode += "type Contract" + types++ + "=Input<" + constraint + ">\n"
     }
   }
-  checkClient(clientCode)
+  checkClient(clientCode, second)
   console.log({ modules, names, types })
   const { showcase, classroomShowcase } = await import(entry("dist/showcase/index.js"))
-  assert.equal(showcase.length, 24)
+  assert.equal(showcase.length, second ? 36 : 24)
   const tall = classroomShowcase()
-  const tapes = [...showcase, read("examples/first.json")]
+  const tapes = second ? showcase : [...showcase, read("examples/first.json")]
   for (const t of [...tapes, tall]) {
     const data = JSON.parse(JSON.stringify(t))
     assert.deepEqual(parseTape(JSON.stringify(t)), data)
@@ -160,7 +206,7 @@ try {
     await session.close()
   }
   console.log(
-    "Verified npm SHA-512, v1 calls and input types,",
+    "Verified archive digest, v" + version + " calls and input types,",
     tapes.length + 1,
     "tapes,",
     frames,

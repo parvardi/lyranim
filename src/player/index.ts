@@ -17,6 +17,9 @@ import { Frame, html, svg, reasons, rich } from "./frame.js"
 import { arrowGeometry } from "../geometry/ink.js"
 import { download, worksheet } from "./worksheet.js"
 import { typeset } from "../tex/index.js"
+import { clocks } from "./narration.js"
+export { syncNarration, narrationTimeline, wordOffsets, parseWebVTT } from "./narration.js"
+export type { NarrationWord, NarrationOptions } from "./narration.js"
 export type { FrameOptions } from "./still.js"
 export { worksheet, toSVG } from "./worksheet.js"
 export type Mode = "classroom" | "cinema"
@@ -191,6 +194,7 @@ export function player(
       sliders,
     )
   const frames = new Map<number, Frame>(),
+    termBlocks = new Map<string, number[]>(),
     holders: HTMLElement[] = [],
     heights = [0]
   const active = () =>
@@ -202,6 +206,7 @@ export function player(
   function mount() {
     lastIndex = -1
     frames.clear()
+    termBlocks.clear()
     holders.length = 0
     heights.length = 1
     page.replaceChildren()
@@ -209,6 +214,15 @@ export function player(
     root.style.setProperty("--paper", themes[theme].paper)
     draw.hidden = undo.hidden = mode === "cinema"
     tape.blocks.forEach((b, i) => {
+      // A dependency may reach many pages back. Keep the actual source
+      // block available while its named term is in a live cue.
+      if (tape.cues?.length && mode === "classroom") {
+        for (const m of JSON.stringify(b.items).matchAll(/\\htmlId\{([A-Za-z][\w-]*)\}/g)) {
+          const list = termBlocks.get(m[1]) ?? []
+          if (list.at(-1) !== i) list.push(i)
+          termBlocks.set(m[1], list)
+        }
+      }
       heights.push(heights[i] + b.height)
       const el = html("div", "ly-slot", page)
       el.style.height = b.height + "px"
@@ -280,7 +294,11 @@ export function player(
     }
   }
   function seek(seconds: number, snap = false, audit = false) {
+    renderTime(seconds, snap, audit, false)
+  }
+  function renderTime(seconds: number, snap: boolean, audit: boolean, mediaFrame: boolean) {
     if (destroyed) return
+    const previous = time
     time = clamp(seconds, 0, tape.duration)
     const index = active(),
       cinema = mode === "cinema"
@@ -291,10 +309,16 @@ export function player(
     }
     const top = cinema ? 0 : viewport.scrollTop,
       bottom = cinema ? 0 : top + viewport.clientHeight
+    // Use the same conversion as seeking. 1.001 * 1000 rounds below 1001.
+    const cues = tape.cues?.filter((c) => c.tStartMs / 1000 <= time && time < c.tEndMs / 1000)
+    const ids = cues?.flatMap((c) => c.termIds ?? []) ?? []
+    const referenced = ids.length ? new Set(ids.flatMap((k) => termBlocks.get(k) ?? [])) : undefined
     for (let i = 0; i < holders.length; i++) {
       const b = tape.blocks[i]
       const visible =
-        i === index || (!cinema && heights[i + 1] >= top - 600 && heights[i] < bottom + 600)
+        i === index ||
+        referenced?.has(i) ||
+        (!cinema && heights[i + 1] >= top - 600 && heights[i] < bottom + 600)
       if (!visible) {
         frames.get(i)?.root.remove()
         frames.delete(i)
@@ -321,10 +345,7 @@ export function player(
       }
     }
     arrows.replaceChildren()
-    if (tape.cues) {
-      // Use the same conversion as seeking. 1.001 * 1000 rounds below 1001.
-      const cues = tape.cues.filter((c) => c.tStartMs / 1000 <= time && time < c.tEndMs / 1000)
-      const ids = cues.flatMap((c) => c.termIds ?? [])
+    if (cues) {
       for (const el of page.querySelectorAll<HTMLElement>("[data-term]"))
         el.classList.toggle("ly-focus", ids.includes(el.dataset.term!))
       const arrow = cues.find((c) => c.action === "connect_terms_arrow")
@@ -424,12 +445,14 @@ export function player(
       range.value = String(sliding.get(x.name)?.target ?? v)
       output.value = range.value
     }
+    if (!mediaFrame && time !== previous) clocks.get(root)?.seek(time)
     options.onTimeUpdate?.(time)
   }
   function pause() {
     // A scrub or explicit pause may arrive before the first font layout.
     startOnReady = false
     playing = false
+    clocks.get(root)?.pause()
     cancelAnimationFrame(raf)
     toggle.textContent = "Play"
   }
@@ -437,13 +460,15 @@ export function player(
     if (playing || destroyed) return
     if (time >= tape.duration) seek(0)
     playing = true
+    clocks.get(root)?.play()
     toggle.textContent = "Pause"
     stamp = performance.now()
     function step(now: number) {
       if (!playing) return
       const dt = Math.max(0, now - stamp) / 1000
       advance(dt)
-      seek(time + dt * rate)
+      const synchronized = clocks.get(root)?.read?.()
+      renderTime(synchronized ?? time + dt * rate, false, false, synchronized !== undefined)
       stamp = now
       if (time < tape.duration) raf = requestAnimationFrame(step)
       else {
@@ -606,6 +631,7 @@ export function player(
   function destroy() {
     destroyed = true
     pause()
+    clocks.get(root)?.destroy()
     observer.disconnect()
     root.remove()
   }
@@ -638,6 +664,7 @@ export function player(
     },
     set playbackRate(v: number) {
       if (!(v > 0 && Number.isFinite(v))) throw RangeError("Invalid rate")
+      clocks.get(root)?.rate(v)
       rate = v
     },
     get time() {

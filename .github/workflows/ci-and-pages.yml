@@ -1,0 +1,101 @@
+name: CI and Pages
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install locked dependencies, Chromium and native export tools
+        run: |
+          npm ci --no-audit --no-fund
+          bash .github/install-browser.sh ffmpeg texlive-latex-extra texlive-pictures texlive-fonts-recommended texlive-plain-generic lmodern
+      - name: Engine, compatibility contracts, browser and Python tests
+        run: |
+          npm test
+          npm run test:python
+          python3 -m pip wheel --no-deps --wheel-dir output/v2.1/wheels ./python
+      - name: Build static Studio, gallery, autoloader and upgraded manuscript
+        run: npm run build
+      - name: Audit all tapes, sliders and manuscript round trips
+        run: |
+          npm run audit -- --both-themes
+          node scripts/lyranim.mjs audit site/hero.tex --both-themes --all-sliders --fps 24
+          npm run check:manuscript
+          node scripts/check-tex.mjs
+      - name: Gallery masters, responsive screenshots and WCAG contrast
+        run: |
+          npm run render:gallery
+          npm run review:site -- ci
+          node scripts/check-responsive.mjs
+      - name: All scenes and routes under both relative bases
+        run: npm run check:web
+      - name: Verify the distributable in an offline consumer
+        run: |
+          npm run pack:verified
+          npm install --prefix "$RUNNER_TEMP/consumer-cache" --ignore-scripts --no-fund --no-audit "katex@$(node -p 'require("./package.json").dependencies.katex')"
+          npm run check:package -- "output/v2.1/release/lyranim-$(node -p 'require("./package.json").version').tgz"
+      - name: Retain render reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review
+          path: |
+            gallery/renders/reviews/current/
+            output/v2.1/visual/ci/
+            output/v2.1/responsive/
+            output/v2.1/web/local/report.json
+            output/v2.1/web/local/error.png
+            output/v2.1/release/npm-pack.json
+            output/v2.1/manuscript/manifest.json
+          retention-days: 14
+      - name: Upload verified site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Confirm the public Studio is serving HTML
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          curl --fail --location --retry 8 --retry-all-errors --retry-delay 5 --output "$RUNNER_TEMP/studio.html" "$SITE"
+          grep -q 'Lyranim Studio' "$RUNNER_TEMP/studio.html"

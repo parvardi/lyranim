@@ -6,11 +6,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 import { chromium } from "playwright"
 import { showcase } from "../dist/showcase/index.js"
+import meta from "../package.json" with { type: "json" }
 
-const dir = "output/pdf/"
+const dir = (process.argv[2] ?? "output/pdf") + "/"
 const tmp = "tmp/pdfs/print-tex/"
 mkdirSync(tmp, { recursive: true })
-const pdf = dir + "lyranim-worksheets-2.0.0.pdf"
+const pdf = dir + "lyranim-worksheets-" + meta.version + ".pdf"
 const execute = (program, args) =>
   execFileSync(program, args, { encoding: "utf8", maxBuffer: 8_000_000, timeout: 120_000 })
 function pages(file) {

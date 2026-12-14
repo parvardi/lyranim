@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lyranim"
+version = "2.1.0"
+description = "Author interactive mathematical animations and display them in Jupyter or Colab"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+dependencies = []
+
+[project.urls]
+Homepage = "https://parvardi.github.io/lyranim/"
+Repository = "https://github.com/parvardi/lyranim"
+
+[tool.setuptools]
+packages = ["lyranim"]

@@ -1,5 +1,44 @@
 # Embed a lesson
 
+## Markdown, Quarto, Astro and PreTeXt
+
+[Try the rendered examples](https://parvardi.github.io/lyranim/embed.html). Add this script once to your HTML template, including a Quarto `include-in-header` or Astro layout.
+
+```html
+<script defer src="https://parvardi.github.io/lyranim/lyranim-autoload.global.js"></script>
+```
+
+Write an ordinary Markdown fence marked `lyranim`.
+
+````markdown
+```lyranim
+\begin{tikzpicture}
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (3,1);
+  \draw[thick] (A)--(B);
+  \node[above] at (B) {$B$};
+\end{tikzpicture}
+```
+````
+
+The rendered HTML can contain `<pre><code class="language-lyranim">` or a `pre` marked `lyranim` or `language-lyranim` with a child `code`. Supply a TikZ picture, v1 tape JSON or portable v6 JSON. For HTML output that retains raw script blocks, use the following equivalent.
+
+```html
+<script type="text/tikz-lyranim" data-theme="warm-monograph">
+  \begin{tikzpicture}
+    \node at (0,0) {$\sum_{k=1}^n k=n(n+1)/2$};
+  \end{tikzpicture}
+</script>
+```
+
+The autoloader replaces each eligible block with one `<lyranim-player>`, including dynamically inserted content. The initial frame is the last frame unless `data-time` in seconds or `data-autoplay` is present. Set `data-mode="classroom"`, `data-rate="1.5"`, `data-loop` or `data-controls="false"` on the source. A `code` attribute takes precedence over its parent. Put `data-lyranim-ignore` on examples that should stay literal. Invalid input remains readable with an inline diagnostic. Only data and the supported TikZ subset are parsed.
+
+For a self-hosted copy, use the [release script](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-autoload.global.js) or `dist/lyranim-autoload.global.js` from `npm run compile`. The small installed npm package also provides `npx lyranim autoload -o lyranim-autoload.global.js`. That offline build uses a data-URL module and needs a page policy that permits it. For the bundled script, omit the CLI step. Both include the fonts. `Lyranim.autoload(root)` scopes a scan to a subtree or an open shadow root and returns a function to disconnect the observer.
+
+For narration and transcripts see [cue sync](WEB_STUDIO.md#cue-synced-narration). For an inline Jupyter or Colab scene, start with the [Python package](../python/README.md) and [example notebook](../site/public/lyranim.ipynb).
+
+## Web Component
+
 Upload the standalone script and your JSON tape to your own static site. A standards-mode HTML page needs two lines. The script includes the engine, KaTeX, styles and WOFF2 fonts. It registers one custom element, exposes the engine on `window.Lyranim` and isolates player styles in an open shadow root. A second embed reuses the same font faces. Lyranim lays out the mathematics from left to right even inside a right-to-left article. Inherited casing, italics and word spacing stay outside the player. The standalone script also measures vector exports and glyph outlines in an isolated root so other math styles on your site stay in place.
 
 ```html
@@ -7,7 +46,7 @@ Upload the standalone script and your JSON tape to your own static site. A stand
 <lyranim-player src="./lesson.json" mode="cinema" theme="obsidian-cinema"></lyranim-player>
 ```
 
-Download [the v2 script](https://github.com/parvardi/lyranim/releases/download/v2.0.0/lyranim-embed.global.js) or build it with `npm run compile`. It lives in `dist/` in a source checkout. Keep the script and tape on the same origin or configure CORS on the tape host. The browser can also load supported TikZ source with a .tex or .tikz extension. For a standalone local file, run the command below. It works offline without a web server.
+Download [the v2.1 script](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-embed.global.js) or build it with `npm run compile`. It lives in `dist/` in a source checkout. Keep the script and tape on the same origin or configure CORS on the tape host. The browser can also load supported TikZ source with a .tex or .tikz extension. For a standalone local file, run the command below. It works offline without a web server.
 
 ```sh
 npx lyranim bundle-html lesson.json -o lesson.html --mode scroll

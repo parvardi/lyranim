@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Edit TikZ, a declarative scene or TypeScript alongside an interactive mathematical animation. Explore 36 studies, copy live equations and export a standalone lesson."
+    />
+    <title>Lyranim Studio · Interactive mathematics</title>
+    <link rel="icon" href="./mark.svg" />
+    <script type="module" src="./studio.ts"></script>
+  </head>
+  <body>
+    <a id="skip" class="skip" href="#preview">Skip to preview</a>
+    <header class="mast">
+      <div class="wrap">
+        <a href="./" class="brand" aria-label="Lyranim home"
+          ><img src="./mark.svg" width="36" height="36" alt="" />Lyranim</a
+        >
+        <nav class="sections" aria-label="Workspace">
+          <a href="#studio" aria-current="page"><i data-icon="code"></i>Studio</a>
+          <a href="#showcase"><i data-icon="grid"></i>Showcase <small>36</small></a>
+          <a href="./embed.html"><i data-icon="book"></i>Embed</a>
+        </nav>
+        <div class="actions">
+          <a
+            class="icon"
+            href="https://github.com/parvardi/lyranim"
+            title="GitHub repository"
+            aria-label="GitHub repository"
+            target="_blank"
+            rel="noopener"
+            ><i data-icon="github"></i
+          ></a>
+          <button
+            class="icon"
+            id="theme"
+            title="Warm monograph"
+            aria-label="Use warm monograph theme"
+          >
+            <i data-icon="sun"></i>
+          </button>
+          <button id="share" class="line"><i data-icon="link"></i>Share</button>
+          <button id="export" class="accent" aria-haspopup="dialog">
+            <i data-icon="download"></i>Export <i data-icon="down"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="studio" aria-label="Lyranim Studio">
+        <div class="scene-bar">
+          <div class="scene-name">
+            <h1>
+              <button id="choose" aria-haspopup="dialog" title="Choose from 36 studies">
+                <span id="title">Cubic Bézier curve</span> <i data-icon="down"></i>
+              </button>
+            </h1>
+            <span class="stepper"
+              ><button
+                class="icon"
+                id="previous"
+                aria-label="Previous scene"
+                title="Previous scene"
+              >
+                <i data-icon="left"></i>
+              </button>
+              <button class="icon" id="next" aria-label="Next scene" title="Next scene">
+                <i data-icon="right"></i></button
+            ></span>
+          </div>
+          <div class="modes" aria-label="Presentation mode">
+            <button id="cinema" aria-pressed="true"><i data-icon="film"></i>Cinema</button>
+            <button id="classroom" title="Infinite Classroom Scroll" aria-pressed="false">
+              <i data-icon="layers"></i>Classroom <span>Scroll</span>
+            </button>
+          </div>
+        </div>
+        <div class="workbench" id="workspace">
+          <section class="source" aria-label="Source editor">
+            <div class="pane-head">
+              <div id="languages" role="group" aria-label="Language">
+                <button data-lang="tikz" aria-pressed="true">TikZ</button>
+                <button data-lang="dsl" title="Declarative v1 or v6 JSON" aria-pressed="false">
+                  DSL
+                </button>
+                <button data-lang="ts" aria-pressed="false">TypeScript</button>
+              </div>
+              <div class="tools">
+                <button
+                  class="accent"
+                  id="run"
+                  hidden
+                  title="Run TypeScript in isolation (⌘/Ctrl Enter)"
+                >
+                  <i data-icon="play"></i>Run
+                </button>
+                <button
+                  class="icon"
+                  id="open"
+                  title="Open .ts, .tex or .json"
+                  aria-label="Open source file"
+                >
+                  <i data-icon="folder"></i>
+                </button>
+                <input hidden id="file" type="file" accept=".ts,.tex,.tikz,.json" />
+                <button class="icon" id="copy" title="Copy source" aria-label="Copy source">
+                  <i data-icon="copy"></i>
+                </button>
+                <button
+                  class="icon"
+                  id="save"
+                  title="Download source (⌘/Ctrl S)"
+                  aria-label="Download source"
+                >
+                  <i data-icon="download"></i>
+                </button>
+              </div>
+            </div>
+            <div id="editor">
+              <pre id="numbers" aria-hidden="true"></pre>
+              <pre id="highlight" aria-hidden="true"></pre>
+              <textarea
+                id="code"
+                aria-label="Scene source"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                wrap="off"
+              ></textarea>
+            </div>
+            <div class="source-foot">
+              <output id="status" role="status">Opening editor…</output>
+              <span id="position"></span>
+              <button id="reference" title="Search API (⌘/Ctrl K)" aria-haspopup="dialog">
+                API <i data-icon="book"></i>
+              </button>
+            </div>
+          </section>
+          <div
+            id="split"
+            role="separator"
+            aria-label="Resize editor"
+            aria-orientation="vertical"
+            aria-valuenow="37"
+            aria-valuemin="27"
+            aria-valuemax="60"
+            tabindex="0"
+          ></div>
+          <section id="stage" class="inspecting" aria-label="Live animation">
+            <div class="pane-head">
+              <div class="preview-label">
+                <i></i><span>Live<span> preview</span></span>
+              </div>
+              <div class="tools">
+                <span id="fps" title="Animation frames per second">… FPS</span>
+                <span id="issues" role="status"></span>
+                <button
+                  id="inspect"
+                  title="Click an object to select its source"
+                  aria-pressed="true"
+                  aria-label="Inspect source"
+                >
+                  <i data-icon="inspect"></i><span>Inspect</span>
+                </button>
+                <button class="icon" id="expand" title="Expand preview" aria-label="Expand preview">
+                  <i data-icon="expand"></i>
+                </button>
+              </div>
+            </div>
+            <div id="preview" tabindex="-1"></div>
+            <div id="transport">
+              <button class="icon accent" id="play" aria-label="Play" title="Play or pause (Space)">
+                <i data-icon="play"></i>
+              </button>
+              <button class="icon" id="restart" aria-label="Restart" title="Restart">
+                <i data-icon="restart"></i>
+              </button>
+              <div class="scrub">
+                <input
+                  type="range"
+                  id="scrub"
+                  min="0"
+                  max="5"
+                  step="any"
+                  value="5"
+                  aria-label="Time in seconds"
+                />
+              </div>
+              <output id="time">5.00 / 5.00</output>
+              <select aria-label="Playback rate" id="rate">
+                <option value="0.25">0.25×</option>
+                <option value="0.5">0.5×</option>
+                <option selected value="1">1×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+              </select>
+            </div>
+          </section>
+        </div>
+        <div class="below">
+          <p id="hint">
+            <i data-icon="move"></i
+            ><span>Drag the gold points, adjust t or select part of the equation.</span>
+          </p>
+          <button id="reset"><i data-icon="restart"></i>Reset scene</button>
+        </div>
+      </section>
+      <section id="showcase" aria-labelledby="studies">
+        <div class="collection-top">
+          <h2 id="studies">Showcase <span>36</span></h2>
+          <div class="filters">
+            <label class="search"
+              ><i data-icon="search"></i
+              ><input
+                id="search"
+                type="search"
+                placeholder="Search studies"
+                aria-label="Search studies"
+            /></label>
+            <select id="domain" aria-label="Filter by domain">
+              <option value="">All domains</option>
+            </select>
+          </div>
+        </div>
+        <div id="collection"></div>
+        <p id="empty" hidden>No matching studies. Try a subject or a study number.</p>
+      </section>
+      <footer>
+        <span>Lyranim 2.1.0</span><a href="./embed.html">Markdown &amp; notebooks</a
+        ><a href="./manuscript/">LaTeX upgrader</a
+        ><a href="https://github.com/parvardi/lyranim">GitHub</a
+        ><a href="./NOTICES.txt">Licenses</a>
+      </footer>
+    </main>
+    <dialog id="chooser" aria-label="Switch scene">
+      <form method="dialog">
+        <h2>Choose a scene</h2>
+        <button class="icon" aria-label="Close"><i data-icon="close"></i></button>
+      </form>
+      <label class="search"
+        ><i data-icon="search"></i
+        ><input
+          id="filter"
+          type="search"
+          placeholder="Find a scene or a domain"
+          autofocus
+          aria-label="Find a scene"
+      /></label>
+      <div id="options">
+        <button id="example">
+          <i data-icon="code"></i>TypeScript example · The distributive law
+        </button>
+      </div>
+    </dialog>
+    <dialog id="exports" aria-label="Export scene">
+      <form method="dialog">
+        <h2>Export scene</h2>
+        <button class="icon" aria-label="Close"><i data-icon="close"></i></button>
+      </form>
+      <p id="frameAt"></p>
+      <div id="formats">
+        <button data-format="embed">
+          <i data-icon="code"></i
+          ><span>Copy &lt;lyranim-player&gt; HTML<small>One script and an inline tape</small></span
+          ><i data-icon="copy"></i>
+        </button>
+        <button data-format="html">
+          <i data-icon="film"></i
+          ><span
+            >Download standalone .html<small>Interactive playback, including offline</small></span
+          ><i data-icon="download"></i>
+        </button>
+        <button data-format="tex">
+          <i data-icon="tex"></i
+          ><span>Export .tex (TikZ)<small>Current frame for LaTeX</small></span
+          ><i data-icon="download"></i>
+        </button>
+        <button data-format="svg">
+          <i data-icon="image"></i
+          ><span>Export .svg<small>Vector frame with selectable math</small></span
+          ><i data-icon="download"></i>
+        </button>
+        <button data-format="json">
+          <i data-icon="file"></i
+          ><span>Download .json tape<small>Declarative source and animation cues</small></span
+          ><i data-icon="download"></i>
+        </button>
+      </div>
+    </dialog>
+    <dialog id="api" aria-label="API reference">
+      <form method="dialog">
+        <h2>API reference</h2>
+        <button class="icon" aria-label="Close"><i data-icon="close"></i></button>
+      </form>
+      <label class="search"
+        ><i data-icon="search"></i
+        ><input
+          id="query"
+          type="search"
+          autofocus
+          aria-label="Find an API"
+          placeholder="Find a function or type"
+      /></label>
+      <div id="matches"></div>
+    </dialog>
+    <dialog id="manual">
+      <form method="dialog">
+        <h2>Copy to clipboard</h2>
+        <button class="icon" aria-label="Close"><i data-icon="close"></i></button>
+      </form>
+      <textarea readonly aria-label="Copy manually" rows="5"></textarea>
+    </dialog>
+    <output id="toast" role="status" hidden></output>
+  </body>
+</html>

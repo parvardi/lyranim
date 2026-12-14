@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { browserSession } from "./browser.mjs"
 import { showcase, classroomShowcase } from "../dist/showcase/index.js"
+import meta from "../package.json" with { type: "json" }
 
 const dir = process.argv[2] || "output/pdf"
 await mkdir(dir, { recursive: true })
@@ -14,7 +15,7 @@ try {
   })
   await page.exposeFunction("printCollection", async () => {
     await page.pdf({
-      path: join(dir, "lyranim-worksheets-2.0.0.pdf"),
+      path: join(dir, "lyranim-worksheets-" + meta.version + ".pdf"),
       format: "A4",
       landscape: true,
       printBackground: true,

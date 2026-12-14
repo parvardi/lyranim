@@ -118,7 +118,10 @@ export function picture(
   let pixels = false
   const attrsFor = (o: Options, kind: string) => {
     const map = new Map<string, string>()
-    for (const [key, v] of o) map.set(colors.get(key) ?? key, colors.get(v) ?? v)
+    for (const [key, v] of o) {
+      if (/^\\[A-Za-z]+/.test(key)) throw Error("Unsupported style macro " + key)
+      map.set(colors.get(key) ?? key, colors.get(v) ?? v)
+    }
     const p = pathStyle(map, kind)
     if (pixels && p.width && map.has("line width"))
       p.width = (pgfMath(map.get("line width")!) * 96) / 2.54
@@ -168,7 +171,17 @@ export function picture(
       sourceSpan,
       color: attrsFor(o, "node").color,
       size:
-        pixels && o.has("scale") ? (term(o.get("scale")!) * 960) / 72.27 : o.has("small") ? 18 : 24,
+        pixels && o.has("scale")
+          ? (term(o.get("scale")!) * 960) / 72.27
+          : o.has("small")
+            ? 18
+            : o.get("font") === "\\Large"
+              ? 32
+              : o.get("font") === "\\large"
+                ? 28
+                : o.get("font") === "\\small"
+                  ? 21
+                  : 24,
       opacity: term(o.get("opacity") ?? "1"),
       family: body.startsWith("\\rmfamily")
         ? "serif"
@@ -316,6 +329,46 @@ export function picture(
       }
       emit(g, undefined, back, style)
     }
+    // The angles library measures the two rays at the middle named vertex.
+    // Coordinates are still y-up here. Convert to screen pixels only once.
+    function pic(style: Options) {
+      name()
+      const spec = c.group()
+      const match = /^(right angle|angle)\s*=\s*(.+)$/.exec(spec)
+      if (!match) throw Error("Unsupported TikZ pic " + spec.slice(0, 60))
+      const ids = unwrap(match[2]).split(/\s*--\s*/)
+      if (ids.length !== 3 || ids.some((k) => !Object.hasOwn(coords, k)))
+        throw Error("Expected three named angle vertices")
+      const [a, b, d] = ids.map((k) => coords[k])
+      const r = term(style.get("angle radius") ?? "5mm")
+      const eccentricity = term(style.get("angle eccentricity") ?? ".6")
+      const square = match[1] === "right angle"
+      if (!(r > 0) || !dist(a, b) || !dist(b, d)) throw Error("Degenerate angle marker")
+      const from = angle(sub(a, b)),
+        to = angle(sub(d, b))
+      const sweep = to - from + (to < from ? TAU : 0)
+      const u = cis(from, r),
+        v = cis(to, r)
+      const points = square ? [add(b, u), add(add(b, u), v), add(b, v)] : arc(b, r, from, sweep)
+      const ink = attrsFor(style, kind === "draw" || kind === "filldraw" ? "draw" : "path")
+      // Separate the sector and its rim. Stroking the radii changes TikZ's
+      // geometry and would also draw an extra pair of arrow shafts.
+      if (ink.fill)
+        emit(path([b, ...points], { ...ink, width: 0, closed: true, arrow: false, sourceSpan }))
+      if (ink.width) emit(path(points, { ...ink, fill: undefined, sourceSpan }))
+      const quote = [...style.keys()].find((k) => k.startsWith('"'))
+      if (quote && !/^".*"$/.test(quote)) throw Error("Unsupported pic quote options")
+      const body = quote?.slice(1, -1) ?? style.get("pic text")
+      if (body) {
+        const at = add(b, cis(from + sweep / 2, r * eccentricity * (square ? Math.SQRT2 : 1)))
+        makeNode(at, unwrap(body), style, sourceSpan)
+      }
+    }
+    if (kind === "pic") {
+      pic(o)
+      if (c.skip().rest) throw Error("Unexpected pic suffix")
+      return
+    }
     if (c.skip().rest.startsWith("node")) {
       c.expect("node")
       const attrs = style("node"),
@@ -324,6 +377,10 @@ export function picture(
       makeNode(q, c.group(), attrs, sourceSpan, id)
     }
     while (c.skip().rest) {
+      if (c.eat("pic")) {
+        pic(style("pic"))
+        continue
+      }
       current = point()
       startName = lastName
       const start = current,
@@ -336,6 +393,10 @@ export function picture(
         current = q
       }
       while (c.skip().rest) {
+        if (c.eat("pic")) {
+          pic(style("pic"))
+          continue
+        }
         const join = c.take(/^(?:--|\|-|-\||to\b|edge\b|\.\.)/)
         if (join && c.eat("cycle")) {
           closed = true
@@ -615,7 +676,7 @@ export function picture(
         continue
       }
       const kind = c
-        .take(/^\\(?:coordinate|node|draw|path|filldraw|fill|shadedraw|shade)\b/)
+        .take(/^\\(?:coordinate|node|draw|path|filldraw|fill|shadedraw|shade|pic)\b/)
         .slice(1)
       if (!kind)
         throw Error("Unsupported TikZ command at " + start + " near " + c.rest.slice(0, 28))

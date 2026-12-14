@@ -29,6 +29,10 @@ See [examples/lesson.mjs](examples/lesson.mjs) for a two-block source and synthe
 
 ## Build the tape
 
+For a visual starting point, use [Web Studio](https://parvardi.github.io/lyranim/) and its [guide](docs/WEB_STUDIO.md). For a manuscript, run `lyranim upgrade-tex article.tex` from an installed project with Playwright. Inspect every status in `article-lyranim/manifest.json` and keep the original source for unsupported macros. In a notebook use the [Python builder](python/README.md). Manim imports are AST data only. Do not run imported programs.
+
+To match narration, place `yield cue("expand")` before the relevant animation or add `% @cue(expand) 1.5` in TikZ. Align that marker with a WebVTT cue or an explicit word offset. Test reverse seeking and a click on each cue. Share only public material. A permalink contains the editable scene and current view.
+
 Use the [TypeScript API](docs/API.md) for computation. Prefer [JSON](examples/first.json) for a small authored transition. Start from a 960 × 540 frame. Coordinates increase right and down. Use seconds and radians. Put derivations in separate blocks if a single equation needs to shrink below readable size.
 
 ```ts

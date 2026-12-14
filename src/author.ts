@@ -9,12 +9,13 @@ import {
   type LyranimTapeV1,
   type Block,
   type TextItem,
+  type TimelineCue,
   parseTape,
 } from "./tape.js"
 
 type Action =
   { target: Item; effect: Effect } | { run(at: number, items: Item[]): void; start: number }
-export type Animation = { actions: Action[]; duration: number }
+export type Animation = { actions: Action[]; duration: number; timeline?: TimelineCue[] }
 type Options = { duration?: number; ease?: Ease; pathArc?: number }
 type EffectData = Effect extends infer E
   ? E extends Effect
@@ -84,11 +85,15 @@ export function TransformMatchingTex(
 export const Cancel = (m: TextItem, ids: string[], o?: Options) =>
   action(m, { kind: "cancel", ids }, o)
 export const wait = (duration: number): Animation => ({ duration, actions: [] })
+/** Mark the current scene time without advancing it. */
+export const cue = (id: string): Animation => ({ ...wait(0), timeline: [{ id, time: 0 }] })
 export function LaggedStart(animations: Animation[], lagRatio = 0.16): Animation {
   let cursor = 0,
     duration = 0
   const actions: Action[] = []
+  const timeline: TimelineCue[] = []
   for (const a of animations) {
+    for (const c of a.timeline ?? []) timeline.push({ id: c.id, time: cursor + c.time })
     for (const x of a.actions)
       actions.push(
         "target" in x
@@ -98,7 +103,7 @@ export function LaggedStart(animations: Animation[], lagRatio = 0.16): Animation
     duration = Math.max(duration, cursor + a.duration)
     cursor += a.duration * lagRatio
   }
-  return { actions, duration }
+  return timeline.length ? { actions, duration, timeline } : { actions, duration }
 }
 export const Succession = (...animations: Animation[]) => LaggedStart(animations, 1)
 export const AnimationGroup = (...animations: Animation[]) => LaggedStart(animations, 0)
@@ -173,7 +178,10 @@ export function scene(
     b: Block = { id: "main", start: 0, height: 540, items: [] }
   const blocks = [b],
     refs = new Map<Item, Item>()
+  const timeline: TimelineCue[] = []
   for (const beat of script()) {
+    if ("timeline" in beat)
+      for (const c of beat.timeline ?? []) timeline.push({ id: c.id, time: t + c.time })
     if ("block" in beat) {
       if (!t && !b.items.length) blocks.pop()
       b = { id: beat.block, start: t, title: beat.title, height: beat.height ?? 540, items: [] }
@@ -204,5 +212,12 @@ export function scene(
       }
     t += beat.duration
   }
-  return parseTape({ version: 1, title, duration: t || 1, blocks, ...options })
+  return parseTape({
+    version: 1,
+    title,
+    duration: t || 1,
+    blocks,
+    ...options,
+    ...(timeline.length ? { timeline: timeline.sort((a, b) => a.time - b.time) } : {}),
+  })
 }
