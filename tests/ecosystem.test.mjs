@@ -232,6 +232,36 @@ test("Batch CLI • partial diagnostics preserve later figures and the source, w
   assert.ok(!(await page.evaluate(() => window.ran)))
   assert.match(await page.locator("h2").last().textContent(), /window.ran/)
 })
+test("Batch CLI • a parameterized command reports the call line and retains adjacent figures", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "lyranim-lines-"))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  const file = join(folder, "chapter.tex")
+  const source = [
+    "\\newcommand{\\DotAt}[1]{\\fill (#1,0) circle (2pt);}",
+    tikz,
+    "\\begin{tikzpicture}",
+    "\\draw (0,0)--(6,0);",
+    "\\DotAt{4}",
+    "\\end{tikzpicture}",
+    tikz,
+  ].join("\n")
+  writeFileSync(file, source)
+  const command = spawnSync(process.execPath, ["scripts/cli.mjs", "upgrade-tex", file], {
+    encoding: "utf8",
+    timeout: 30000,
+  })
+  assert.equal(command.status, 1, command.stderr)
+  assert.match(command.stderr, /chapter\.tex:5: error.*DotAt/)
+  const output = join(folder, "chapter-lyranim")
+  const manifest = JSON.parse(readFileSync(join(output, "manifest.json"), "utf8"))
+  assert.deepEqual(
+    manifest.figures.map((f) => f.status),
+    ["passed", "failed", "passed"],
+  )
+  assert.equal(manifest.figures[1].diagnostics[0].line, 5)
+  assert.equal(manifest.summary.errors, 1)
+  assert.equal(readFileSync(file, "utf8"), source)
+})
 const digest = "a".repeat(64)
 const trace = {
   format: 1,

@@ -223,6 +223,57 @@ test("Literal regions inside a picture do not produce extra geometry or cues", (
   assert.equal(paths(compileTikz(f.source).items).length, 1)
   assert.equal(fromTikz(f.source).timeline, undefined)
 })
+const customMark = tex`\newcommand{\DotAt}[1]{\fill (#1,0) circle (2pt);}`
+for (const [name, definitions, use, pattern] of [
+  ["parameterized", customMark, tex`\DotAt{4}`, /DotAt/],
+  ["alias", customMark + tex`\newcommand{\markfour}{\DotAt{4}}`, tex`\markfour`, /DotAt/],
+  ["recursive", tex`\newcommand{\a}{\b}\newcommand{\b}{\a}`, tex`\a`, /Recursive/],
+] as const)
+  test("Manuscript line • " + name + " reports the invocation through CRLF and comments", () => {
+    const lines = [
+      definitions,
+      tex`\tikzset{side/.style={blue, thick}}`,
+      "% @title A chord",
+      "% @slider t 0 1 0.01 0.5",
+      "\\begin",
+      "  {tikzpicture}",
+      "% 𝒜 " + use,
+      draw,
+      "  " + use,
+      "\\end{tikzpicture}",
+      picture(),
+    ]
+    const [bad, good] = extractFigures(lines.join("\r\n")).figures
+    assert.equal(bad.diagnostics.length, 1)
+    assert.match(bad.diagnostics[0].message, pattern)
+    assert.equal(bad.diagnostics[0].line, 9)
+    assert.deepEqual(good.diagnostics, [])
+  })
+test("Manuscript line • a macro in a multiline style points back to the preamble", () => {
+  const source = [
+    tex`\newcommand{\tone}[1]{#1}`,
+    "\\tikzset   {",
+    "",
+    "  side/.style={thick,",
+    "    draw=\\tone{blue}}}",
+    picture("\\draw[side] (0,0)--(1,1);"),
+  ].join("\n")
+  const [d] = extractFigures(source).figures[0].diagnostics
+  assert.equal(d.line, 5)
+  assert.match(d.message, /tone/)
+})
+test("Manuscript line • a preceding literal expansion does not shift a later diagnostic", () => {
+  const source = [
+    customMark,
+    tex`\newcommand{\labelText}{one`,
+    "two}",
+    "\\begin{tikzpicture}",
+    "\\node at (0,0) {\\labelText};",
+    "\\DotAt{4}",
+    "\\end{tikzpicture}",
+  ].join("\n")
+  assert.equal(extractFigures(source).figures[0].diagnostics[0].line, 6)
+})
 for (const [name, s, pattern] of [
   [
     "parameterized macro",
