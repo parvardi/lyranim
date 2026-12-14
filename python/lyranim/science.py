@@ -67,6 +67,36 @@ def _clamp(x: float, lo: float, hi: float) -> float:
     return min(max(x, lo), hi)
 
 
+# Seeds for m ** -0.2 at the geometric centre of each octave [2**(k-1), 2**k),
+# that is 2 ** (0.1 - 0.2k), k = 0..4; within 7.2% of the root over the octave.
+# Literals, not computed: the parser rounds them identically everywhere.
+_ROOT_SEEDS = (1.0718, 0.933, 0.8123, 0.7071, 0.6156)
+
+
+def _inverse_fifth_root(x: float) -> float:
+    """``x ** -0.2`` for finite ``x > 0``, bit-identical on every platform.
+
+    CPython hands ``**`` to the C library's ``pow``, which is not correctly
+    rounded: glibc on x86_64 and Apple's libm on arm64 differ in the last bit
+    for some inputs. One differing bit in a step-size factor changes every
+    later step, and a chaotic system (Lorenz) amplifies that into a visibly
+    different orbit. ``frexp``/``ldexp`` are exact and ``+ - * /`` are
+    correctly rounded by IEEE 754, so this fixed Newton iteration is
+    reproducible. It agrees with ``pow`` to a few ULP, far inside what the
+    controller needs. (V8's ``Math.pow`` is a bundled fdlibm port, so the
+    TypeScript twin is already platform-independent.)
+    """
+    m, e = math.frexp(x)  # x = m * 2**e, 0.5 <= m < 1, exact
+    q, k = divmod(e, 5)  # floor division: 0 <= k < 5
+    m = math.ldexp(m, k)  # x = m * 2**(5q), 0.5 <= m < 16, exact
+    r = _ROOT_SEEDS[k]
+    for _ in range(6):  # quadratic: 7% -> 1.5% -> 7e-4 -> 1e-6 -> 5e-12 -> ULPs
+        r5 = r * r
+        r5 = r5 * r5 * r
+        r = r * (6 - m * r5) / 5
+    return math.ldexp(r, -q)
+
+
 @dataclass
 class _Step:
     h: float
@@ -193,14 +223,12 @@ def rk45(
         for j in range(6):
             nxt = [v + combine(_ROWS[j], i) for i, v in enumerate(y)]
             slopes.append(ev(t + h * _NODES[j], nxt))
-        sq = total(
-            (combine(_ERROR, i) / (atol + rtol * max(abs(y[i]), abs(nxt[i])))) ** 2
-            for i in range(n)
-        )
-        ratio = math.sqrt(sq / n)
+        scaled = [combine(_ERROR, i) / (atol + rtol * max(abs(y[i]), abs(nxt[i]))) for i in range(n)]
+        sq = total(s * s for s in scaled)  # not ** 2: that is libm pow in CPython
+        ratio = math.sqrt(sq / n)  # sqrt is correctly rounded by IEEE 754
         if not math.isfinite(ratio) or not all(math.isfinite(v) for v in nxt):
             raise ValueError("Non-finite RK45 step")
-        factor = _clamp(0.9 * ratio**-0.2 if ratio else 8, 0.2, 1 if retry else 8)
+        factor = _clamp(0.9 * _inverse_fifth_root(ratio) if ratio else 8, 0.2, 1 if retry else 8)
         if ratio > 1:
             rejected += 1
             if abs(h) <= min_step:

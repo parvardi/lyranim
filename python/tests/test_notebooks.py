@@ -9,6 +9,7 @@ sure the stored tape is what the code produces today.
 import contextlib
 import io
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -125,14 +126,21 @@ class Payloads(TestCase):
             self.assertIn('src="https://parvardi.github.io/lyranim/lyranim-autoload.global.js"', srcdoc)
 
 
-import math
+# Stored tapes are built on one machine and checked on others (macOS arm64,
+# Linux x86_64). Pure ``+ - * / sqrt`` numerics are bit-identical everywhere,
+# but ``math.sin``/``cos``/``exp`` come from the platform libm, which may differ
+# in the last bit. Allow that and nothing more: 1e-9 relative is a nanopixel on
+# a 960 px stage. Chaotic numerics (Lorenz via ``science.rk45``) must avoid libm
+# entirely so that they stay bit-identical; a tolerance cannot contain drift
+# that grows exponentially along an orbit.
+_REL, _ABS = 1e-9, 1e-9
 
 
 def _tape_diff(a, b, path="$"):
     if type(a) is not type(b):
         return f"{path}: {a!r} != {b!r}"
     if isinstance(a, float):
-        if a == b or (math.isfinite(a) and math.isfinite(b) and math.isclose(a, b, rel_tol=1e-5, abs_tol=1e-4)):
+        if a == b or (math.isfinite(a) and math.isfinite(b) and math.isclose(a, b, rel_tol=_REL, abs_tol=_ABS)):
             return None
         return f"{path}: {a!r} != {b!r}"
     if isinstance(a, dict):
@@ -162,20 +170,21 @@ class Reproducible(TestCase):
         old = os.getcwd()
         os.chdir(BOOKS)
         try:
-            for path in NOTEBOOKS:
-                namespace = {}
-                with contextlib.redirect_stdout(io.StringIO()):
-                    for cell in load(path)["cells"]:
-                        if cell["cell_type"] == "code":
-                            exec(compile(source(cell), str(path), "exec"), namespace)  # noqa: S102
-                scene = namespace["scene"]
-                self.assertIsInstance(scene, Scene)
-                stored = [o for o in outputs(load(path)) if TAPE in o.get("data", {})][0]["data"][TAPE]
-                fresh = scene.to_dict()
-                if fresh != stored:  # report one path; a full diff of large tapes is quadratic
-                    diff = _tape_diff(fresh, stored)
-                    if diff is not None:
-                        self.fail(f"{path.name} is stale at {diff}: run build_notebooks.py")
+            for path in NOTEBOOKS:  # check every notebook, so one run reports all stale tapes
+                with self.subTest(notebook=path.name):
+                    namespace = {}
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        for cell in load(path)["cells"]:
+                            if cell["cell_type"] == "code":
+                                exec(compile(source(cell), str(path), "exec"), namespace)  # noqa: S102
+                    scene = namespace["scene"]
+                    self.assertIsInstance(scene, Scene)
+                    stored = [o for o in outputs(load(path)) if TAPE in o.get("data", {})][0]["data"][TAPE]
+                    fresh = scene.to_dict()
+                    if fresh != stored:  # report one path; a full diff of large tapes is quadratic
+                        diff = _tape_diff(fresh, stored)
+                        if diff is not None:
+                            self.fail(f"{path.name} is stale at {diff}: run build_notebooks.py")
         finally:
             os.chdir(old)
             sys.path.remove(str(BOOKS))
@@ -188,7 +197,8 @@ class Reproducible(TestCase):
             sys.path.remove(str(BOOKS))
         self.assertEqual(sorted(f"{slug}.ipynb" for slug, _, _ in build_notebooks.NOTEBOOKS), [p.name for p in NOTEBOOKS])
 
-    def test_tape_diff_tolerates_only_sub_millipixel_chaotic_libm_drift(self):
-        self.assertIsNone(_tape_diff({"p": [[10.0, 312.7662990626882]]}, {"p": [[10.0, 312.76629944704194]]}))
-        self.assertIsNotNone(_tape_diff({"p": [[10.0, 400.57]]}, {"p": [[10.0, 400.60]]}))
+    def test_tape_diff_tolerates_only_sub_nanopixel_libm_drift(self):
+        self.assertIsNone(_tape_diff({"p": [[10.0, 400.57669198066253]]}, {"p": [[10.0, 400.5766919806626]]}))
+        self.assertIsNotNone(_tape_diff({"p": [[10.0, 312.7662990626882]]}, {"p": [[10.0, 312.76629944704194]]}))
+        self.assertIsNotNone(_tape_diff({"p": [[10.0, 400.57669]]}, {"p": [[10.0, 400.57671]]}))
         self.assertIsNotNone(_tape_diff({"ok": True}, {"ok": 1}))

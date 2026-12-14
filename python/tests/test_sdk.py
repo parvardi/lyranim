@@ -386,6 +386,29 @@ class Science(TestCase):
     def test_rk45_sample_count(self):
         self.assertEqual(len(science.rk45(science.van_der_pol, [2, 0], 5).sample(20)), 21)
 
+    def test_inverse_fifth_root_is_within_two_ulp_of_exact(self):
+        from decimal import Decimal, localcontext
+
+        from lyranim.science import _inverse_fifth_root
+
+        xs = [5e-324, 2.2250738585072014e-308, 1e-12, 0.3, 1.0, 1.0000000000000002, 31.999999, 32.0, 7e5, 1.7976931348623157e308]
+        xs += [math.ldexp(1 + i / 97, e) for i, e in enumerate(range(-1074, 1024, 7))]
+        with localcontext() as ctx:
+            ctx.prec = 60
+            for x in xs:
+                exact = float(Decimal(x) ** (Decimal(-1) / 5))
+                self.assertLessEqual(abs(_inverse_fifth_root(x) - exact), 2 * math.ulp(exact), x)
+
+    def test_chaotic_rk45_is_bit_identical_across_platforms(self):
+        # The controller avoids libm pow, so this orbit (Lyapunov time ~1.1) is
+        # reproduced to the last bit on glibc x86_64 and Apple arm64 alike.
+        r = science.rk45(science.lorenz, [1, 1, 1], 40)
+        self.assertEqual((r.accepted, r.rejected, r.evaluations), (2580, 159, 16435))
+        self.assertEqual(
+            [v.hex() for v in r.states[-1]],
+            ["-0x1.356e8bd196a3ep+3", "-0x1.af971ee55be2fp+3", "0x1.6ec0eb85ab33cp+4"],
+        )
+
     def test_lattice_hexagonal(self):
         b = science.lattice_basis([3, 3, 5], [90, 90, 120])
         self.assertAlmostEqual(b[1][0], -1.5)
