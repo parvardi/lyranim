@@ -66,7 +66,7 @@ The compiler reads these additions:
 
 Options on `\coordinate[...]` behave like node options, as PGF applies them. The `at` point is read in the enclosing frame. Shifts are then applied in unscaled canvas units, so `xshift=1cm` is one centimetre even inside `scale=1.5`. A named `shift`, including the tikz-3dplot rotated origin, is absolute. Rotations and `x=`, `y=` and `z=` vectors in those options do not move the point. Put a frame style on a scope or a path, as in `\path[tdplot_rotated_coords] (1,1,0) coordinate (P);`.
 
-`npm run check:tikz-v22` runs the corpus in [`tests/tikz-v22`](../tests/tikz-v22): 35 olympiad, 3D and manuscript pictures. For every fixture it:
+`npm run check:tikz-v22` runs the corpus in `tests/tikz-v22`: 35 olympiad, 3D and manuscript pictures. For every fixture it:
 
 - compares the named points listed in `% @points` with `\pgfpointanchor` from pdfLaTeX, allowing 0.03 mm,
 - audits the live tape in Chromium in both themes, requiring no label overlap, clipping or KaTeX failure and WCAG AA contrast,
