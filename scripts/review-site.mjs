@@ -9,6 +9,7 @@ if (!/^[\w-]+$/.test(pass)) throw Error("Expected a review name")
 const folder = "output/v2.1/visual/" + pass
 await mkdir(folder, { recursive: true })
 const results = [],
+  switches = [],
   errors = []
 const server = process.env.LYRANIM_SITE
   ? { url: process.env.LYRANIM_SITE, close() {} }
@@ -27,6 +28,26 @@ try {
     })
     observeErrors(page, errors, server.url)
     page.setDefaultTimeout(12000)
+    async function switchTheme() {
+      // Check in the click task. Waiting for fonts and screenshots can hide
+      // a caption that has changed color before its background catches up.
+      const sample = await page.evaluate(async () => {
+        document.querySelector("#theme").click()
+        const report = await axe.run(document.querySelector("#collection"), {
+          runOnly: ["color-contrast"],
+        })
+        return {
+          theme: document.documentElement.dataset.theme,
+          passed: report.passes.flatMap((r) => r.nodes).length,
+          failures: report.violations.flatMap((r) =>
+            r.nodes.map((n) => [n.target, n.failureSummary]),
+          ),
+        }
+      })
+      switches.push({ width, ...sample })
+      if (sample.failures.length || sample.passed !== 72)
+        errors.push("Theme switch at " + width + " px: " + JSON.stringify(sample).slice(0, 360))
+    }
     async function capture(name, fullPage = false) {
       await page.evaluate(async () => {
         await document.fonts.ready
@@ -230,12 +251,12 @@ try {
     await page.locator("#showcase").evaluate((el) => el.scrollIntoView())
     await capture("showcase")
     await page.evaluate(() => window.scrollTo(0, 0))
-    await page.click("#theme")
+    await switchTheme()
     await capture("paper", width !== 1440)
     await page.click("#export")
     await capture("export")
     await page.keyboard.press("Escape")
-    await page.click("#theme")
+    await switchTheme()
     await page.click("[data-lang=dsl]")
     await page.click("#choose")
     await capture("chooser")
@@ -301,7 +322,7 @@ try {
 } finally {
   await browser.close()
   server.close()
-  await writeFile(folder + "/audit.json", JSON.stringify({ results, errors }, null, 2))
+  await writeFile(folder + "/audit.json", JSON.stringify({ results, switches, errors }, null, 2))
   if (errors.length) console.error(errors.slice(0, 12))
 }
 const failures = results.filter(

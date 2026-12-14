@@ -150,15 +150,24 @@ for (const [id, hash] of Object.entries(hashes)) {
 }
 for (const pass of passes) {
   const root = base + "/visual/" + pass + "/"
-  const { results, errors } = read(root + "audit.json")
+  const { results, switches, errors } = read(root + "audit.json")
   review[pass + "/audit.json"] = root + "audit.json"
+  if (pass === passes.at(-1)) {
+    assert.equal(results.length, 27)
+    assert.deepEqual(errors, [])
+    assert.equal(switches.length, 6)
+    for (const width of [1440, 768, 375])
+      for (const theme of ["warm-monograph", "obsidian-cinema"])
+        assert.deepEqual(
+          switches.find((s) => s.width === width && s.theme === theme),
+          { width, theme, passed: 72, failures: [] },
+        )
+  }
   for (const r of results) {
     const file = r.name + "-" + r.width + ".png"
     assert.equal(sha(root + file), r.sha256)
     review[pass + "/" + file] = root + file
     if (pass === passes.at(-1)) {
-      assert.equal(results.length, 27)
-      assert.deepEqual(errors, [])
       assert.ok(!r.tooWide)
       for (const list of [r.overlaps, r.clipped, r.issues, r.contrast.failures])
         assert.deepEqual(list, [])

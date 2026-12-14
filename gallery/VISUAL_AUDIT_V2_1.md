@@ -18,6 +18,8 @@ The public editor opens on a draggable cubic Bézier construction. I examined Pl
 | 8 | 27 | Extended the layout checks below 375 px. At 320–364 px, Inspect and Expand shared 2 px of their hit areas. I removed the excess margin and shortened the preview label to “Live” at the narrowest widths. I rechecked the full set of screenshots, the 320 px phone and four fully loaded poster grids. |
 | 9 | 27 | A full-page capture taken after scrolling could show the offscreen “Skip to preview” link over a diagram. I hid the link until keyboard focus and made it focus the preview without replacing the scene fragment. I checked Tab and Enter on both local base paths, repeated the capture set and compared it with pass 8. |
 | 10 | 27 | On an emulated 375 px touch screen a 24 px drag stopped after 13.33 px. Chromium started a native pan on the SVG path. I confined pan cancellation to draggable handles and kept Classroom following during a drag. I rechecked the screenshots at all three widths, the two themes, the 320 px layout and the distinction between dragging a point and scrolling a board. |
+| Switch diagnostic | 27 | The screenshots were clear after each theme change. A check during the click itself found 72 low-contrast captions in each direction at each width. The card background faded for 120 ms while the text changed immediately. The ZIP retains this run in `switch-repro`. |
+| 11 | 27 | I removed the card transition and made the text and background switch together. I rechecked the full pages, dialogs, light and dark editor, classroom and gallery. All 432 caption checks passed at the moment of switching. CI repeats them in addition to the settled captures. |
 
 ## Final measurements
 
@@ -27,6 +29,7 @@ The public editor opens on a draggable cubic Bézier construction. I examined Pl
 | All scenes | 36 studies × 2 themes × 2 modes × 4 widths (320, 375, 768 and 1440 px) | 576 layouts, 0 issues |
 | Studio divider | 36 viewport widths from 320 to 1920 px, with source width set to 27%, 37% and 60% | 108 toolbar checks, 0 issues |
 | WCAG AA text contrast | axe-core and composite foreground/background measurements on 6,724 text elements across captures | 0 failures, lowest measured ratio 5.66 to 1 |
+| Theme changes | 36 cards × 2 labels × 2 directions × 3 widths | 432 checks, 0 failures |
 | Classroom | 37 consecutive 960 × 540 blocks including the starter | Wheel and touch detachment, return to live and narrow-screen fit passed |
 | Keyframes | 36 studies × 2 themes × 9 times | 648 frames, 0 collisions, clipping, contrast or broken-math errors, minimum text ratio 5.1497 to 1 |
 | Offline Web Component | 648 frames inside a page with conflicting host styles | 7,262 text boxes measured and all screenshots identical to the reference renders |

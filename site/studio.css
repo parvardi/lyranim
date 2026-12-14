@@ -621,13 +621,11 @@ h1 {
   display: block;
   text-align: left;
   border-radius: 11px;
+  /* Caption ink and its backing must change in the same frame. */
   background: var(--surface);
   border: 1px solid var(--line);
   min-width: 0;
   padding: 0;
-  transition:
-    border-color 0.12s,
-    background 0.12s;
 }
 .tile:hover,
 .tile[aria-current] {
