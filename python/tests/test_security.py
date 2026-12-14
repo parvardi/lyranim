@@ -1,0 +1,68 @@
+"""Hostile input: exports and the Manim reader must stay inert."""
+
+from unittest import TestCase
+
+from lyranim import Scene
+from lyranim.export import SAFE_MATH_MACROS, to_tikz
+
+
+def tikz_of(tex):
+    return Scene().tex(tex).to_tikz()
+
+
+class TikzAllowlist(TestCase):
+    def assert_rejected(self, tex):
+        with self.assertRaises(ValueError, msg=tex):
+            tikz_of(tex)
+
+    def test_write18_without_word_boundary(self):
+        self.assert_rejected(r"\write18{rm -rf ~}")
+
+    def test_csname_indirection(self):
+        self.assert_rejected(r"\csname input\endcsname{/etc/passwd}")
+
+    def test_definitions(self):
+        self.assert_rejected(r"\def\x{\input}\x{/etc/passwd}")
+        self.assert_rejected(r"\let\x\relax")
+
+    def test_caret_escapes(self):
+        self.assert_rejected(r"^^5cinput{/etc/passwd}")
+
+    def test_at_macros(self):
+        self.assert_rejected(r"\makeatletter\@input{x}")
+
+    def test_math_mode_escape(self):
+        self.assert_rejected(r"x$ \input{a} $")
+
+    def test_file_primitives(self):
+        for word in ("input", "include", "openin", "openout", "read", "immediate", "catcode", "directlua", "special", "usepackage", "scantokens"):
+            self.assertNotIn(word, SAFE_MATH_MACROS)
+            self.assert_rejected("\\" + word + "{x}")
+
+    def test_ordinary_math_passes(self):
+        doc = tikz_of(r"\sum_{n=1}^{\infty} \frac{1}{n^s} = \prod_p \left(1-p^{-s}\right)^{-1}")
+        self.assertIn(r"\prod_p", doc)
+
+    def test_comment_cannot_hide_payload(self):
+        doc = tikz_of("x % \\input{secret}")
+        self.assertNotIn("secret", doc)
+
+    def test_katex_html_markers_stripped(self):
+        doc = tikz_of(r"\htmlId{a}{x}+y")
+        self.assertIn("{x}+y", doc)
+        self.assertNotIn("htmlId", doc)
+
+    def test_title_newline_cannot_leave_comment(self):
+        doc = Scene("x\n\\input{/etc/passwd}").tex("y").to_tikz()
+        self.assertNotIn("\n\\input", doc)
+        self.assertIn("\\textbackslash{}input", doc)
+
+    def test_text_items_are_escaped(self):
+        doc = Scene().text("\\input{/etc/passwd} 100% $x$").to_tikz()
+        self.assertIn("\\textbackslash{}input\\{/etc/passwd\\} 100\\% \\$x\\$", doc)
+
+    def test_direct_tape_input_also_checked(self):
+        tape = Scene().tex("x").to_dict()
+        tape["blocks"][0]["items"][0]["value"] = r"\write18{id}"
+        with self.assertRaises(ValueError):
+            to_tikz(tape)

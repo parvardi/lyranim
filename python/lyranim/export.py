@@ -10,6 +10,11 @@ is placed at its anchor without collision-aware nudging, and ``model`` items
 (3D scenes, ODE portraits, crystals ...) are not expanded; each one leaves a
 ``%`` comment naming the model. For a measured, model-complete frame run
 ``lyranim to-tikz scene.json`` from the npm package.
+
+Security: tapes may come from anyone. Plain text is escaped and math must
+pass an allowlist of control words (:data:`SAFE_MATH_MACROS`), so an exported
+document cannot read files or run commands. Still compile exports without
+``-shell-escape``, as you would any untrusted LaTeX.
 """
 
 from __future__ import annotations
@@ -56,10 +61,38 @@ _GLYPHS = {
     "✓": "$\\checkmark$",
     "•": "$\\bullet$",
 }
-_UNSAFE = re.compile(
-    r"(?:\^\^|\\(?:directlua|special|catcode|input|immediate|scantokens|openin|readline|write|usepackage)\b)",
-    re.I,
+#: Control words allowed in exported math. The browser exporter gets an
+#: implicit allowlist from KaTeX's parser; Python has no KaTeX, so this list
+#: is explicit. Anything else (``\input``, ``\write18``, ``\csname``, ``\def``,
+#: ``\catcode``, ``\@...``) is rejected rather than escaped.
+SAFE_MATH_MACROS = frozenset(
+    """
+    alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi varpi
+    rho varrho sigma varsigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma
+    Upsilon Phi Psi Omega aleph hbar ell wp Re Im partial nabla infty emptyset varnothing forall exists nexists
+    neg lnot top bot angle triangle square Box Diamond checkmark dagger ddagger S P
+    frac dfrac tfrac binom dbinom tbinom sqrt sum prod coprod int iint iiint oint bigcup bigcap bigoplus bigotimes
+    bigvee bigwedge lim limsup liminf sup inf max min arg det dim gcd deg hom ker exp log ln lg sin cos tan cot sec
+    csc arcsin arccos arctan sinh cosh tanh coth Pr mod bmod pmod
+    left right big Big bigg Bigg bigl bigr Bigl Bigr middle
+    cdot cdots ldots dots vdots ddots times div pm mp ast star circ bullet oplus ominus otimes oslash odot setminus
+    cap cup sqcap sqcup vee wedge land lor uplus wr amalg
+    le leq ge geq ne neq lt gt ll gg equiv approx sim simeq cong propto asymp doteq prec succ preceq succeq
+    subset supset subseteq supseteq subsetneq supsetneq in notin ni owns mid nmid parallel perp vdash dashv models
+    to gets mapsto implies impliedby iff leftarrow rightarrow leftrightarrow Leftarrow Rightarrow Leftrightarrow
+    longrightarrow longleftarrow longmapsto Longrightarrow Longleftarrow Longleftrightarrow uparrow downarrow
+    hookrightarrow hookleftarrow twoheadrightarrow rightharpoonup leftharpoonup rightleftharpoons nearrow searrow
+    langle rangle lceil rceil lfloor rfloor lvert rvert lVert rVert vert Vert backslash
+    hat widehat tilde widetilde bar overline underline vec dot ddot acute grave breve check overbrace underbrace
+    overrightarrow overleftarrow stackrel overset underset cancel bcancel xcancel boxed
+    mathrm mathbf mathit mathsf mathtt mathcal mathbb mathfrak mathscr boldsymbol operatorname text textrm textbf
+    textit textsf texttt displaystyle textstyle scriptstyle scriptscriptstyle
+    quad qquad enspace thinspace negthinspace hspace phantom hphantom vphantom
+    begin end matrix pmatrix bmatrix Bmatrix vmatrix Vmatrix cases aligned align gathered array substack
+    color textcolor not prime therefore because colon
+    """.split()
 )
+_HTML_MARKERS = re.compile(r"\\html(?:Id|Class|Data|Style)\{[^{}]*\}")
 
 
 def latex_text(v: str) -> str:
@@ -68,9 +101,20 @@ def latex_text(v: str) -> str:
 
 
 def _math(source: str) -> str:
-    if _UNSAFE.search(source):
-        raise ValueError("Unsafe TeX command")
-    return re.sub(r"(?<!\\)%[^\n]*", "", source)
+    """Return math safe to place inside ``$...$`` in an exported document.
+
+    KaTeX-only ``\\htmlId{..}{x}`` markers become ``{x}``. Every control word
+    must be on :data:`SAFE_MATH_MACROS`; ``^^`` escapes, ``$``, ``@`` macros
+    and parameter characters are rejected. Comments are removed.
+    """
+    s = _HTML_MARKERS.sub("", source)
+    s = re.sub(r"(?<!\\)%[^\n]*", "", s)
+    if "^^" in s or re.search(r"(?<!\\)[$#]", s) or "\\@" in s:
+        raise ValueError("Unsafe TeX: ^^, $, # and \\@ are not allowed in exported math")
+    for word in re.findall(r"\\([A-Za-z@]+)", s):
+        if word not in SAFE_MATH_MACROS:
+            raise ValueError(f"Unsafe TeX command \\{word}: not on the TikZ export allowlist")
+    return s
 
 
 def _r(x: float) -> str:
@@ -271,7 +315,7 @@ class _Picture:
         x, y = item["at"]
         dx, dy = st["offset"]
         value = st["value"]
-        body = f"$\\displaystyle {_math(value)}$" if item["kind"] == "tex" else latex_text(value)
+        body = f"$\\displaystyle {_math(value)}$" if item["kind"] == "tex" else latex_text(" ".join(value.split("\n")))
         opts = [
             f"anchor={anchor}",
             "text=" + self.paint(item.get("color", "ink")),
@@ -350,7 +394,7 @@ def to_tikz(
 
     for item in block["items"]:
         emit(item)
-    title = latex_text(tape["title"])
+    title = latex_text(" ".join(tape["title"].split()))  # one line: stays inside the % comment
     return "\n".join(
         [
             "\\documentclass[tikz,border=8pt]{standalone}",
