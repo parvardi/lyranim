@@ -77,6 +77,19 @@ def _json(data, indent=None):
     )
 
 
+def _rounded(value, places=3):
+    if isinstance(value, float):
+        r = round(value, places)
+        return int(r) if r.is_integer() else r
+    if isinstance(value, list):
+        return [_rounded(v, places) for v in value]
+    if isinstance(value, tuple):
+        return [_rounded(v, places) for v in value]
+    if isinstance(value, dict):
+        return {k: v if k in ("value", "tex") else _rounded(v, places) for k, v in value.items()}
+    return deepcopy(value)
+
+
 def _effect_end(item: Mapping[str, Any]) -> float:
     ends = [e["start"] + e["duration"] for e in item.get("effects", [])]
     for key in ("timing",):
@@ -227,7 +240,9 @@ class Scene:
         points = [_point(p) for p in points]
         if len(points) < 2:
             raise ValueError("Path needs two or more points")
-        return self._draw(dict(kind="path", points=points, width=_positive(width)), duration, name, style)
+        if _number(width) < 0 or width > 4096:
+            raise ValueError("Stroke width must be 0 to 4096 (0 draws fill only)")
+        return self._draw(dict(kind="path", points=points, width=width), duration, name, style)
 
     def line(self, a, b, **opts):
         return self.path([a, b], **opts)
@@ -470,7 +485,8 @@ class Scene:
         timing = dict(start=self.time, duration=_number(duration))
         if ease is not None:
             timing["ease"] = _ease(ease)
-        item = dict(kind="redraw", frames=deepcopy([list(f) for f in frames]), range=_point(range), timing=timing)
+        # Keyframes are rounded to 0.001 px: far below a device pixel, and it halves tape size.
+        item = dict(kind="redraw", frames=_rounded([list(f) for f in frames]), range=_point(range), timing=timing)
         if slider is not None:
             if not any(s["name"] == slider for s in self._data.get("sliders", [])):
                 raise ValueError(f"Define slider {slider!r} first")

@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 from urllib.parse import urlsplit
 
 from .validate import THEMES, validate_tape
+from ._num import total
 
 __all__ = [
     "AUTOLOAD_URL",
@@ -203,8 +204,8 @@ def _route_at(points, k):
     if len(points) == 1:
         return list(points[0])
     lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
-    total = sum(lengths) or 1
-    goal = _clamp(k) * total
+    whole = total(lengths) or 1
+    goal = _clamp(k) * whole
     for (a, b), seg in zip(zip(points, points[1:]), lengths):
         if goal <= seg or seg == lengths[-1]:
             u = goal / seg if seg else 0
@@ -242,7 +243,7 @@ def _prefix(points: Sequence[Sequence[float]], k: float) -> List[List[float]]:
     if k >= 1 or len(points) < 2:
         return [list(p) for p in points]
     lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
-    goal = k * sum(lengths)
+    goal = k * total(lengths)
     out = [list(points[0])]
     for (a, b), seg in zip(zip(points, points[1:]), lengths):
         if goal >= seg:

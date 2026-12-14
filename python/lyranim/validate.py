@@ -15,6 +15,8 @@ import math
 import re
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
+from ._num import total
+
 __all__ = [
     "TapeError",
     "validate_tape",
@@ -295,7 +297,7 @@ def _model(m: Any, where: str) -> None:
             b[2] * c[0] - b[0] * c[2],
             b[0] * c[1] - b[1] * c[0],
         )
-        if abs(sum(x * y for x, y in zip(a, cross))) < 1e-14:
+        if abs(total(x * y for x, y in zip(a, cross))) < 1e-14:
             raise TapeError("Degenerate spherical triangle", where)
         cam_focal = (m.get("camera") or {}).get("focal", 6)
         for view in (m.get("camera"), m.get("end")):
@@ -427,7 +429,7 @@ def _model(m: Any, where: str) -> None:
 
 
 def _unit3(p):
-    n = math.sqrt(sum(x * x for x in p))
+    n = math.sqrt(total(x * x for x in p))
     if not n:
         return (0.0, 0.0, 0.0)
     return tuple(x / n for x in p)

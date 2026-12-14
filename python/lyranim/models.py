@@ -16,6 +16,7 @@ import math
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Union
 
 from .science import ODE_SYSTEMS, sample_phase_field
+from ._num import total
 
 __all__ = [
     "camera",
@@ -187,7 +188,7 @@ def surface(
         for i in range(resolution):
             quad = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
             pts = [[*grid[q][p], z[q][p]] for p, q in quad]
-            mean = sum(p[2] for p in pts) / 4
+            mean = total(p[2] for p in pts) / 4
             k = 0.5 if hi == lo else (mean - lo) / (hi - lo)
             faces.append(face(pts, _hex([x + (y - x) * k for x, y in zip(a, b)]), wire))
     return faces

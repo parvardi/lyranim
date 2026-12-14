@@ -14,6 +14,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from ._num import total
+
 __all__ = [
     "RK45Result",
     "rk45",
@@ -184,13 +186,13 @@ def rk45(
         slopes = [first]
 
         def combine(coeff: Sequence[float], i: int) -> float:
-            return h * sum(c * slopes[j][i] for j, c in enumerate(coeff))
+            return h * total(c * slopes[j][i] for j, c in enumerate(coeff))
 
         nxt = y
         for j in range(6):
             nxt = [v + combine(_ROWS[j], i) for i, v in enumerate(y)]
             slopes.append(ev(t + h * _NODES[j], nxt))
-        sq = sum(
+        sq = total(
             (combine(_ERROR, i) / (atol + rtol * max(abs(y[i]), abs(nxt[i])))) ** 2
             for i in range(n)
         )
@@ -318,7 +320,7 @@ def lattice_basis(lengths: Sequence[float], angles: Sequence[float] = (90, 90, 9
 
 
 def fractional_to_cartesian(basis: Sequence[Sequence[float]], f: Sequence[float]) -> List[float]:
-    return [sum(basis[k][i] * f[k] for k in range(3)) for i in range(3)]
+    return [total(basis[k][i] * f[k] for k in range(3)) for i in range(3)]
 
 
 def crystal_structure(
