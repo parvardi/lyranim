@@ -53,6 +53,19 @@ The bounded reader covers these constructs.
 
 This is a data compiler for one picture, grid or axis per input. Arbitrary TeX commands, external tables, general macro expansion and library loading are outside the grammar. It rejects unknown drawing commands. Some options such as legend layout and low-level TeX hooks have no screen equivalent. Review the imported result when porting package-specific styles. Use the [projection example](../examples/projection.tex) to test a live construction.
 
+## Olympiad manuscripts and 3D frames
+
+`upgrade-tex` records the innermost problem, solution, theorem or box around each figure as `context`. It keeps the environment, printed name, occurrence number, title, `\label` and, for a tcolorbox, whether the figure is below `\tcblower`. It recognises `tcolorbox` and the usual theorem-like names. It also recognises environments declared with `\newtcolorbox` (including a mandatory title argument), `\newtcbtheorem` (title and `prefix:label`), `\newtheorem`, `\declaretheorem` and `\newenvironment`. A figure without a caption or `% @title` takes its title from that context, for example `Problem: IMO 2023/2`.
+
+The compiler reads these additions:
+
+- `(barycentric cs:A=1,B=2,C=3)`, `(intersection of A--B and C--D)` and `(intersection cs:first line={(A)--(B)},second line={(C)--(D)})`. Calc chains nest, for example `($($(A)!.5!(B)$)!(C)!90:(B)$)`.
+- Three-component coordinates `(x,y,z)`. TikZ's default z vector is (−3.85 mm, −3.85 mm). `\tdplotsetmaincoords{θ}{φ}` with the `tdplot_main_coords` style uses tikz-3dplot's display rotation: x ↦ (cos φ, −cos θ sin φ), y ↦ (sin φ, cos θ cos φ), z ↦ (0, sin θ). `\tdplotsetrotatedcoords{α}{β}{γ}` multiplies it by the z-y-z Euler matrix, and `\tdplotsetrotatedcoordsorigin` sets the origin for `tdplot_rotated_coords`. Circles and arcs with dimensionless radii lie in the frame's xy plane, as in TikZ. The camera may be set in the document body before the picture, and the manuscript extractor carries the latest setting into the figure. tikz-3dplot is orthographic, so imported pictures are orthographic. Use a `mesh` model camera for perspective views.
+- `decoration={brace,mirror,raise=4pt}` for under and over braces.
+- `quotes` labels on `to` and `edge`: `to["$a$"]`, `'` or `swap`, `pos=`, `near start` and `near end`. Labels sit on the left of the direction of travel, as with TikZ's default `auto`.
+
+The constructive helpers in `lyranim/geometry` cover `olympiadTriangle` (G, O, H, I, N and the symmedian point K with the three circles), `symmedianPoint`, `radicalCenter`, `circleInversion` for points, circles and lines, `cyclicPolygon`, `projectToCircle`, `power` and `dragVertex`. `dragVertex` keeps a dragged vertex on its circle in cyclic order, or rejects a move that would make the polygon degenerate or non-convex. `olympiadLabels` places point labels away from the centroid of the configuration, clear of each other, of every point marker and of the supplied ink. All of them are listed in `lyranim/capabilities` under `geometryModes`.
+
 ## Reuse a construction in another coordinate system
 
 Names refer to positions in the picture. Inside a transformed scope, the compiler converts them back to the local axes for arithmetic, distances, angles, projections and elbows. The drawing transform then applies once. For example, this places two labels in order along the diameter even when the axis is reflected. Drag the gold point `P` across the diameter. The green dashed segment should stay perpendicular as its foot `H` follows the line.

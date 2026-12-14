@@ -77,13 +77,14 @@ export async function upgradeTex(input, directory) {
   const session = figures.length ? await browserSession() : undefined
   try {
     for (const f of figures) {
-      const { id, title, kind, lines, span, original, source, diagnostics } = f
+      const { id, title, kind, lines, span, original, source, diagnostics, context } = f
       const entry = {
         id,
         title,
         kind,
         lines,
         span,
+        ...(context ? { context } : {}),
         sha256: sha(original),
         original: id + ".source.tex",
         diagnostics,
@@ -99,7 +100,16 @@ export async function upgradeTex(input, directory) {
         tape.blocks[0].lines = lines
         tape.metadata = {
           ...tape.metadata,
-          manuscript: { file, sha256: manifest.sha256, id, kind, span, lines, source },
+          manuscript: {
+            file,
+            sha256: manifest.sha256,
+            id,
+            kind,
+            span,
+            lines,
+            source,
+            ...(context ? { context } : {}),
+          },
         }
         entry.tape = id + ".json"
         row.tape = tape

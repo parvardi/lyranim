@@ -199,7 +199,11 @@ export function decorate(g: Path, o: Options) {
   if (!len) return g
   const px = (key: string, def: number) =>
     style.has(key) ? (pgfMath(style.get(key)!) * 96) / 2.54 : def
-  const amplitude = px("amplitude", 7) * (style.has("mirror") ? -1 : 1)
+  const flip = style.has("mirror") ? -1 : 1
+  const amplitude = px("amplitude", 7) * flip
+  // raise moves the decoration off the path on the brace side. With mirror
+  // (an underbrace) it moves to the other side.
+  const raise = px("raise", 0) * flip
   const cycles = Math.max(2, Math.round(len / Math.max(3, px("segment length", 15))))
   if (cycles > 4096) throw RangeError("Decoration budget exceeded")
   const brace = style.has("brace"),
@@ -209,7 +213,7 @@ export function decorate(g: Path, o: Options) {
   const n = brace ? 160 : cycles * (coil || style.has("snake") ? 16 : 4)
   const points = seq(n + 1, (i) => {
     const t = i / n
-    if (!i || i === n) return metric.pointAt(t)
+    if ((!i || i === n) && !raise) return metric.pointAt(t)
     const tangent = sub(metric.pointAt(t + 0.5 / n), metric.pointAt(t - 0.5 / n))
     if (!norm(tangent)) return metric.pointAt(t)
     const x = unit(tangent),
@@ -224,7 +228,7 @@ export function decorate(g: Path, o: Options) {
         : Math.sin(a)
     return add(
       metric.pointAt(t),
-      add(scale(x, coil ? amplitude * Math.sin(a) : 0), scale(y, -amplitude * k)),
+      add(scale(x, coil ? amplitude * Math.sin(a) : 0), scale(y, -amplitude * k - raise)),
     )
   })
   return { ...g, cubics: undefined, points }

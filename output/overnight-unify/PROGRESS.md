@@ -34,3 +34,32 @@ Checks run (Wave 2):
 - `npm run verify:downstream`: ok, 0 regressions, 0 pre-existing. Typecheck plus 11 test files passed (10 Lyran.AI plus the candidate contract), and the Lyran.AI install is unchanged.
 - `npm run pack:verified` (to scratch): 180 962 bytes, 60 files, katex only
 - `npm test` with `--test-concurrency=2`: 1330/1330 passed
+
+## Wave 3 — olympiad TikZ and constructive geometry ✅
+
+- `extractFigures` / `upgrade-tex`: a `context` field holds the innermost problem/solution/theorem/tcolorbox (environment, display name, index, title, `\label`, `upper`/`lower` part of `\tcblower`). It reads `\newtcolorbox` (with mandatory title arguments), `\newtcbtheorem` (title and `prefix:label`), `\newtheorem`, `\declaretheorem` and `\newenvironment`. A figure with no caption takes its title from the context. The latest tikz-3dplot camera set in the body is carried into the figure. `upgrade-tex` writes the context to the manifest and the tape metadata.
+- TikZ compiler:
+  - `(x,y,z)` coordinates with TikZ's default z vector.
+  - `\tdplotsetmaincoords` / `tdplot_main_coords`, with formulas taken from the installed `tikz-3dplot.sty`, and `\tdplotsetrotatedcoords` / `\tdplotsetrotatedcoordsorigin` / `tdplot_rotated_coords` (z-y-z Euler).
+  - Circles and arcs lie in the frame's xy plane, as in TikZ.
+  - `barycentric cs`, `intersection of`, `intersection cs`.
+  - Brace `raise` with `mirror` (underbraces).
+  - `quotes` labels on `to`/`edge` (auto side, `'`/`swap`, `pos`, `near start/end`, edge-level placement keys).
+- `src/geometry/olympiad.ts`: `olympiadTriangle`, `symmedianPoint`, `radicalCenter`, `circleInversion` (point/circle/line), `cyclicPolygon`, `projectToCircle`, `power`, `dragVertex` (`cyclic`: stays on the circle in cyclic order; `convex`: rejects degenerate or reflex moves) and `olympiadLabels` (built on the existing `solve`, with markers as barriers). `incenter`, `orthocenter`, `ninePointCircle` and `radicalAxis` already existed and are catalogued.
+- Capabilities: the `euclidean:olympiad` geometry mode, the `tikz-3dplot` library, the three tdplot commands, `coordinateSystems`, `styles`, manuscript environments and an `lyranim_olympiad_triangle` MCP schema. Each claim has a compile fixture.
+- `tests/olympiad.test.mjs` (15 tests):
+  - tdplot formulas at 5 cameras, the θ=90° side view, ellipse-in-plane and Euler frames.
+  - Nested calc chains, line/circle intersections, braces and quotes.
+  - 200 random triangles (Euler line, nine points, symmedian distance ratios, incentre).
+  - Inversion involution and line→circle.
+  - 600 random cyclic drags (concyclic, ordered, oriented) and convex rejection.
+  - Zero label overlaps across admissible random configurations.
+  - Manuscript context.
+- `docs/TIKZ.md` documents all of the above.
+
+Checks run (Wave 3):
+- `npm test` with `--test-concurrency=2`: 1345/1345 passed
+- `npm run build`: passed
+- `npm run audit -- --both-themes`: 2820 checks, 0 failed, min contrast 5.15
+- `npm run check:manuscript`: 6 documents and 32 round-trip formulas verified with pdfLaTeX
+- Package: 184 985 bytes (budget 195 000)

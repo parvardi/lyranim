@@ -84,6 +84,8 @@ export type TikzSupport = {
   readonly commands: readonly string[]
   readonly operations: readonly string[]
   readonly libraries: readonly string[]
+  readonly coordinateSystems: readonly string[]
+  readonly styles: readonly string[]
   readonly macros: readonly string[]
   readonly directives: readonly string[]
   readonly manuscriptEnvironments: readonly string[]
@@ -338,6 +340,11 @@ const geometryModes = [
     ],
     ["euclidean:inversion", "invertPoint invertCircle", "Circle inversion"],
     [
+      "euclidean:olympiad",
+      "olympiadTriangle symmedianPoint radicalCenter circleInversion cyclicPolygon projectToCircle dragVertex olympiadLabels power",
+      "Constructive olympiad geometry: centres, inversion, cyclic polygons, invariant-preserving drags, collision-free labels",
+    ],
+    [
       "curves",
       "cubicAt cubicData splitCubic subCubic lineCubic flattenCubics isCubicChain catmullRom hobbySpline ArcLengthLUT constantSpeedDraw measured parseSvgPath dockPath arrowShapes bend",
       "Cubic curves, arc length and docking",
@@ -426,6 +433,9 @@ const tikzSupport: TikzSupport = {
     "\\definecolor",
     "\\clip",
     "\\useasboundingbox",
+    "\\tdplotsetmaincoords",
+    "\\tdplotsetrotatedcoords",
+    "\\tdplotsetrotatedcoordsorigin",
   ],
   operations: [
     "--",
@@ -453,10 +463,35 @@ const tikzSupport: TikzSupport = {
     "decorations.pathmorphing",
     "cd",
     "pgfplots",
+    "tikz-3dplot",
   ],
+  coordinateSystems: [
+    "xy",
+    "xyz",
+    "polar",
+    "calc",
+    "barycentric cs",
+    "intersection cs",
+    "intersection of",
+    "name intersections",
+    "|- and -|",
+  ],
+  styles: ["tdplot_main_coords", "tdplot_rotated_coords"],
   macros: ["\\providecommand", "\\newcommand", "\\renewcommand"],
   directives: ["% @slider", "% @cue(id)", "% @title", "% @beat"],
-  manuscriptEnvironments: ["figure", "figure*"],
+  manuscriptEnvironments: [
+    "figure",
+    "figure*",
+    "tcolorbox",
+    "\\tcblower",
+    "\\newtcolorbox",
+    "\\newtcbtheorem",
+    "\\newtheorem",
+    "\\declaretheorem",
+    "\\newenvironment",
+    "problem",
+    "solution",
+  ],
 }
 
 const narrationFeatures = [
@@ -628,6 +663,24 @@ const mcpToolSchemas: MCPToolSchema[] = [
       required: ["hash"],
       additionalProperties: false,
       properties: { hash: str("URL fragment", { pattern: "^#scene=[A-Za-z0-9_-]+$" }) },
+    },
+  },
+  {
+    name: "lyranim_olympiad_triangle",
+    module: "lyranim/geometry",
+    export: "olympiadTriangle",
+    description:
+      "Centroid, circumcentre, orthocentre, incentre, nine-point centre and symmedian point of a triangle",
+    inputSchema: {
+      type: "object",
+      required: ["A", "B", "C"],
+      additionalProperties: false,
+      properties: Object.fromEntries(
+        ["A", "B", "C"].map((k) => [
+          k,
+          { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 } as JSONSchema,
+        ]),
+      ),
     },
   },
   {

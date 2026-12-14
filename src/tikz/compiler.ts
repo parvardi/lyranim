@@ -48,6 +48,7 @@ import {
   tikzCoordinate,
   degrees,
   unwrap,
+  xyz,
 } from "./syntax.js"
 import { pathStyle, intersections, parts, decorate } from "./paths.js"
 
@@ -99,6 +100,20 @@ function normal(o: Options): XY | undefined {
       key.includes("left") ? -1 : key.includes("right") ? 1 : 0,
       key.includes("above") ? -1 : key.includes("below") ? 1 : 0,
     ]
+}
+// Node placement keys along a segment, as fractions of its parameter.
+const placements: Record<string, string> = {
+  midway: ".5",
+  "near start": ".25",
+  "near end": ".75",
+  "very near start": ".125",
+  "very near end": ".875",
+  "at start": "0",
+  "at end": "1",
+}
+function position(o: Options) {
+  if (o.has("pos")) return o.get("pos")
+  for (const k in placements) if (o.has(k)) return placements[k]
 }
 function identifier(s: string) {
   return /^[a-zA-Z][\w-]{0,79}$/.test(s) ? s : "pt-" + s.replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 70)
@@ -487,8 +502,30 @@ export function picture(
             lastName = from
           } else if (arcEdge) curved = true
         }
+        // quotes library: to["$a$"] and edge["$a$" ', near end]. The
+        // default "every edge quotes" style is auto, left of the direction.
+        if (along && (join === "to" || join === "edge"))
+          for (const key of edge.keys()) {
+            if (!key.startsWith('"') || o.has(key)) continue
+            const q = /^"([^"]*)"\s*([\s\S]*)$/.exec(key)
+            if (!q) throw Error("Unsupported quote " + key.slice(0, 40))
+            const extra = options(q[2].replace(/^'/, "swap,"), styles)
+            const t = term(position(extra) ?? position(edge) ?? ".5")
+            const d = sub(along(Math.min(1, t + 0.01)), along(Math.max(0, t - 0.01)))
+            if (!normal(extra) && norm(d)) {
+              const side = extra.has("swap") || extra.get("auto") === "right" ? -1 : 1
+              const [nx, ny] = [-d[1] * side, d[0] * side]
+              const k = Math.max(Math.abs(nx), Math.abs(ny)) * 0.38
+              const where = [
+                ny > k ? "above" : ny < -k ? "below" : "",
+                nx > k ? "right" : nx < -k ? "left" : "",
+              ]
+              extra.set(where.filter(Boolean).join(" ") || "above", "")
+            }
+            makeNode(along(t), q[1], extra, sourceSpan)
+          }
         for (const n of notes) {
-          const t = n.style.get("pos") ?? (join || n.style.has("midway") ? ".5" : undefined)
+          const t = position(n.style) ?? (join || n.style.has("midway") ? ".5" : undefined)
           const q = n.at ?? (along && t !== undefined ? along(term(t)) : current)
           if (n.body === undefined) coords[n.id] = q
           else makeNode(q, n.body, n.style, sourceSpan, n.id)
@@ -515,13 +552,16 @@ export function picture(
           const x = length(raw[0]!),
             y = length(raw[1] ?? raw[0]!)
           if (!(x > 0 && y > 0)) throw Error("Invalid radius")
-          const rx = norm(scale(matrix.x, x)),
-            ry = norm(scale(matrix.y, y))
-          const pts = arc([0, 0], 1).map(([u, v]) => add(current, vector(matrix, [u * x, v * y])))
+          // Dimensionless radii follow the x and y vectors, so a circle in a
+          // tikz-3dplot frame is the projected ellipse in its xy plane.
+          const ax = vector(matrix, xyz(matrix, x, 0)),
+            ay = vector(matrix, xyz(matrix, 0, y))
+          const rx = norm(ax),
+            ry = norm(ay)
+          const pts = arc([0, 0], 1).map(([u, v]) => add(current, add(scale(ax, u), scale(ay, v))))
           emit(
             path(pts, { ...attrs, closed: true, sourceSpan }),
-            Math.abs(rx - ry) < 1e-10 * rx &&
-              Math.abs(dot(matrix.x, matrix.y)) < 1e-10 * norm(matrix.x) * norm(matrix.y)
+            Math.abs(rx - ry) < 1e-10 * rx && Math.abs(dot(ax, ay)) < 1e-10 * rx * ry
               ? Circle(current, rx)
               : undefined,
           )
@@ -533,9 +573,10 @@ export function picture(
           const a = degrees(term(args[0]!)),
             b = degrees(term(args[1]!)),
             r = term(args[2]!)
-          const center = sub(current, vector(matrix, cis(a, r)))
+          const plane = (v: XY) => vector(matrix, xyz(matrix, v[0], v[1]))
+          const center = sub(current, plane(cis(a, r)))
           if (Math.abs(b - a) > TAU * 20) throw Error("Excessive arc")
-          for (const v of arc([0, 0], r, a, b - a).slice(1)) line(add(center, vector(matrix, v)))
+          for (const v of arc([0, 0], r, a, b - a).slice(1)) line(add(center, plane(v)))
           relative = current
         } else if (c.skip().rest.startsWith("(") || c.rest.startsWith("+")) break
         else throw Error("Unsupported TikZ operation " + c.rest.slice(0, 32))
@@ -609,6 +650,24 @@ export function picture(
       sourceSpan: { start, end: c.i },
     })
   }
+  // tikz-3dplot camera macros set the pgfmath values \tdplotmaintheta,
+  // \tdplotmainphi, \tdplotalpha, \tdplotbeta and \tdplotgamma used by the
+  // tdplot_main_coords and tdplot_rotated_coords styles.
+  function tdplot(c: Cursor, scope: Scope) {
+    const name = c.take(/^\\tdplotset(?:maincoords|rotatedcoords|rotatedcoordsorigin)\b/)
+    if (!name) return false
+    if (name.endsWith("origin")) {
+      const at = tikzCoordinate(c.group(), coords, vars, scope.matrix)
+      vars.tdplotrotatedoriginx = at[0]
+      vars.tdplotrotatedoriginy = at[1]
+    } else
+      for (const key of name.endsWith("maincoords")
+        ? ["tdplotmaintheta", "tdplotmainphi"]
+        : ["tdplotalpha", "tdplotbeta", "tdplotgamma"])
+        vars[key] = term(c.group())
+    c.eat(";")
+    return true
+  }
   function read(c: Cursor, scope: Scope, depth = 0, original = (i: number) => i, nested = false) {
     if (depth > 20) throw Error("TikZ nesting exceeded")
     while (c.skip().rest) {
@@ -636,6 +695,7 @@ export function picture(
         options(c.group(), scope.styles)
         continue
       }
+      if (tdplot(c, scope)) continue
       if (c.eat("\\foreach")) {
         const names = c
           .take(/^[\\\w/]+/)
@@ -699,6 +759,14 @@ export function picture(
     c.s = source.slice(0, stop)
     c.i = pos + tag.length
     list = c.options()
+  }
+  // Camera settings usually precede the picture in the preamble.
+  if (pos > 0) {
+    const head = new Cursor(source.slice(0, pos))
+    for (const m of head.s.matchAll(/\\tdplotset(?:maincoords|rotatedcoords)\b/g)) {
+      head.i = m.index!
+      tdplot(head, { styles, named: global, matrix: identity, style: new Map() })
+    }
   }
   const units = options(list)
   pixels = /^0?\.75bp$/.test(units.get("x") ?? "") && /^-0?\.75bp$/.test(units.get("y") ?? "")

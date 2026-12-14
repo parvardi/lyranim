@@ -1,5 +1,5 @@
 import { type XY, TAU, add, scale, sub, rotate, unit, finite, cis, cross } from "../math.js"
-import { Line, perpendicularFoot } from "../geometry/index.js"
+import { Line, perpendicularFoot, lineIntersection } from "../geometry/index.js"
 
 const pairs: Record<string, string> = { "(": ")", "{": "}", "[": "]" }
 /** Balanced scanner. Delimiters in a braced label or quoted cd option are data. */
@@ -155,8 +155,51 @@ export function pgfMath(source: string, vars: Vars = {}) {
   if (s.skip().rest || !Number.isFinite(n)) throw Error("Invalid PGF expression " + source)
   return n
 }
-export type Transform = { o: XY; x: XY; y: XY }
+/** `o`, `x`, `y` map local coordinates to picture space. `b` holds the
+ * xyz vectors X, Y, Z in local coordinates (TikZ x=, y=, z= keys). */
+export type Transform = { o: XY; x: XY; y: XY; b?: readonly [XY, XY, XY] }
 export const identity: Transform = { o: [0, 0], x: [1, 0], y: [0, 1] }
+// TikZ's default z vector is (-3.85mm, -3.85mm).
+const flat: readonly [XY, XY, XY] = [
+  [1, 0],
+  [0, 1],
+  [-0.385, -0.385],
+]
+/** The xyz coordinate system: x X + y Y + z Z, in local coordinates. */
+export function xyz(m: Transform, x: number, y: number, z = 0): XY {
+  const [X, Y, Z] = m.b ?? flat
+  return [X[0] * x + Y[0] * y + Z[0] * z, X[1] * x + Y[1] * y + Z[1] * z]
+}
+/** tikz-3dplot's display rotation (tikz-3dplot.sty, \tdplotcalctransformmainscreen)
+ * and, for the rotated frame, the product with its z-y-z Euler matrix. */
+export function tdplotBasis(vars: Vars, rotated = false): [XY, XY, XY] {
+  const need = (k: string) => {
+    if (!Object.hasOwn(vars, k))
+      throw Error("Missing \\tdplotset" + (rotated ? "rotated" : "main") + "coords")
+    return vars[k] * rad
+  }
+  const t = need("tdplotmaintheta"),
+    f = need("tdplotmainphi")
+  const main = [
+    [Math.cos(f), Math.sin(f), 0],
+    [-Math.cos(t) * Math.sin(f), Math.cos(t) * Math.cos(f), Math.sin(t)],
+  ]
+  let m = main
+  if (rotated) {
+    const [ca, sa] = [Math.cos(need("tdplotalpha")), Math.sin(need("tdplotalpha"))]
+    const [cb, sb] = [Math.cos(need("tdplotbeta")), Math.sin(need("tdplotbeta"))]
+    const [cg, sg] = [Math.cos(need("tdplotgamma")), Math.sin(need("tdplotgamma"))]
+    const euler = [
+      [ca * cb * cg - sa * sg, -ca * cb * sg - sa * cg, ca * sb],
+      [sa * cb * cg + ca * sg, -sa * cb * sg + ca * cg, sa * sb],
+      [-sb * cg, sb * sg, cb],
+    ]
+    m = main.map((row) =>
+      [0, 1, 2].map((j) => row[0] * euler[0][j] + row[1] * euler[1][j] + row[2] * euler[2][j]),
+    )
+  }
+  return [0, 1, 2].map((j) => [m[0][j], m[1][j]] as XY) as [XY, XY, XY]
+}
 export const vector = (m: Transform, [x, y]: XY) => add(scale(m.x, x), scale(m.y, y))
 export const apply = (m: Transform, p: XY) => add(m.o, vector(m, p))
 // TikZ records names in picture space. Calc, distances and orthogonal
@@ -188,6 +231,43 @@ export function tikzCoordinate(
     const name = Object.hasOwn(coords, s) ? s : s.replace(/\.(?:center|north|south|west|east)$/, "")
     if (Object.hasOwn(coords, name)) return localPoint(m, coords[name])
     if (s.startsWith("$") && s.endsWith("$")) s = s.slice(1, -1).trim()
+    // (barycentric cs:A=1,B=2,C=3) is the weighted mean of named points.
+    const bary = /^barycentric\s+cs\s*:\s*([\s\S]+)$/.exec(s)
+    if (bary) {
+      let sum: XY = [0, 0],
+        total = 0
+      for (const part of split(bary[1])) {
+        const eq = part.lastIndexOf("=")
+        if (eq < 0) throw Error("Expected name=weight in " + s)
+        const w = scalar(part.slice(eq + 1))
+        sum = add(sum, scale(read(part.slice(0, eq), depth + 1), w))
+        total += w
+      }
+      if (!total) throw Error("Barycentric weights sum to zero")
+      return scale(sum, 1 / total)
+    }
+    // Line-line intersections: the 2.x "intersection of" form and the
+    // intersection coordinate system.
+    const cs = /^intersection\s+cs\s*:\s*([\s\S]+)$/.exec(s)
+    const of = /^intersection\s+(?:\d+\s+)?of\s+([\s\S]+?)\s+and\s+([\s\S]+)$/.exec(s)
+    if (cs || of) {
+      const lines = cs
+        ? ["first line", "second line"].map((k) => {
+            const o = options(cs[1])
+            if (!o.has(k)) throw Error("Expected " + k)
+            return o.get(k)!
+          })
+        : [of![1], of![2]]
+      const [l, k] = lines.map((spec) => {
+        const ends = split(spec, "--")
+        if (ends.length !== 2) throw Error("Expected a line A--B in " + spec)
+        const [a, b] = ends.map((e) => read(e, depth + 1))
+        return Line(a, b)
+      })
+      const hit = lineIntersection(l, k)
+      if (!hit) throw Error("Parallel lines do not intersect")
+      return hit
+    }
     for (const k of ["|-", "-|"]) {
       const v = split(s, k)
       if (v.length === 2) {
@@ -197,10 +277,16 @@ export function tikzCoordinate(
       }
     }
     const cart = split(s)
-    if (cart.length === 2) return [scalar(cart[0]), scalar(cart[1])]
+    if (cart.length === 2 || cart.length === 3) {
+      const [x, y, z] = cart.map(scalar)
+      return xyz(m, x, y, z)
+    }
     const polar = split(s, ":")
-    if (!s.includes("!") && polar.length === 2)
-      return cis(degrees(scalar(polar[0])), scalar(polar[1]))
+    if (!s.includes("!") && polar.length === 2) {
+      const p = cis(degrees(scalar(polar[0])), scalar(polar[1]))
+      // A dimensionless radius is measured with the x and y vectors.
+      return /[a-z]\s*$/i.test(polar[1]) ? p : xyz(m, p[0], p[1])
+    }
     if (s.includes("!") || s.startsWith("(") || /\*\s*\(/.test(s)) {
       let value: XY = [0, 0]
       const c = new Cursor(s)
@@ -250,14 +336,20 @@ export function options(
   return out
 }
 export function transform(o: Options, m: Transform, coords: Record<string, XY>, vars: Vars) {
-  let { x, y, o: origin } = m
+  let { x, y, o: origin, b } = m
   const n = (v: string) => pgfMath(v, vars)
   for (const [key, val] of o) {
     if (key === "scale" || key === "xscale") x = scale(x, n(val))
     if (key === "scale" || key === "yscale") y = scale(y, n(val))
     if (key === "xshift") origin = add(origin, scale(x, n(val)))
     if (key === "yshift") origin = add(origin, scale(y, n(val)))
-    if (key === "shift") origin = tikzCoordinate(val, coords, vars, { x, y, o: origin })
+    if (key === "shift") origin = tikzCoordinate(val, coords, vars, { x, y, o: origin, b })
+    if (key === "tdplot_main_coords") b = tdplotBasis(vars)
+    if (key === "tdplot_rotated_coords") {
+      b = tdplotBasis(vars, true)
+      if (Object.hasOwn(vars, "tdplotrotatedoriginx"))
+        origin = [vars.tdplotrotatedoriginx, vars.tdplotrotatedoriginy]
+    }
     if (key === "rotate") {
       const t = degrees(n(val)),
         mat = { x, y, o: origin }
@@ -265,5 +357,5 @@ export function transform(o: Options, m: Transform, coords: Record<string, XY>, 
       y = vector(mat, cis(t + Math.PI / 2))
     }
   }
-  return { o: origin, x, y }
+  return b ? { o: origin, x, y, b } : { o: origin, x, y }
 }

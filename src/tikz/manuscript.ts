@@ -1,6 +1,19 @@
-import { Cursor } from "./syntax.js"
+import { Cursor, split, unwrap } from "./syntax.js"
 
 export type ManuscriptDiagnostic = { line: number; message: string; severity: "warning" | "error" }
+/** The innermost problem, solution, theorem or tcolorbox around a figure. */
+export type ManuscriptContext = {
+  environment: string
+  /** The printed name, e.g. "Problem" for \newtheorem{problem}{Problem}. */
+  display?: string
+  /** 1-based occurrence of this environment in the manuscript. */
+  index: number
+  title?: string
+  label?: string
+  /** The figure is below \tcblower, e.g. in the solution half of a box. */
+  part?: "upper" | "lower"
+  lines: { start: number; end: number }
+}
 export type ManuscriptFigure = {
   id: string
   title: string
@@ -10,7 +23,56 @@ export type ManuscriptFigure = {
   original: string
   source: string
   diagnostics: ManuscriptDiagnostic[]
+  context?: ManuscriptContext
 }
+type Container = {
+  environment: string
+  display?: string
+  index: number
+  title?: string
+  label?: string
+  start: number
+  end: number
+  lower: number
+}
+// Theorem-like and box environments whose title and label describe the
+// figures inside them. Declarations in the preamble extend the list.
+const builtin =
+  "tcolorbox problem solution theorem lemma proposition corollary definition example exercise remark claim proof question answer"
+type Declared = {
+  display?: string
+  kind: "box" | "tcbtheorem" | "theorem"
+  prefix?: string
+  /** Mandatory box arguments, e.g. \newtcolorbox{problem}[1]{title=#1}. */
+  args?: number
+}
+function declarations(code: string) {
+  const known = new Map<string, Declared>(
+    builtin.split(" ").map((k) => [k, { kind: k === "tcolorbox" ? "box" : "theorem" }]),
+  )
+  const head = code.slice(0, Math.max(0, code.search(/\\begin\s*\{document\}/)))
+  for (const m of head.matchAll(
+    /\\(?:(?:re)?newtcolorbox|NewTColorBox|DeclareTColorBox|RenewTColorBox|ProvideTColorBox)\s*(?:\[[^\]]*\]\s*)?\{([\w*-]+)\}\s*(?:\[(\d)\]\s*(\[)?)?/g,
+  ))
+    known.set(m[1], { kind: "box", args: Number(m[2] ?? 0) - (m[3] ? 1 : 0) })
+  for (const m of head.matchAll(
+    /\\(?:re)?newtcbtheorem\s*(?:\[[^\]]*\]\s*)?\{([\w*-]+)\}\s*\{([^{}]*)\}\s*\{(?:[^{}]|\{[^{}]*\})*\}\s*\{([^{}]*)\}/g,
+  ))
+    known.set(m[1], { kind: "tcbtheorem", display: m[2].trim(), prefix: m[3].trim() })
+  for (const m of head.matchAll(
+    /\\newtheorem\*?\s*\{([\w*-]+)\}\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g,
+  ))
+    known.set(m[1], { kind: "theorem", display: m[2].trim() })
+  for (const m of head.matchAll(/\\declaretheorem\s*(?:\[([^\]]*)\])?\s*\{([\w*-]+)\}/g))
+    known.set(m[2], {
+      kind: "theorem",
+      display: /name\s*=\s*\{?([^,}]+)/.exec(m[1] ?? "")?.[1]?.trim(),
+    })
+  for (const m of head.matchAll(/\\(?:re)?newenvironment\s*\{([\w*-]+)\}/g))
+    if (!known.has(m[1])) known.set(m[1], { kind: "theorem" })
+  return known
+}
+const plain = (s: string) => s.replace(/\s+/g, " ").trim()
 type Macros = Map<string, string | null>
 type Fragment = { text: string; start: number }
 class ExpansionError extends Error {
@@ -144,6 +206,60 @@ export function extractFigures(text: string) {
   const tokens =
     /\\(?:\\|(?:begin|end)\s*\{\s*[\w*-]+\s*\}|(?:newcommand|renewcommand|providecommand|tikzset|definecolor)\b\*?)/g
   const stack: string[] = []
+  const known = declarations(code)
+  const containers: Container[] = []
+  const counts = new Map<string, number>()
+  // Read the title and label of a container from its opening arguments.
+  function open(name: string, at: number, after: number): Container {
+    const kind = known.get(name)!
+    const index = (counts.get(name) ?? 0) + 1
+    counts.set(name, index)
+    const box: Container = {
+      environment: name,
+      display: kind.display,
+      index,
+      start: at,
+      end: code.length,
+      lower: -1,
+    }
+    const c = new Cursor(code)
+    c.i = after
+    try {
+      if (kind.kind === "tcbtheorem") {
+        c.options()
+        box.title = plain(c.group()) || undefined
+        const key = c.group().trim()
+        if (key) box.label = (kind.prefix ? kind.prefix + ":" : "") + key
+      } else if (c.skip().rest.startsWith("[")) {
+        const list = c.group("[")
+        if (kind.kind === "box") {
+          for (const part of split(list)) {
+            const eq = part.indexOf("=")
+            const key = eq < 0 ? part : part.slice(0, eq).trim()
+            if (key === "title") box.title = plain(unwrap(part.slice(eq + 1).trim())) || undefined
+            if (key === "label") box.label = unwrap(part.slice(eq + 1).trim())
+          }
+        } else box.title = plain(list) || undefined
+      }
+      if (kind.kind === "box" && kind.args && c.skip().rest.startsWith("{"))
+        box.title = plain(c.group()) || box.title
+    } catch {
+      // An unbalanced optional argument leaves the title unknown.
+    }
+    const close = new RegExp("\\\\end\\s*\\{" + name.replace(/\*/g, "\\*") + "\\}", "g")
+    close.lastIndex = after
+    const end = close.exec(code)
+    if (end) box.end = end.index
+    if (!box.label) {
+      const body = code.slice(after, box.end)
+      const first = /\\label\s*\{([^{}]+)\}/.exec(body)
+      const picture = body.search(/\\begin\s*\{\s*(?:figure|tikzpicture|tikzcd)/)
+      if (first && (picture < 0 || first.index < picture)) box.label = first[1].trim()
+    }
+    const lower = code.slice(after, box.end).search(/\\tcblower\b/)
+    if (lower >= 0) box.lower = after + lower
+    return box
+  }
   let start = 0,
     wrapper = -1,
     axes = 0,
@@ -193,6 +309,13 @@ export function extractFigures(text: string) {
       for (const m of (directives + visible).matchAll(/^[ \t]*%[ \t]*@slider\s+([A-Za-z]+)\s/gm))
         if (constants.get("\\" + m[1]) != null) constants.delete("\\" + m[1])
       const parts = [...styles]
+      // tikz-3dplot cameras are set in the body, before the picture.
+      // Carry the latest main and rotated settings into the figure.
+      for (const kind of ["maincoords", "rotatedcoords", "rotatedcoordsorigin"]) {
+        const re = new RegExp("\\\\tdplotset" + kind + "\\s*(?:\\{[^{}]*\\}\\s*){1,3}", "g")
+        const last = [...code.slice(0, start).matchAll(re)].at(-1)
+        if (last) parts.push({ text: last[0], start: last.index! })
+      }
       for (const m of directives.matchAll(/^[ \t]*%[ \t]*@(?:slider\b|cue\()[^\r\n]*/gm))
         parts.push({ text: m[0], start: start - directives.length + m.index! })
       parts.push({ text: visible, start })
@@ -214,15 +337,32 @@ export function extractFigures(text: string) {
       issue((e as Error).message, e instanceof ExpansionError ? e.offset : start)
     }
     if ((total += source.length) > 32000000) throw Error("Manuscript expansion budget exceeded")
+    const box = containers.at(-1)
+    const context: ManuscriptContext | undefined = box && {
+      environment: box.environment,
+      ...(box.display ? { display: box.display } : {}),
+      index: box.index,
+      ...(box.title ? { title: box.title } : {}),
+      ...(box.label ? { label: box.label } : {}),
+      ...(box.lower >= 0 ? { part: start > box.lower ? "lower" : "upper" } : {}),
+      lines: { start: line(box.start), end: line(Math.max(box.start, box.end)) },
+    }
+    const name = context?.display ?? context?.environment.replace(/^\w/, (x) => x.toUpperCase())
+    const heading = !context
+      ? ""
+      : context.title
+        ? (context.environment === "tcolorbox" ? "" : name + ": ") + context.title
+        : name + " " + context.index
     figures.push({
       id,
-      title: title || caption || "Figure " + (figures.length + 1),
+      title: title || caption || heading || "Figure " + (figures.length + 1),
       kind,
       span: { start, end: stop },
       lines,
       original,
       source,
       diagnostics: issues,
+      ...(context ? { context } : {}),
     })
     stack.length = 0
     axes = 0
@@ -251,6 +391,11 @@ export function extractFigures(text: string) {
     const [, direction, name] = env
     if (name === "document" && direction === "end") break
     if (/^figure\*?$/.test(name)) wrapper = direction === "begin" ? m.index : -1
+    if (!stack.length && known.has(name)) {
+      if (direction === "begin") containers.push(open(name, m.index, tokens.lastIndex))
+      else if (containers.at(-1)?.environment === name) containers.pop()
+      continue
+    }
     if (!groupName.test(name)) continue
     if (direction === "begin") {
       if (!stack.length) start = m.index

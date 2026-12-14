@@ -296,6 +296,12 @@ test("capabilities • every claimed TikZ command, operation and library compile
     "\\clip":
       "\\begin{tikzpicture}[x=.75bp,y=-.75bp]\\clip (0,0) rectangle (960,540); \\draw (0,0) -- (10,10);\\end{tikzpicture}",
     "\\useasboundingbox": "\\useasboundingbox (0,0) rectangle (2,2); \\draw (0,0) -- (1,1);",
+    "\\tdplotsetmaincoords":
+      "\\tdplotsetmaincoords{70}{110}\\begin{tikzpicture}[tdplot_main_coords]\\draw (0,0,0) -- (0,0,1);\\end{tikzpicture}",
+    "\\tdplotsetrotatedcoords":
+      "\\tdplotsetmaincoords{70}{110}\\begin{tikzpicture}\\tdplotsetrotatedcoords{10}{20}{30}\\draw[tdplot_rotated_coords] (0,0,0) -- (1,0,0);\\end{tikzpicture}",
+    "\\tdplotsetrotatedcoordsorigin":
+      "\\tdplotsetmaincoords{70}{110}\\begin{tikzpicture}\\coordinate (P) at (1,1);\\tdplotsetrotatedcoords{0}{0}{0}\\tdplotsetrotatedcoordsorigin{(P)}\\draw[tdplot_rotated_coords] (0,0,0) -- (1,0,0);\\end{tikzpicture}",
   }
   for (const c of T.commands) probe(fixtures[c] ?? assert.fail("No fixture for " + c))
   const ops = {
@@ -329,11 +335,33 @@ test("capabilities • every claimed TikZ command, operation and library compile
     cd: "\\begin{tikzcd} A \\arrow[r] & B \\end{tikzcd}",
     pgfplots:
       "\\begin{tikzpicture}\\begin{axis}\\addplot[domain=0:1] {x^2};\\end{axis}\\end{tikzpicture}",
+    "tikz-3dplot":
+      "\\tdplotsetmaincoords{60}{120}\\begin{tikzpicture}[tdplot_main_coords]\\draw (0,0,0) circle (1);\\end{tikzpicture}",
   }
   for (const lib of T.libraries) {
     const s = libraries[lib] ?? assert.fail("No fixture for library " + lib)
     lib === "cd" || lib === "pgfplots" ? assert.ok(L.fromTikz(s).blocks[0].items.length) : probe(s)
   }
+  const systems = {
+    xy: "\\draw (0,0) -- (1,1);",
+    xyz: "\\draw (0,0,0) -- (1,1,1);",
+    polar: "\\draw (0,0) -- (30:2);",
+    calc: libraries.calc,
+    "barycentric cs":
+      "\\coordinate (A) at (0,0); \\coordinate (B) at (2,0); \\coordinate (C) at (0,2); \\draw (barycentric cs:A=1,B=1,C=1) circle (.1);",
+    "intersection cs":
+      "\\coordinate (A) at (0,0); \\coordinate (B) at (2,2); \\coordinate (C) at (0,2); \\coordinate (D) at (2,0); \\draw (intersection cs:first line={(A)--(B)},second line={(C)--(D)}) circle (.1);",
+    "intersection of":
+      "\\coordinate (A) at (0,0); \\coordinate (B) at (2,2); \\coordinate (C) at (0,2); \\coordinate (D) at (2,0); \\draw (intersection of A--B and C--D) circle (.1);",
+    "name intersections": libraries.intersections,
+    "|- and -|": "\\draw (0,0) |- (1,1) -| (2,0);",
+  }
+  for (const k of T.coordinateSystems) probe(systems[k] ?? assert.fail("No fixture for " + k))
+  for (const k of T.styles)
+    assert.ok(
+      Object.values(fixtures).some((f) => f.includes(k)),
+      k,
+    )
   const env = {
     tikzpicture: ops["--"],
     scope: "\\begin{scope}[shift={(1,0)}]\\draw (0,0)--(1,0);\\end{scope}",
