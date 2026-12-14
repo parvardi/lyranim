@@ -93,6 +93,11 @@ SAFE_MATH_MACROS = frozenset(
     """.split()
 )
 _HTML_MARKERS = re.compile(r"\\html(?:Id|Class|Data|Style)\{[^{}]*\}")
+#: Environments allowed after ``\begin``/``\end``. Others (``filecontents``,
+#: ``verbatimwrite`` ...) can write files when the document is compiled.
+SAFE_ENVIRONMENTS = frozenset(
+    "matrix pmatrix bmatrix Bmatrix vmatrix Vmatrix smallmatrix cases dcases aligned alignedat gathered array split".split()
+)
 
 
 def latex_text(v: str) -> str:
@@ -114,6 +119,11 @@ def _math(source: str) -> str:
     for word in re.findall(r"\\([A-Za-z@]+)", s):
         if word not in SAFE_MATH_MACROS:
             raise ValueError(f"Unsafe TeX command \\{word}: not on the TikZ export allowlist")
+    envs = list(re.finditer(r"\\(begin|end)(?![A-Za-z])", s))
+    for m in envs:
+        name = re.match(r"\s*\{([A-Za-z]+)\}", s[m.end() :])
+        if not name or name.group(1) not in SAFE_ENVIRONMENTS:
+            raise ValueError(f"Unsafe TeX environment after \\{m.group(1)}: only {', '.join(sorted(SAFE_ENVIRONMENTS))}")
     return s
 
 

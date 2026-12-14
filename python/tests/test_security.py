@@ -39,6 +39,16 @@ class TikzAllowlist(TestCase):
             self.assertNotIn(word, SAFE_MATH_MACROS)
             self.assert_rejected("\\" + word + "{x}")
 
+    def test_file_writing_environments(self):
+        self.assert_rejected(r"\begin{filecontents}{/tmp/x}\end{filecontents}")
+        self.assert_rejected(r"\begin {verbatimwrite}{/tmp/x}")
+        self.assert_rejected(r"\begin\relax{matrix}")
+        self.assert_rejected(r"\end{filecontents}")
+
+    def test_math_environments_pass(self):
+        doc = tikz_of(r"\begin{pmatrix} a & b \\ c & d \end{pmatrix}")
+        self.assertIn(r"\begin{pmatrix}", doc)
+
     def test_ordinary_math_passes(self):
         doc = tikz_of(r"\sum_{n=1}^{\infty} \frac{1}{n^s} = \prod_p \left(1-p^{-s}\right)^{-1}")
         self.assertIn(r"\prod_p", doc)
