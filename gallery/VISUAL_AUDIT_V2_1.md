@@ -17,6 +17,7 @@ The public editor opens on a draggable cubic Bézier construction. I examined Pl
 | 7 | 27 | Rebuilt and inspected the final Studio, showcase, warm paper, export drawer, chooser, classroom, TypeScript example, embeds and manuscript at all three widths. Rechecked all five copied examples and both offline manifest downloads against their sources. No overlap, clipping, formula, contrast or resource errors were reported. |
 | 8 | 27 | Extended the layout checks below 375 px. At 320–364 px, Inspect and Expand shared 2 px of their hit areas. I removed the excess margin and shortened the preview label to “Live” at the narrowest widths. I rechecked the full set of screenshots, the 320 px phone and four fully loaded poster grids. |
 | 9 | 27 | A full-page capture taken after scrolling could show the offscreen “Skip to preview” link over a diagram. I hid the link until keyboard focus and made it focus the preview without replacing the scene fragment. I checked Tab and Enter on both local base paths, repeated the capture set and compared it with pass 8. |
+| 10 | 27 | On an emulated 375 px touch screen a 24 px drag stopped after 13.33 px. Chromium started a native pan on the SVG path. I confined pan cancellation to draggable handles and kept Classroom following during a drag. I rechecked the screenshots at all three widths, the two themes, the 320 px layout and the distinction between dragging a point and scrolling a board. |
 
 ## Final measurements
 
@@ -26,7 +27,7 @@ The public editor opens on a draggable cubic Bézier construction. I examined Pl
 | All scenes | 36 studies × 2 themes × 2 modes × 4 widths (320, 375, 768 and 1440 px) | 576 layouts, 0 issues |
 | Studio divider | 36 viewport widths from 320 to 1920 px, with source width set to 27%, 37% and 60% | 108 toolbar checks, 0 issues |
 | WCAG AA text contrast | axe-core and composite foreground/background measurements on 6,724 text elements across captures | 0 failures, lowest measured ratio 5.66 to 1 |
-| Classroom | 37 consecutive 960 × 540 blocks including the starter | Wheel detachment, return to live and narrow-screen fit passed |
+| Classroom | 37 consecutive 960 × 540 blocks including the starter | Wheel and touch detachment, return to live and narrow-screen fit passed |
 | Keyframes | 36 studies × 2 themes × 9 times | 648 frames, 0 collisions, clipping, contrast or broken-math errors, minimum text ratio 5.1497 to 1 |
 | Offline Web Component | 648 frames inside a page with conflicting host styles | 7,262 text boxes measured and all screenshots identical to the reference renders |
 | Painted backgrounds | 477,990 samples behind 18,966 visible text fragments | 0 samples below 4.5 to 1, minimum 5.1497 to 1 |
@@ -41,6 +42,8 @@ Axe returned 2,364 passing text targets and 1,641 targets for further review. Tr
 I also examined all 24 gallery review sheets in `gallery/renders/reviews/v21/`. The original sheets show 15%, 45%, 75% and 100% in each study’s authored theme. The two-theme strips show 10%, 30%, 50%, 70%, 90% and 100%. The full set has nine distinct times per theme. Check the animated studies themselves for intermediate behavior. Scrollable source panes and the explicitly detached viewport have intentionally offscreen content.
 
 ## Interaction and timing
+
+The [touch check](../scripts/check-touch.mjs) sends a contact through nine positions in mobile Chromium at 2× device scale. At 320, 375 and 768 px I measured the final position of the Bézier handle within 0.001 CSS px of its target in both modes. The test also scrubs a slider, reloads the shared state, swipes away from the nine-point circle and returns to the live board. These measurements use emulated touch input.
 
 The [route check](../scripts/check-web.mjs) clicks real handles, drags the cubic, adjusts the slider, mouse-selects part of a formula, locates source statements, runs the isolated TypeScript example and reloads shared state. A shared TypeScript draft stays inert until Run. The check exercises five exports, each study’s link and its TeX, standalone HTML and element export. It opens a standalone lesson with networking disabled, renders both Python display paths, seeks the audio by clicking words in both directions and visits each upgraded figure.
 

@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url"
 import { decodeScene, encodeScene, fromTikz, parseTape } from "lyranim"
 import { showcase } from "lyranim/showcase"
 import { siteServer, observeErrors } from "./site-server.mjs"
+import { checkTouch } from "./check-touch.mjs"
 
 const browser = await chromium.launch()
 const remote = process.env.LYRANIM_SITE
@@ -328,6 +329,9 @@ async function verify(server) {
     await home(page, url, context, report)
     await embeds(page, url, context, report)
     await browse(page, url, report)
+    report.touch = []
+    for (const width of [320, 375, 768])
+      report.touch.push(await checkTouch(browser, url, errors, width))
     assert.deepEqual(errors, [])
     report.assets = requests.size
     reports.push(report)

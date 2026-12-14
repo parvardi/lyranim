@@ -453,6 +453,13 @@ export class Frame {
       if (id) el.dataset.drag = id
       else delete el.dataset.drag
       el.style.pointerEvents = id ? "all" : ""
+      // Chromium can start a native pan on an SVG path despite touch-action.
+      // Limit cancellation to the handle, including when this slot is reused.
+      el.ontouchstart = id
+        ? (e) => {
+            if (e.cancelable) e.preventDefault()
+          }
+        : null
     }
     if (this.#barriersEnabled) {
       if (width || item.fill) {

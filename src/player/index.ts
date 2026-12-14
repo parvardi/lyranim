@@ -243,7 +243,13 @@ export function player(
     }
   }
   viewport.addEventListener("wheel", detach, { passive: true })
-  viewport.addEventListener("touchmove", detach, { passive: true })
+  viewport.addEventListener(
+    "touchmove",
+    () => {
+      if (!drag) detach()
+    },
+    { passive: true },
+  )
   viewport.addEventListener("keydown", (e) => {
     if (["PageDown", "PageUp", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key)) detach()
     if (e.key === " " && !(e.target as Element).closest("[data-reason]")) {
