@@ -16,6 +16,7 @@ import {
 } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import pkg from "../package.json" with { type: "json" }
+import { PACKAGE_BUDGET } from "./package-budget.mjs"
 
 const base = "output/v2.1"
 const out = resolve(base, "release")
@@ -30,7 +31,7 @@ const candidate = read(join(out, "npm-pack.json"))
 assert.equal(candidate.filename, "lyranim-" + pkg.version + ".tgz")
 const bytes = readFileSync(join(out, candidate.filename))
 assert.equal(candidate.integrity, "sha512-" + createHash("sha512").update(bytes).digest("base64"))
-assert.ok(bytes.length < 195000)
+assert.ok(bytes.length < PACKAGE_BUDGET)
 const assets = [candidate.filename]
 function asset(file, filename = basename(file)) {
   assert.ok(lstatSync(file).isFile())

@@ -10,6 +10,7 @@ import { chromium } from "playwright"
 import v1 from "../tests/v1-exports.json" with { type: "json" }
 import v2 from "../tests/v2-exports.json" with { type: "json" }
 import meta from "../package.json" with { type: "json" }
+import { PACKAGE_BUDGET } from "./package-budget.mjs"
 
 const contracts = Object.fromEntries(
   [...new Set([...Object.keys(v1), ...Object.keys(v2)])].map((spec) => [
@@ -40,7 +41,7 @@ try {
   const bytes = readFileSync(tarball)
   const sum = createHash("sha256").update(bytes).digest("hex")
   console.log(bytes.length + " bytes, SHA-256 " + sum)
-  assert.ok(bytes.length < 195000, "Exceeded npm size budget")
+  assert.ok(bytes.length < PACKAGE_BUDGET, "Exceeded npm size budget of " + PACKAGE_BUDGET)
   writeFileSync(join(dir, "package.json"), '{"type":"module","private":true}')
   command("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", tarball])
   const pkg = join(dir, "node_modules/lyranim")

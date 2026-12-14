@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import meta from "../package.json" with { type: "json" }
+import { PACKAGE_BUDGET } from "./package-budget.mjs"
 
 const tarball = "lyranim-" + meta.version + ".tgz"
 const release = resolve(process.argv[2] ?? "output/v2.1/release", tarball)
@@ -100,7 +101,7 @@ try {
   assert.deepEqual(preview, packed)
   assert.equal(packed.filename, tarball)
   assert.equal(packed.size, read(tarball).length)
-  assert.ok(packed.size < 195000)
+  assert.ok(packed.size < PACKAGE_BUDGET)
   assert.equal(
     packed.integrity,
     "sha512-" + createHash("sha512").update(read(tarball)).digest("base64"),

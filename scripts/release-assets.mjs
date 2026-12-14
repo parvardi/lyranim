@@ -20,6 +20,7 @@ import {
 } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import pkg from "../package.json" with { type: "json" }
+import { PACKAGE_BUDGET } from "./package-budget.mjs"
 import { showcase } from "../dist/showcase/index.js"
 
 const args = process.argv.slice(2)
@@ -66,7 +67,7 @@ const bundle = "lyranim-embed.global.js"
 const compare = data("output/contrast/report.json")
 const print = data("tmp/pdfs/print-tex/report.json")
 assert.equal(demo.packageSHA256, hash(join(out, pkgFile)))
-assert.ok(lstatSync(join(out, pkgFile)).size < 195000)
+assert.ok(lstatSync(join(out, pkgFile)).size < PACKAGE_BUDGET)
 assert.equal(demo.htmlSHA256, hash(join(out, "lyranim-demo.html")))
 assert.equal(demo.jsonSHA256, hash(join(out, "lyranim-demo.json")))
 assert.equal(replay.packageSHA256, demo.packageSHA256)

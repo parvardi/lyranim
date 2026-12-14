@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { createHash } from "node:crypto"
 import meta from "../package.json" with { type: "json" }
+import { PACKAGE_BUDGET } from "./package-budget.mjs"
 
 const dir = resolve(process.argv[2] ?? "output/v2.1/release")
 mkdirSync(dir, { recursive: true })
@@ -18,7 +19,7 @@ const [bundle] = JSON.parse(result.stdout)
 assert.equal(bundle.filename, "lyranim-" + meta.version + ".tgz")
 const file = readFileSync(resolve(dir, bundle.filename))
 assert.equal(bundle.size, file.length)
-assert.ok(file.length < 195000, "Packed size " + file.length + " is over budget")
+assert.ok(file.length < PACKAGE_BUDGET, "Packed size " + file.length + " is over budget")
 assert.equal(bundle.integrity, "sha512-" + createHash("sha512").update(file).digest("base64"))
 const paths = bundle.files.map((f) => f.path)
 for (const path of paths)
