@@ -48,6 +48,8 @@ jobs:
       - name: Gallery masters, responsive screenshots and WCAG contrast
         run: |
           npm run render:gallery
+          node scripts/review.mjs current
+          node scripts/check-review.mjs
           npm run review:site -- ci
           node scripts/check-responsive.mjs
       - name: All scenes and routes under both relative bases

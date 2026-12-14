@@ -107,7 +107,22 @@ for (const file of manuscript) {
 }
 archive("manuscript", book)
 
-const review = { "VISUAL_AUDIT_V2_1.md": "gallery/VISUAL_AUDIT_V2_1.md" }
+// The shorter visual ZIP has no source tree. Keep the measurements and
+// screenshots local, and point its code links at the matching release tag.
+const audit = "VISUAL_AUDIT_V2_1.md"
+const tagged = "https://github.com/parvardi/lyranim/blob/v" + pkg.version + "/"
+const notes = readFileSync("gallery/" + audit, "utf8").replace(
+  /\]\((?!https?:|#)([^) ]+)\)/g,
+  (_, link) => {
+    const url = new URL(link, tagged + "gallery/")
+    assert.ok(url.href.startsWith(tagged))
+    const file = url.href.slice(tagged.length).split("#")[0]
+    assert.ok(lstatSync(file).isFile(), file)
+    return "](" + url.href + ")"
+  },
+)
+writeFileSync(join(base, audit), notes)
+const review = { [audit]: join(base, audit) }
 const sheets = "gallery/renders/reviews/" + gallery + "/"
 const { summary, sheets: hashes } = read(sheets + "report.json")
 assert.equal(summary.frames, 648)

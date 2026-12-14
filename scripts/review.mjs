@@ -92,6 +92,7 @@ export function reviewIndex(root, passes, films = []) {
     "site/public/lyranim.ipynb",
     "site/public/octave.vtt",
     "scripts/benchmark-web.mjs",
+    "scripts/check-touch.mjs",
     "scripts/check-web.mjs",
     "scripts/review-site.mjs",
     ".github/workflows/ci-and-pages.yml",
