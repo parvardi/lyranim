@@ -1,3 +1,4 @@
+import { Circle, dragVertex } from "../geometry/index.js"
 import { phaseDragBounds } from "../science/phase.js"
 import { cameraAt } from "./snapshot.js"
 import { SpringTrack } from "../easing.js"
@@ -12,7 +13,7 @@ import {
   parseTape,
 } from "../tape.js"
 import { adaptTape, type LyranVectorTapeV6 } from "../adapters/lyran-ai-v6.js"
-import { state, modelValue, canOrbit } from "../models.js"
+import { state, modelValue, canOrbit, expandModel } from "../models.js"
 import { Frame, html, svg, reasons, rich } from "./frame.js"
 import { arrowGeometry } from "../geometry/ink.js"
 import { download, worksheet } from "./worksheet.js"
@@ -527,7 +528,7 @@ export function player(
       const item = frame.block.items.find(
         (x) =>
           x.kind === "model" &&
-          (x.model.type === "ode"
+          (x.model.type === "ode" || x.model.type === "olympiad"
             ? x.model.handle === id
             : x.model.type === "triangle" && (x.model.handles ?? ["A", "B", "C"]).includes(id)),
       )
@@ -535,7 +536,26 @@ export function player(
       const b =
         m?.type === "ode" ? phaseDragBounds(m) : m?.type === "triangle" ? m.bounds : undefined
       const target: XY = b ? [clamp(p[0], b[0], b[1]), clamp(p[1], b[2], b[3])] : p
-      if (playing) {
+      if (m?.type === "olympiad") {
+        const v = expandModel(m, time, store).find(
+          (q) => q.kind === "path" && q.closed && q.points.length === 4,
+        )
+        if (v?.kind === "path") {
+          const point: XY = [
+            clamp(target[0], 18, 942),
+            clamp(target[1], 18, frame.block.height - 18),
+          ]
+          store.points[id] = dragVertex(
+            v.points,
+            0,
+            point,
+            m.construction === "cyclic" ? "cyclic" : "convex",
+            Circle(m.center, m.scale),
+            0.28,
+          )[0]
+          seek(time)
+        }
+      } else if (playing) {
         let pair = dragging.get(id)
         if (!pair) {
           const start = store.points[id] ?? last
@@ -699,3 +719,4 @@ export function player(
   }
 }
 export type Player = ReturnType<typeof player>
+export { renderPosterSvg, type PosterOptions } from "./poster.js"

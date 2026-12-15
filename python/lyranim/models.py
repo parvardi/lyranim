@@ -37,6 +37,10 @@ __all__ = [
     "sums",
     "fourier",
     "triangle",
+    "olympiad",
+    "constructive_frame",
+    "inequality",
+    "lattice",
     "walk",
     "tikz",
 ]
@@ -390,3 +394,179 @@ def tikz(
     if not isinstance(source, str) or not source.strip() or len(source) > 250000:
         raise ValueError("Invalid TikZ source")
     return _opt({"type": "tikz", "source": source}, draggable=draggable, animate=animate, defaults=defaults)
+
+
+def olympiad(construction: str = "euler", *, handle: Optional[str] = None) -> Spec:
+    """Live geometry. A named cyclic or convex handle controls the vertex A."""
+    from .validate import _valid_id
+
+    if construction not in ("euler", "symmedian", "radical", "inversion", "cyclic", "convex") or (
+        handle is not None and (construction not in ("cyclic", "convex") or not _valid_id(handle))
+    ):
+        raise ValueError("Invalid construction")
+    return _opt({"type": "olympiad", "construction": construction}, handle=handle)
+
+
+def inequality(samples: Sequence[Sequence[float]]) -> Spec:
+    """Ordered (x, lower, upper) knots. The gap is piecewise linear."""
+    rows = [_xyz(p) for p in samples]
+    if not 2 <= len(rows) <= 4096 or any(lo > hi or (i and x <= rows[i - 1][0]) for i, (x, lo, hi) in enumerate(rows)):
+        raise ValueError("Invalid envelope")
+    return {"type": "inequality", "samples": rows}
+
+
+def lattice(modulus: int) -> Spec:
+    """Hasse diagram of divisors, highlighting divisors of the current residue."""
+    if type(modulus) is not int or not 2 <= modulus <= 120:
+        raise ValueError("Invalid modulus")
+    return {"type": "lattice", "modulus": modulus}
+
+
+def constructive_frame(m: Spec, t: float, *, params=None, points=None) -> List[Spec]:
+    """Expand one of the three constructive models at an absolute time in seconds."""
+    from . import geometry as g
+    from .export import _progress, _clamp
+    from .validate import _model
+
+    _model(m, "model")
+    center, scale = m["center"], m["scale"]
+    start, end = m.get("range", (0, 1))
+    value = (params or {}).get(m.get("slider"), start + (end - start) * _progress(t, m["timing"]))
+    u = _clamp(value)
+    out = []
+
+    def xy(x, y):
+        return [center[0] + scale * x, center[1] - scale * y]
+
+    def path(ps, color, width, **opts):
+        return dict(kind="path", points=ps, color=color, width=width, **opts)
+
+    def dot(p, color, **opts):
+        return dict(kind="dot", at=p, color=color, **opts)
+
+    if m["type"] == "inequality":
+        v = m["samples"]
+        low, high = [xy(x, y) for x, y, _ in v], [xy(x, z) for x, _, z in v]
+        x = v[0][0] + (v[-1][0] - v[0][0]) * u
+        i = 1
+        while i < len(v) - 1 and v[i][0] < x:
+            i += 1
+        k = (x - v[i - 1][0]) / (v[i][0] - v[i - 1][0])
+        a, b = g._mix(low[i - 1], low[i], k), g._mix(high[i - 1], high[i], k)
+        return [
+            dict(kind="path", points=low + high[::-1], closed=True, width=0, fill="emerald", fillOpacity=0.16),
+            path(low, "cyan", 3, dash="9 5"),
+            path(high, "amber", 3),
+            path([a, b], "emerald", 4),
+            dot(a, "cyan"),
+            dot(b, "amber"),
+        ]
+
+    if m["type"] == "lattice":
+        n = int(m["modulus"])
+        r = math.floor((n - 1) * u + 0.5)
+        ds = [d for d in range(1, n + 1) if n % d == 0]
+        levels, rank = {}, {}
+        for d in ds:
+            h = max((rank[q] for q in ds if q < d and d % q == 0), default=-1) + 1
+            rank[d] = h
+            levels.setdefault(h, []).append(d)
+
+        def pos(d):
+            row = levels[rank[d]]
+            return xy(2 * row.index(d) - len(row) + 1, rank[d] - (len(levels) - 1) / 2)
+
+        for d in ds:
+            a, color = pos(d), "muted" if r % d else "amber"
+            for q in levels.get(rank[d] - 1, []):
+                if d % q == 0:
+                    b = pos(q)
+                    v = g._scale(g._scale(g._sub(b, a), 1 / g._dist(b, a)), 21)
+                    out.append(path([g._add(a, v), g._sub(b, v)], color, 1.5 if r % d else 3))
+            out.append(dict(kind="tex", value=str(d), at=a, size=23, color=color))
+        out.append(
+            dict(
+                kind="tex",
+                value=f"\\gcd({n},{r})={math.gcd(n, r)}",
+                at=xy(0, (len(levels) - 1) / 2 + 0.9),
+                size=24,
+                color="cyan",
+            )
+        )
+        return out
+
+    if m["type"] != "olympiad":
+        raise ValueError("Expected a constructive model")
+    mode, handle = m["construction"], m.get("handle")
+
+    def marker(p, name, color="cyan", drag=False):
+        attrs = dict(id=handle, draggable=True, constrained=True) if drag and handle else {}
+        out.extend(
+            [
+                dot(p, color, radius=8 if drag else 5, **attrs),
+                dict(
+                    kind="tex", value=name, at=p, size=20, prefer="auto", normal=g._sub(p, center), color=color, gap=12
+                ),
+            ]
+        )
+
+    def ring(c, color):
+        out.append(path(g.cyclic_polygon(c, [math.tau * (i / 151) for i in range(152)]), color, 2, closed=True))
+
+    def guide(p, q, color="muted"):
+        out.append(path([p, q], color, 2, dash="6 5"))
+
+    if mode in ("cyclic", "convex"):
+        disk = g.circle(center, scale)
+        v = g.cyclic_polygon(disk, [-1.9 + 0.9 * u, 0.07, 1.22, 2.82])
+        if handle and handle in (points or {}):
+            v = g.drag_vertex(v, 0, points[handle], mode, disk, 0.28)
+        if mode == "cyclic":
+            ring(disk, "muted")
+        out.append(path(v, "cyan", 3, closed=True))
+        guide(v[0], v[2], "amber")
+        guide(v[1], v[3], "amber")
+        for i, p in enumerate(v):
+            marker(p, "ABCD"[i], drag=i == 0)
+    elif mode == "radical":
+        circles = [
+            g.circle(xy(-0.45, -0.25), scale * (0.47 + 0.21 * u)),
+            g.circle(xy(0.45, -0.25), scale * 0.58),
+            g.circle(xy(0, 0.42), scale * 0.52),
+        ]
+        p = g.radical_center(*circles)
+        for i, q in enumerate(circles):
+            ring(q, ["cyan", "violet", "emerald"][i])
+            axis = g._radical_axis(q, circles[(i + 1) % 3])
+            v = g._sub(axis["b"], axis["a"])
+            v = g._scale(g._scale(v, 1 / g._norm(v)), scale * 0.79)
+            guide(g._sub(p, v), g._add(p, v))
+        marker(p, "R", "amber")
+    elif mode == "inversion":
+        disk, p = g.circle(center, scale * 0.72), xy(0.43 + 0.69 * u, 0.26)
+        q = g.circle_inversion(p, disk)
+        ring(disk, "cyan")
+        guide(center, p if g._dist(center, p) > g._dist(center, q) else q)
+        marker(center, "O", "muted")
+        marker(p, "P", "amber")
+        marker(q, "P'", "emerald")
+    else:
+        a, b, d = xy(-0.64 + u * 0.88, 0.93), xy(-0.9, -0.54), xy(0.94, -0.54)
+        tri = g.olympiad_triangle(a, b, d)
+        ring(tri["circumcircle"], "muted")
+        out.append(path([a, b, d], "cyan", 3, closed=True))
+        if mode == "euler":
+            o, h = tri["O"], tri["H"]
+            v = g._scale(g._scale(g._sub(h, o), 1 / g._dist(o, h)), 0.26 * scale)
+            guide(g._sub(o, v), g._add(h, v), "amber")
+            marker(o, "O", "amber")
+            marker(tri["G"], "G", "ink")
+            marker(h, "H", "emerald")
+        else:
+            v = [a, b, d]
+            for i, p in enumerate(v):
+                guide(p, g._intersection(g.line(p, tri["K"]), g.line(v[(i + 1) % 3], v[(i + 2) % 3])), "amber")
+            marker(tri["K"], "K", "amber")
+        for p, name in zip([a, b, d], "ABC"):
+            marker(p, name)
+    return out

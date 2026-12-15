@@ -447,3 +447,131 @@ export function QuantifierScope(
   )
   return out
 }
+
+/** A bare string is TeX. Use {text} for a line of prose. */
+export type StatementLine = string | { text: string } | { tex: string }
+export type Statement = Anchor & {
+  badge: string
+  title: string
+  givens: StatementLine[]
+  definitions?: StatementLine[]
+  hypothesis?: StatementLine
+  goal: StatementLine
+  /** Absolute times in the tape clock. Reserve y=0..96 once the flight ends. */
+  pinAt?: number
+  duration?: number
+  qedSeal?: { at: number; label?: string }
+}
+
+/** Stage the claim, then translate and scale the same selectable nodes into the header. */
+export function TheoremStage(s: Statement): Primitive[] {
+  const { pinAt = 2.25, duration = 1, qedSeal } = s
+  finite(pinAt, duration)
+  const check = (v: string, max = 80) => {
+    if (typeof v !== "string" || !v.trim() || [...v].length > max || /[\r\n]/.test(v))
+      throw RangeError("Invalid statement line")
+    return v
+  }
+  if (
+    pinAt < 0 ||
+    duration <= 0 ||
+    !Array.isArray(s.givens) ||
+    !s.givens.length ||
+    (s.definitions !== undefined && !Array.isArray(s.definitions)) ||
+    (qedSeal !== undefined && (!Number.isFinite(qedSeal?.at) || qedSeal.at < pinAt + duration))
+  )
+    throw RangeError("Invalid theorem stage")
+  const rows: [string, StatementLine][] = []
+  for (const v of s.givens) rows.push(["GIVEN", v])
+  for (const v of s.definitions ?? []) rows.push(["DEFINE", v])
+  if (s.hypothesis !== undefined) rows.push(["ASSUME", s.hypothesis])
+  count(rows.length, 4)
+  const fade: Effect[] = [{ kind: "fade", start: pinAt, duration: duration * 0.3, ease: "smooth" }]
+  const flight = (to: XY, scale?: number): Effect[] => [
+    {
+      kind: "move",
+      to,
+      scale,
+      start: pinAt + duration * 0.3,
+      duration: duration * 0.7,
+      ease: "smooth",
+    },
+  ]
+  const left = {
+    align: "left",
+    reveal: "scale",
+    fixedInFrame: true,
+    sourceSpan: s.sourceSpan,
+  } as const
+  const title = check(s.title, 36)
+  const out: Primitive[] = [
+    text(check(s.badge, 24), [64, 69], {
+      ...left,
+      family: "mono",
+      tracking: 1.6,
+      color: "cyan",
+      size: 18,
+      weight: 600,
+      effects: flight([44, 24], 0.8),
+    }),
+    text(title, [64, 125], {
+      ...left,
+      family: "serif",
+      size: Math.min(46, Math.floor(1050 / [...title].length)),
+      effects: flight([44, 57], 0.52),
+    }),
+    path(
+      [
+        [44, 490],
+        [916, 490],
+      ],
+      { color: "major", width: 2, fixedInFrame: true, effects: flight([44, 90]) },
+    ),
+  ]
+  rows.push(["PROVE", s.goal])
+  rows.forEach(([caption, v], i) => {
+    const goal = caption === "PROVE"
+    const y = goal ? 410 : 270 + (i - (rows.length - 2) / 2) * 54
+    if (
+      typeof v !== "string" &&
+      (!v || typeof v !== "object" || Object.keys(v).length !== 1 || !("text" in v || "tex" in v))
+    )
+      throw RangeError("Expected one statement line")
+    const prose = typeof v === "object" && "text" in v
+    const value = check(
+      typeof v === "string" ? v : prose ? v.text : v.tex,
+      prose ? (goal ? 35 : 50) : 512,
+    )
+    out.push(
+      text(caption, [64, y], {
+        ...left,
+        family: "mono",
+        size: 16,
+        tracking: 1.6,
+        color: goal ? "amber" : "muted",
+        effects: fade,
+      }),
+      (prose ? text : tex)(value, [218, y], {
+        ...left,
+        size: goal ? 36 : 22,
+        color: goal ? "amber" : "ink",
+        effects: goal ? flight([460, 44], 0.64) : fade,
+        reason: goal ? s.reason : undefined,
+      }),
+    )
+  })
+  if (qedSeal)
+    out.push(
+      text(check(qedSeal.label ?? "Q.E.D.", 7), [916, 44], {
+        ...left,
+        align: "right",
+        family: "mono",
+        size: 16,
+        weight: 650,
+        color: "emerald",
+        effects: reveal(qedSeal.at, 0.5),
+      }),
+    )
+  return out
+}
+export const ProblemStatement = TheoremStage

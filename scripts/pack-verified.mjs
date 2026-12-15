@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { brotliDecompressSync } from "node:zlib"
 import { resolve } from "node:path"
 import { createHash } from "node:crypto"
 import meta from "../package.json" with { type: "json" }
@@ -32,12 +33,16 @@ for (const path of [
   "dist/web/index.mjs",
   "dist/cli.js",
   "scripts/cli.mjs",
-  "dist/manim.py",
+  "dist/manim.py.br",
   "dist/capabilities.json",
   "dist/capabilities/index.mjs",
   "dist/capabilities/manifest.js",
 ])
   assert.ok(paths.includes(path), path)
+assert.deepEqual(
+  brotliDecompressSync(readFileSync("dist/manim.py.br")),
+  readFileSync("dist/manim.py"),
+)
 // The release dispatch reports this manifest's schema version downstream.
 const caps = JSON.parse(readFileSync("dist/capabilities.json", "utf8"))
 assert.equal(caps.schemaVersion, 1)

@@ -1,3 +1,5 @@
+**[Lyranim 2.3 review](VISUAL_AUDIT_V2_3.md)** covers statement transitions, posters, controls, small screens and release checks.
+
 # Visual review of the 24 original studies in Lyranim 1
 
 **[Lyranim 2.1 web review](VISUAL_AUDIT_V2_1.md)** covers the public editor, 36-study showcase, autoloader and manuscript at desktop, tablet and phone widths.

@@ -34,8 +34,17 @@ export const Write = (m: Item, o?: Options) => action(m, { kind: "write" }, o)
 export const Create = (m: Item, o?: Options) => action(m, { kind: "create" }, o)
 export const FadeOut = (m: Item, o?: Options) => action(m, { kind: "fade" }, o)
 export const Indicate = (m: Item, o?: Options) => action(m, { kind: "indicate" }, o)
-export const MoveTo = (m: Item, to: XY, o?: Options) =>
-  action(m, { kind: "move", to, pathArc: o?.pathArc }, o)
+export const MoveTo = (m: Item, to: XY, o?: Options & { scale?: number }) =>
+  action(
+    m,
+    {
+      kind: "move",
+      to,
+      pathArc: o?.pathArc,
+      ...(o?.scale !== undefined ? { scale: o.scale } : {}),
+    },
+    o,
+  )
 function geometry(input: MorphInput, closed?: boolean) {
   const g = geometryOf(input, closed)
   return { points: g.points, cubics: g.cubics, closed: g.closed }

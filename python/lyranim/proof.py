@@ -23,6 +23,8 @@ __all__ = [
     "CalculationStep",
     "CaseNode",
     "ProofGoalCard",
+    "TheoremStage",
+    "ProblemStatement",
     "CalcChainBoard",
     "CaseSplitTree",
     "InductionTree",
@@ -436,3 +438,131 @@ def InductionTree(theorem: CaseNode, base: CaseNode, step: CaseNode, hypothesis:
     if hypothesis is not None:
         branch["children"] = [hypothesis, *(branch.get("children") or [])]
     return CaseSplitTree({**theorem, "children": [base, branch]}, **options)
+
+
+StatementLine = Union[str, Dict[str, str]]
+
+
+def TheoremStage(statement: Optional[Mapping[str, Any]] = None, **options: Any) -> List[Primitive]:
+    """Build a full statement and a persistent 90 px header on the same clock.
+
+    Pass a TypeScript-shaped mapping or use keyword arguments (pin_at,
+    qed_seal). Strings in givens, definitions, hypothesis and goal are TeX.
+    Use {"text": "..."} for prose. The seal marks an authored conclusion.
+    """
+    s = {**(statement or {}), **options}
+    pin = s.get("pin_at", s.get("pinAt", 2.25))
+    duration = s.get("duration", 1)
+    seal = s.get("qed_seal", s.get("qedSeal"))
+    _finite(pin, duration)
+
+    def check(v, limit):
+        if not isinstance(v, str) or not v.strip() or len(v) > limit or "\n" in v or "\r" in v:
+            raise ValueError("Invalid statement line")
+        return v
+
+    if (
+        pin < 0
+        or duration <= 0
+        or not isinstance(s.get("givens"), list)
+        or not s["givens"]
+        or not isinstance(s.get("definitions", []), list)
+    ):
+        raise ValueError("Invalid theorem stage")
+    rows = [("GIVEN", v) for v in s["givens"]] + [("DEFINE", v) for v in s.get("definitions", [])]
+    if "hypothesis" in s:
+        rows.append(("ASSUME", s["hypothesis"]))
+    if len(rows) > 4:
+        raise ValueError("At most four setup rows")
+    fade = [dict(kind="fade", start=pin, duration=duration * 0.3, ease="smooth")]
+
+    def flight(to, scale=None):
+        e = dict(kind="move", to=to, start=pin + duration * 0.3, duration=duration * 0.7, ease="smooth")
+        if scale is not None:
+            e["scale"] = scale
+        return [e]
+
+    left = dict(align="left", reveal="scale", fixedInFrame=True, **_span(s))
+    title = check(s.get("title"), 36)
+    out = [
+        _prim(
+            "text",
+            check(s.get("badge"), 24),
+            [64, 69],
+            **left,
+            family="mono",
+            tracking=1.6,
+            color="cyan",
+            size=18,
+            weight=600,
+            effects=flight([44, 24], 0.8),
+        ),
+        _prim(
+            "text",
+            title,
+            [64, 125],
+            **left,
+            family="serif",
+            size=min(46, 1050 // len(title)),
+            effects=flight([44, 57], 0.52),
+        ),
+        _prim("path", [[44, 490], [916, 490]], color="major", width=2, fixedInFrame=True, effects=flight([44, 90])),
+    ]
+    rows.append(("PROVE", s.get("goal")))
+    for i, (caption, v) in enumerate(rows):
+        goal = caption == "PROVE"
+        y = 410 if goal else 270 + (i - (len(rows) - 2) / 2) * 54
+        if isinstance(v, dict) and set(v) not in ({"text"}, {"tex"}):
+            raise ValueError("Expected one statement line")
+        prose = isinstance(v, dict) and "text" in v
+        value = check(
+            v.get("text" if prose else "tex") if isinstance(v, dict) else v, (35 if goal else 50) if prose else 512
+        )
+        out.extend(
+            [
+                _prim(
+                    "text",
+                    caption,
+                    [64, y],
+                    **left,
+                    family="mono",
+                    size=16,
+                    tracking=1.6,
+                    color="amber" if goal else "muted",
+                    effects=fade,
+                ),
+                _prim(
+                    "text" if prose else "tex",
+                    value,
+                    [218, y],
+                    **left,
+                    size=36 if goal else 22,
+                    color="amber" if goal else "ink",
+                    effects=flight([460, 44], 0.64) if goal else fade,
+                    reason=copy.deepcopy(s.get("reason")) if goal else None,
+                ),
+            ]
+        )
+    if seal is not None:
+        if not isinstance(seal, dict):
+            raise ValueError("Invalid seal")
+        _finite(seal.get("at"))
+        if seal["at"] < pin + duration:
+            raise ValueError("Premature seal")
+        out.append(
+            _prim(
+                "text",
+                check(seal.get("label", "Q.E.D."), 7),
+                [916, 44],
+                **{**left, "align": "right"},
+                family="mono",
+                size=16,
+                weight=650,
+                color="emerald",
+                effects=_reveal(seal["at"], 0.5),
+            )
+        )
+    return out
+
+
+ProblemStatement = TheoremStage

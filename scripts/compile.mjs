@@ -109,11 +109,10 @@ async function cli() {
   )
   if (strip.status !== 0)
     throw Error("Cannot compact dist/manim.py: " + (strip.stderr || strip.error?.message))
+  await writeFile("dist/manim.py.br", brotliCompressSync(await readFile("dist/manim.py")))
 }
-// Serialize the capability catalogue as JSON and as a dependency-free ESM
-// module holding the identical text. npm orders files by extension and
-// basename, so manifest.js directly precedes capabilities.json in the
-// tarball and the second copy costs almost nothing after compression.
+// Use a single JSON payload. With the templates it exceeds gzip's 32 KiB
+// history, so duplicating it in the ESM facade would ship two full copies.
 const manifest = await import("../dist/capabilities/index.js")
 const capabilities = JSON.stringify({
   ...manifest.LYRANIM_CAPABILITIES,
@@ -124,7 +123,9 @@ const helper = (await minify("export " + manifest.capabilityExports, { module: t
 await writeFile("dist/capabilities.json", capabilities + "\n")
 await writeFile(
   "dist/capabilities/manifest.js",
-  "export const LYRANIM_CAPABILITIES=" + capabilities + ";\n" + helper + "\n",
+  'import LYRANIM_CAPABILITIES from "../capabilities.json" with {type:"json"};export {LYRANIM_CAPABILITIES};\n' +
+    helper +
+    "\n",
 )
 for (const ext of [".js", ".mjs"])
   await writeFile(

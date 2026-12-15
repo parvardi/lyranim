@@ -5,4 +5,6 @@
 // scripts/strip-python.py), which costs about 32 kB in the tarball where
 // the earlier 11 kB literal importer cost about 3.5 kB. The rest of the
 // package packs to about 182 kB. Measured on 2026-12-14: 214,465 bytes.
+// 2.3.0 keeps the same limit. The AST-checked translator now ships in
+// dist/manim.py.br and is decompressed only for the from-manim command.
 export const PACKAGE_BUDGET = 220000

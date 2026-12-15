@@ -53,3 +53,30 @@ const scope = QuantifierScope([
 ```
 
 `CaseSplitTree({tex, children}, options)` allocates width by leaf count and docks connectors to measured label boxes. Give each tree an independent id when placing more than one at the same origin. An induction tree specializes this layout for the two obligations. The author controls the order of reveals and the closed status. Quantifier bars nest from left to right. Reserve room with `bodyWidth` for wide conclusions. Set line heights to fit the tallest fraction or matrix, then audit the whole lesson in both themes.
+
+## Put the statement first
+
+`TheoremStage` and `ProblemStatement` are two names for one builder. Use a single block so that the goal keeps its selection, Lean reason and source range as it travels. The [gallery example](../examples/theorem-stage.mjs) and [notebook 09](../examples/notebooks/09-lean-calc-chain.ipynb) show the same argument.
+
+```ts
+import { TheoremStage, CalcChainBoard } from "lyranim/proof"
+import { renderPosterSvg, type LyranimTapeV1 } from "lyranim"
+
+const items = TheoremStage({
+  badge: "INEQUALITY  /  01", title: "A square gives the bound",
+  givens: ["a,b\\in\\mathbb{R}"], goal: "(a+b)^2\\ge 4ab",
+  pinAt: 2.25, duration: 1, qedSeal: { at: 7.4 },
+})
+items.push(...CalcChainBoard("(a+b)^2", [
+  { at: 4.5, relation: "=", tex: "(a-b)^2+4ab", by: "Expand both squares" },
+  { at: 6, relation: "≥", tex: "4ab", by: "A real square is nonnegative", bound: true },
+], { start: 3.4, at: [90, 165], width: 780, size: 32, lineHeight: 100 }))
+const tape: LyranimTapeV1 = { version: 1, title: "A square gives the bound", duration: 9,
+  blocks: [{ id: "square", start: 0, height: 540, items }] }
+const poster = renderPosterSvg(tape, { theme: "warm-monograph" })
+```
+
+1. **Statement.** A line is a TeX string or `{ tex }`. Use `{ text }` for prose. Provide at least one given. Givens, optional definitions and an optional hypothesis share four rows. Keep each expression on one line and audit its measured width. Badge and title allow 24 and 36 characters. Prose allows 50 characters, or 35 in the goal.
+2. **Transition.** Defaults above are in absolute seconds. The setup fades over 30% of the flight. The badge, title, rule and goal translate and scale over the remaining 70% with smooth easing. Their first and last positions determine the transform at every seek. A `move` effect can supply a positive `scale` on text and TeX.
+3. **Argument.** Start geometry or calculations after `pinAt + duration` and reserve the first 96 logical pixels. The header follows the cinema aperture through camera focus within the block. Classroom keeps the original page coordinates and scroll behaviour. `fixedInFrame` applies to labels and straight rules.
+4. **Conclusion.** The optional `qedSeal` has an absolute `at` time and a label of up to seven characters. Allow half a second for the entrance. A seal records an authored conclusion. Lean verification is separate.

@@ -13,7 +13,7 @@ const geometry: string[] = capabilityExports()["lyranim/geometry"] ?? []
 console.log(caps.engineVersion, tikz, tools, geometry.length)
 ```
 
-The same object is available as plain JSON at `lyranim/capabilities.json` (`dist/capabilities.json`). The module has no imports and no runtime dependency.
+The same object is available as plain JSON at `lyranim/capabilities.json` (`dist/capabilities.json`). The ESM facade imports that JSON with an import attribute and has no runtime package dependency.
 
 ## Fields
 
@@ -28,8 +28,8 @@ The same object is available as plain JSON at `lyranim/capabilities.json` (`dist
 | `narrationFeatures` | `cue`, `% @cue(id)` and the narration helpers. |
 | `utilities` | Vector math, easing and this manifest. |
 | `linterRules` | The gates applied by `lyranim audit` and `upgrade-tex`. |
-| `studioTemplates` | The Studio starter and the 36 showcase studies. |
-| `mcpToolSchemas` | JSON Schema input fragments for tools that wrap `fromTikz`, `toTikzTex`, `extractFigures`, `encodeScene`, `decodeScene` and `parseTape`. |
+| `studioTemplates` | The Studio starter, 36 studies and standalone templates. A `source` string contains a complete program in the declared `lang`. Use `parseTape` for `tape` and `fromTikz` for `tikz`. |
+| `mcpToolSchemas` | JSON Schema input fragments for tools that wrap `fromTikz`, `toTikzTex`, `extractFigures`, `encodeScene`, `decodeScene`, `parseTape`, `TheoremStage`, `ProblemStatement`, `renderPosterSvg`, `eulerLine` and constructive `model` inputs. |
 
 Each entry has an `id`, its import `module`, the runtime `exports` that implement it, a `summary` and, where relevant, a `tape` link to an item kind, effect kind or model type.
 
@@ -44,3 +44,32 @@ Each entry has an `id`, its import `module`, the runtime `exports` that implemen
 - a claimed TikZ command, operation, library or environment does not compile.
 
 Add the entry in `src/capabilities/index.ts` in the same change as the export.
+
+## Cards and quality gates
+
+`renderPosterSvg(tape, options)` is available from `lyranim` and `lyranim/player`. It returns a 960 × 540 SVG string without a DOM, Node built-ins, network calls or script. The CLI accepts `lyranim poster lesson.json -o card.svg --theme obsidian-cinema --samples 20`. It also accepts a TikZ file or JSON on stdin via `-`.
+
+- `samples` divides the complete duration into 1–120 uniform intervals (default 20), including both endpoints. `time` in seconds selects a single pose. `state` and `notes` use the frame API. The output records `data-time` and `data-issues`.
+- Candidate scoring uses visible stroke length, dots, fields, label and math area, theme contrast and a small preference after the first 15%. A clean visible frame outranks an obstructed one. Estimated clipping, collisions, partial wipes and active formula matches count against a frame. Equal scores favour the later time. Inspect nonzero issue counts when every candidate has a problem.
+- The renderer uses the pinned KaTeX parser and lays out semantic glyphs as SVG text and rules. Generic fonts, estimated metrics, simplified term arrows and a representative legacy title/equation keep cards self-contained. Use the measured Chromium export for full typography, highlighting and a worksheet. SVG strings include untrusted **escaped text**. Serve them as images.
+
+`lyranim audit lesson.json --both-themes --all-sliders --fps 24` checks event boundaries, midpoints, cues, block checkpoints and a 4 Hz baseline plus the requested frame rate. JSON includes per-rule counts and timed findings. Holds exactly at either time limit pass.
+
+| Rule | Failure |
+| --- | --- |
+| `phone-320-legibility` | The measured cinema frame clips a label, path or ink, or a label overlaps text or a stroke, at 320 or 390 CSS px. Each slider visits every step and both ends at the block's final pose, one slider at a time. |
+| `pacing-dead-air` | More than 2.5 seconds pass without a changed rendered frame, highlight or cue. Mark an intentional reading beat with an authored timeline cue. |
+| `cognitive-density` | More than 20 simultaneous label equivalents or over 33% of stage area in label boxes. A box at most 64 × 40 counts as half. |
+| `micro-flash` | A highlight or transient reveal is visible for less than 350 ms. A short entrance that stays visible can still be read. |
+
+These are sampling and layout checks. They cannot certify perception, prove a theorem, or cover arbitrary combinations of sliders and every drag trajectory. Crossing construction lines are valid geometry. A stroke through a visible label is a collision.
+
+## Constructive models
+
+For each `studioTemplates` entry with `source`, parse the supplied JSON or compile its TikZ directly. `titles` disambiguates individual exports such as `invertCircle` and `circleInversion`. The `lyranim_constructive_model` schema describes the input to `model`. Use a normalized parameter 0–1 controlled by `timing` or a `slider`. Model centres and scale are screen pixels. Coordinates inside the models use positive y up.
+
+| Type | Data and interpretation |
+| --- | --- |
+| `olympiad` | `construction` selects `euler`, `symmedian`, `radical`, `inversion`, `cyclic` or `convex`. A named `handle` for the last two enables dragging A. Cyclic motion projects onto the allowed arc with a 0.28 radian gap. A turn reversal or degenerate convex drag is rejected. The measured label solver reserves dots and strokes. The Euler line is indeterminate when the circumcentre and orthocentre coincide. |
+| `inequality` | Supply 2–4096 finite `[x, lower, upper]` samples in strictly increasing x order with lower ≤ upper. The shaded band uses piecewise-linear interpolation, so ordering persists between these knots. It makes no claim about an unsampled function. |
+| `lattice` | Integer `modulus` from 2 through 120. The Hasse edges connect a divisor to its immediate divisors. The selected residue is `round((modulus - 1) u)`. Gold shows common divisors and the readout gives the gcd. |

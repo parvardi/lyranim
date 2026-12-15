@@ -30,6 +30,7 @@ import {
 import { code, updateEditor, bindSource, jsonRanges, typedRanges, type Language } from "./editor"
 import { runTypeScript, stopWorker, preloadCompiler } from "./worker"
 import { exportsUI } from "./exports"
+import { constructions } from "../src/capabilities/templates"
 
 const algebra = String.raw`// Run once to enable live edits.
 const size: number = 58
@@ -61,7 +62,18 @@ const scrub = get<HTMLInputElement>("scrub"),
   rate = get<HTMLSelectElement>("rate")
 const title = get("title"),
   status = get("status")
-const setIndex = catalogue((i) => openStudy(i))
+const setIndex = catalogue(
+  (i) => openStudy(i),
+  (lang, body) => {
+    pause()
+    stopWorker()
+    drafts = {}
+    source = ""
+    editorTab(lang, lang === "dsl" ? JSON.stringify(JSON.parse(body), null, 2) : body)
+    void refresh()
+    window.scrollTo(0, 0)
+  },
+)
 let p: Player | undefined,
   tape = studies[0],
   index = 0
@@ -382,7 +394,13 @@ async function refresh() {
       next = parseTape(data)
       ranges = typedRanges(text)
     } else if (lang === "tikz") {
-      next = fromTikz(text, { title: index === 0 ? studies[0].title : "TikZ diagram" })
+      next = fromTikz(text, {
+        title:
+          text === hero
+            ? studies[0].title
+            : (constructions.find((t) => t.lang === "tikz" && t.source === text)?.title ??
+              "TikZ diagram"),
+      })
     } else {
       const data = JSON.parse(text)
       next = adaptTape(data)

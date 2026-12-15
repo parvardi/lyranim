@@ -355,7 +355,12 @@ function axes(c: XY, s: number, bounds: Bounds, step = 0.5) {
         30,
       ).slice(0, -1),
       tex("1=x^3-x+1", [590, 454], { align: "left", size: 22, ...write(3.45, 0.53) }),
-      tex("x(x-1)(x+1)=0", [590, 493], { align: "left", size: 23, ...write(6.21, 0.69) }),
+      tex("x(x-1)(x+1)=0", [590, 493], {
+        align: "left",
+        size: 23,
+        reveal: "scale",
+        ...write(6.65, 1.4),
+      }),
     ],
     [],
     true,

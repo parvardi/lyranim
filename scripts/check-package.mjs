@@ -149,6 +149,16 @@ const p:Promise<Player>=el.ready
   const tape = JSON.parse(command(exe, ["from-manim", resolve("examples/distribute.py")]))
   assert.equal(tape.version, 1)
   command(exe, ["from-tikz", resolve("examples/projection.tex"), "-o", "scene.json"])
+  const poster = command(exe, [
+    "poster",
+    "scene.json",
+    "--samples",
+    "12",
+    "--theme",
+    "warm-monograph",
+  ])
+  assert.match(poster, /^<svg .*data-time="[^"]+" data-issues="0"/)
+  assert.doesNotMatch(poster, /<foreignObject|<script/)
   assert.match(command(exe, ["to-tikz", "scene.json", "--portable"]), /\\begin\{tikzpicture\}/)
   command(exe, ["export", "scene.json", "-o", "scene.html"])
   command(exe, ["autoload", "-o", "autoload.js"])

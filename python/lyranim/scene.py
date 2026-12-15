@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 from ._manim import convert
 from .export import AUTOLOAD_URL, notebook_iframe, standalone_html, to_tikz, typescript_module
 from .narration import to_webvtt
-from .proof import CalcChainBoard, ProofGoalCard
+from .proof import CalcChainBoard, ProofGoalCard, TheoremStage
 from .share import encode_scene, studio_url
 from .validate import EASES, THEMES, validate_tape
 
@@ -352,10 +352,14 @@ class Scene:
             item, "match", duration, ease, tex=_label(value), pathArc=path_arc, trail=bool(trail), **extra
         )
 
-    def move(self, name, to, *, duration=1, path_arc=0, ease=None):
+    def move(self, name, to, *, duration=1, path_arc=0, ease=None, scale=None):
         if abs(_number(path_arc)) >= math.tau:
             raise ValueError("Arc must be shorter than a turn")
-        return self._effect(self._get(name), "move", duration, ease, to=_point(to), pathArc=path_arc)
+        item = self._get(name)
+        if scale is not None and item["kind"] not in ("tex", "text"):
+            raise ValueError("Move scale is for text and math")
+        extra = {} if scale is None else {"scale": _positive(scale)}
+        return self._effect(item, "move", duration, ease, to=_point(to), pathArc=path_arc, **extra)
 
     def along(self, name, route, *, duration=1, ease=None):
         """Carry an item's anchor along a polyline route."""
@@ -548,6 +552,12 @@ class Scene:
             self._time = max(self._time, *ends)
         return self
 
+    def theorem_stage(self, statement=None, **options):
+        """Open on a claim and pin it above the proof. Times are absolute."""
+        return self.add(TheoremStage(statement, **options))
+
+    problem_statement = theorem_stage
+
     def proof_goal_card(self, states, **options):
         """Add a :func:`lyranim.proof.ProofGoalCard` (times are absolute)."""
         return self.add(ProofGoalCard(states, **options))
@@ -624,6 +634,20 @@ class Scene:
 
     def to_fragment(self, **view):
         return encode_scene(self.to_dict(), **view)
+
+    def render_poster_svg(self, **opts):
+        """Return a standalone SVG string for the best candidate frame."""
+        from .poster import render_poster_svg
+
+        return render_poster_svg(self.to_dict(), **opts)
+
+    to_poster_svg = render_poster_svg
+
+    def audit(self, **opts):
+        """Run the installed CLI's Chromium visual checks and return its report."""
+        from .poster import audit
+
+        return audit(self.to_dict(), **opts)
 
     def to_tikz(self, time=None, **opts):
         """A standalone LaTeX/TikZ document for one frame (default: the end)."""

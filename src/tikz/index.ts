@@ -54,7 +54,9 @@ export function compileTikz(
     const slots = [
       ...new Set(result.items.filter((p) => p.kind === "path").map((p) => p.sourceSpan?.start)),
     ]
-    const span = Math.min(1.5, duration * 0.38)
+    // A single construction needs a sustained reveal even when there
+    // are no following paths to stagger against it.
+    const span = slots.length < 2 ? duration * 0.6 : Math.min(1.5, duration * 0.38)
     let last = 0
     for (const p of result.items) {
       if (p.kind === "path") {
@@ -66,7 +68,7 @@ export function compileTikz(
           {
             kind: "write",
             start: start + (p.id ? 0 : last + span * 0.16),
-            duration: span * 0.6,
+            duration: slots.length ? span * 0.6 : span,
             ease: "rushFrom",
           },
         ]

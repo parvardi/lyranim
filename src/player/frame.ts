@@ -579,7 +579,7 @@ export class Frame {
       const { offset, pulse } = atTime(p, t)
       if (p.kind === "dot")
         boxes.set(p.id, {
-          at: state.points[p.id] || add(p.at, offset),
+          at: (!p.constrained && state.points[p.id]) || add(p.at, offset),
           w: 0,
           h: 0,
           radius: (p.radius ?? 5) * (1 + 0.45 * pulse),
@@ -587,8 +587,8 @@ export class Frame {
       if (isLabel(p)) {
         const { w, h } = metrics.get(p)!,
           at = add(p.at, offset),
-          k = 1 + 0.09 * pulse
-        at[0] += (0.5 - anchor(p)) * w
+          k = textMotion(p, pulse, 1, t).scale
+        at[0] += (0.5 - anchor(p)) * w * (p.reveal === "scale" ? k : 1)
         boxes.set(p.id, { at, w: w * k, h: h * k })
       }
     }
@@ -604,7 +604,15 @@ export class Frame {
     this.#pathsClipped = []
     this.#entries = []
     const indices: number[] = [],
-      raw = rawItems(this.tape, block, t, state, theme, indices)
+      raw = rawItems(
+        this.tape,
+        block,
+        t,
+        state,
+        theme,
+        indices,
+        !block.focus?.length || !root.closest(".ly-classroom"),
+      )
     for (const item of block.items) {
       if (item.kind === "field") {
         this.#fields.get(item)?.update?.(t, state)
@@ -661,7 +669,7 @@ export class Frame {
       if (alpha <= 0 || draw <= 0) continue
       const color = resolve(theme, item.color)
       if (item.kind === "dot") {
-        const at = (item.id && state.points[item.id]) || add(item.at, offset)
+        const at = (!item.constrained && item.id && state.points[item.id]) || add(item.at, offset)
         this.#disc(
           at,
           (item.radius ?? 5) * (1 + pulse * 0.45) * draw,
@@ -703,7 +711,7 @@ export class Frame {
         const sig = JSON.stringify([
           item.value,
           item.kind,
-          item.effects?.filter((e) => e.start <= t),
+          item.effects?.filter((e) => (e.kind === "match" || e.kind === "cancel") && e.start <= t),
           !!active,
           size,
           item.weight,
@@ -748,7 +756,7 @@ export class Frame {
             el.textContent = item.value
           }
         } else if (active) flip = formula(el, item, t, this.macros)
-        const { scale, clip } = textMotion(item, pulse, draw)
+        const { scale, clip } = textMotion(item, pulse, draw, t)
         Object.assign(el.style, {
           left: at[0] + "px",
           top: at[1] + "px",

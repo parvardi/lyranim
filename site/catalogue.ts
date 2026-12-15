@@ -3,6 +3,7 @@ import { assembleBook } from "../src/showcase/book"
 import { matches, studyKeywords } from "../gallery/search"
 import geometry from "./hero.tex?raw"
 import { get } from "./ui"
+import { constructions } from "../src/capabilities/templates"
 
 export const hero = geometry.trim()
 export const studies = [fromTikz(hero, { title: "Cubic Bézier curve" })]
@@ -35,7 +36,10 @@ function studyIndex() {
       : "bezier cubic curve studio starter",
   )
 }
-export function catalogue(load: (n: number) => void) {
+export function catalogue(
+  load: (n: number) => void,
+  openTemplate: (lang: "dsl" | "tikz", text: string) => void,
+) {
   const domain = get<HTMLSelectElement>("domain"),
     search = get<HTMLInputElement>("search")
   const list = get("collection"),
@@ -43,6 +47,16 @@ export function catalogue(load: (n: number) => void) {
   const choices = get("options"),
     filter = get<HTMLInputElement>("filter")
   for (const d of domains) domain.append(new Option(d.title, d.title))
+  const templates = constructions.map((t) => {
+    const button = document.createElement("button")
+    button.textContent = t.title
+    button.onclick = () => {
+      chooser.close()
+      openTemplate(t.lang === "tikz" ? "tikz" : "dsl", t.source!)
+    }
+    choices.append(button)
+    return button
+  })
   const tiles: HTMLButtonElement[] = [],
     options: HTMLButtonElement[] = []
   let keywords: string[] = []
@@ -95,6 +109,18 @@ export function catalogue(load: (n: number) => void) {
     options.forEach((el, i) => {
       el.hidden = !found(keywords[i])
     })
+    templates.forEach(
+      (el, i) =>
+        (el.hidden = !found(
+          (
+            constructions[i].title +
+            " " +
+            constructions[i].domain +
+            " " +
+            constructions[i].lang
+          ).toLowerCase(),
+        )),
+    )
     get("example").hidden = !found("typescript example distributive law algebra")
     choices.scrollTop = 0
   }

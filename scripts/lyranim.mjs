@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs"
+import { brotliDecompressSync } from "node:zlib"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs"
 import { spawnSync } from "node:child_process"
-import { fileURLToPath } from "node:url"
+
 import { auditTapes } from "./audit.mjs"
 import { upgradeTex } from "./upgrade-tex.mjs"
-import { parseTape, adaptTape, fromTikz, toTikzTex } from "../dist/index.js"
+import { parseTape, adaptTape, fromTikz, toTikzTex, renderPosterSvg } from "../dist/index.js"
 import { browserSession } from "./browser.mjs"
 import { studio } from "./studio.mjs"
 import { renderVideo } from "./video.mjs"
@@ -28,6 +31,15 @@ if (command === "autoload") {
     port: args.includes("--port") ? Number(args[args.indexOf("--port") + 1]) : undefined,
     open: args.includes("--open") || (!!process.stdout.isTTY && !args.includes("--no-open")),
   })
+} else if (command === "poster" && file) {
+  const svg = renderPosterSvg(sceneFile(file), {
+    theme: flags.includes("--theme") ? flag("--theme") : undefined,
+    samples: flags.includes("--samples") ? Number(flag("--samples")) : undefined,
+    time: flags.includes("--time") ? Number(flag("--time")) : undefined,
+    ...(flags.includes("--options") ? JSON.parse(flag("--options")) : {}),
+  })
+  if (flags.includes("-o")) writeFileSync(flag("-o"), svg)
+  else process.stdout.write(svg)
 } else if (["export", "to-tikz", "bundle-html", "render-video"].includes(command) && file) {
   const output = flags.includes("-o") ? flag("-o") : undefined
   const format =
@@ -98,20 +110,28 @@ if (command === "autoload") {
   if (flags.includes("-o")) writeFileSync(flag("-o"), json)
   else process.stdout.write(json)
 } else if (command === "from-manim" && file) {
-  const result = spawnSync(
-    "python3",
-    [
-      "-I",
-      fileURLToPath(new URL("../dist/manim.py", import.meta.url)),
-      ...(flags.includes("--scene") ? [flag("--scene")] : []),
-    ],
-    { input: readFileSync(file), encoding: "utf8", timeout: 5000, maxBuffer: 8000000 },
-  )
-  if (result.status !== 0)
-    throw Error(result.stderr || result.error?.message || "Python parser failed")
-  const json = JSON.stringify(parseTape(JSON.parse(result.stdout)), null, 2) + "\n"
-  if (flags.includes("-o")) writeFileSync(flag("-o"), json)
-  else process.stdout.write(json)
+  // Unpack only the shipped, AST-checked parser into a private directory.
+  // The caller's Manim source always travels separately as inert stdin.
+  const dir = mkdtempSync(join(tmpdir(), "lyranim-"))
+  try {
+    const parser = join(dir, "manim.py")
+    writeFileSync(
+      parser,
+      brotliDecompressSync(readFileSync(new URL("../dist/manim.py.br", import.meta.url))),
+    )
+    const result = spawnSync(
+      "python3",
+      ["-I", parser, ...(flags.includes("--scene") ? [flag("--scene")] : [])],
+      { input: readFileSync(file), encoding: "utf8", timeout: 5000, maxBuffer: 8000000 },
+    )
+    if (result.status !== 0)
+      throw Error(result.stderr || result.error?.message || "Python parser failed")
+    const json = JSON.stringify(parseTape(JSON.parse(result.stdout)), null, 2) + "\n"
+    if (flags.includes("-o")) writeFileSync(flag("-o"), json)
+    else process.stdout.write(json)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 } else if (command === "worksheet" && file && flags.includes("-o")) {
   const output = flag("-o"),
     format = output.split(".").pop()
@@ -161,7 +181,7 @@ if (command === "autoload") {
   }
 } else {
   console.log(
-    "lyranim upgrade-tex manuscript.tex [-o directory]\nlyranim autoload [-o lyranim-autoload.global.js]\nlyranim studio [lesson.ts|tape.json|diagram.tex] [--port 4477] [--no-open]\nlyranim export scene.json|diagram.tex -o frame.tex|svg|html|json|mp4|webm [--time seconds] [--theme name] [--transparent]\nlyranim render-video scene.json -o film.mp4|webm [--fps 60] [--from seconds] [--to seconds] [--png]\nlyranim bundle-html scene.json|diagram.tex [-o lesson.html] [--mode cinema|scroll] [--autoplay] [--no-controls]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
+    "lyranim upgrade-tex manuscript.tex [-o directory]\nlyranim autoload [-o lyranim-autoload.global.js]\nlyranim studio [lesson.ts|tape.json|diagram.tex] [--port 4477] [--no-open]\nlyranim poster scene.json|diagram.tex [-o card.svg] [--samples count] [--time seconds] [--theme name]\nlyranim export scene.json|diagram.tex -o frame.tex|svg|html|json|mp4|webm [--time seconds] [--theme name] [--transparent]\nlyranim render-video scene.json -o film.mp4|webm [--fps 60] [--from seconds] [--to seconds] [--png]\nlyranim bundle-html scene.json|diagram.tex [-o lesson.html] [--mode cinema|scroll] [--autoplay] [--no-controls]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
   )
   if (command && command !== "--help") process.exitCode = 1
 }

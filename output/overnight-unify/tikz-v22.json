@@ -5,7 +5,7 @@
     "nativePoints": 170,
     "maxErrorCm": 0.0016990169058143576,
     "toleranceCm": 0.003,
-    "auditChecks": 2208,
+    "auditChecks": 7416,
     "overlaps": 0,
     "minContrast": 6.74,
     "exportsCompiled": 70
@@ -19,12 +19,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 450,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -50,12 +59,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 524,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -81,12 +99,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 88,
+        "checks": 312,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 104,
+          "390": 104
+        },
+        "findings": [],
         "peakGzipBytes": 526,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -112,12 +139,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 456,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -143,12 +179,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 444,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -174,12 +219,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 70,
+        "checks": 240,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 80,
+          "390": 80
+        },
+        "findings": [],
         "peakGzipBytes": 440,
         "minContrast": 7.36,
         "browserErrors": 0
@@ -205,12 +259,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 451,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -236,12 +299,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 470,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -267,12 +339,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 11339,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -298,12 +379,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 436,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -329,12 +419,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 76,
+        "checks": 264,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 88,
+          "390": 88
+        },
+        "findings": [],
         "peakGzipBytes": 491,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -360,12 +459,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 398,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -391,12 +499,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 76,
+        "checks": 264,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 88,
+          "390": 88
+        },
+        "findings": [],
         "peakGzipBytes": 503,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -422,12 +539,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 416,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -453,12 +579,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 463,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -484,12 +619,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 72,
+        "checks": 246,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 82,
+          "390": 82
+        },
+        "findings": [],
         "peakGzipBytes": 445,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -515,12 +659,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 76,
+        "checks": 264,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 88,
+          "390": 88
+        },
+        "findings": [],
         "peakGzipBytes": 482,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -546,12 +699,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 52,
+        "checks": 168,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 56,
+          "390": 56
+        },
+        "findings": [],
         "peakGzipBytes": 449,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -577,12 +739,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 54,
+        "checks": 174,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 58,
+          "390": 58
+        },
+        "findings": [],
         "peakGzipBytes": 398,
         "minContrast": 21,
         "browserErrors": 0
@@ -608,12 +779,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 54,
+        "checks": 174,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 58,
+          "390": 58
+        },
+        "findings": [],
         "peakGzipBytes": 348,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -639,12 +819,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 525,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -670,12 +859,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 70,
+        "checks": 240,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 80,
+          "390": 80
+        },
+        "findings": [],
         "peakGzipBytes": 506,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -701,12 +899,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 449,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -732,12 +939,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 492,
         "minContrast": 6.74,
         "browserErrors": 0
@@ -763,12 +979,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 427,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -794,12 +1019,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 66,
+        "checks": 222,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 74,
+          "390": 74
+        },
+        "findings": [],
         "peakGzipBytes": 401,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -825,12 +1059,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 477,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -856,12 +1099,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 54,
+        "checks": 174,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 58,
+          "390": 58
+        },
+        "findings": [],
         "peakGzipBytes": 444,
         "minContrast": 21,
         "browserErrors": 0
@@ -887,12 +1139,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 54,
+        "checks": 174,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 58,
+          "390": 58
+        },
+        "findings": [],
         "peakGzipBytes": 377,
         "minContrast": 21,
         "browserErrors": 0
@@ -918,12 +1179,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 60,
+        "checks": 198,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 66,
+          "390": 66
+        },
+        "findings": [],
         "peakGzipBytes": 319,
         "minContrast": 21,
         "browserErrors": 0
@@ -949,12 +1219,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 476,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -980,12 +1259,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 76,
+        "checks": 264,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 88,
+          "390": 88
+        },
+        "findings": [],
         "peakGzipBytes": 523,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -1022,12 +1310,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 58,
+        "checks": 192,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 64,
+          "390": 64
+        },
+        "findings": [],
         "peakGzipBytes": 399,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -1063,12 +1360,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 64,
+        "checks": 216,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 72,
+          "390": 72
+        },
+        "findings": [],
         "peakGzipBytes": 377,
         "minContrast": 16.62,
         "browserErrors": 0
@@ -1094,12 +1400,21 @@
       "audit": {
         "scenes": 1,
         "themes": 2,
-        "checks": 48,
+        "checks": 150,
         "failed": 0,
         "overlaps": 0,
         "clipped": 0,
         "broken": 0,
         "contrast": 0,
+        "phone-320-legibility": 0,
+        "pacing-dead-air": 0,
+        "cognitive-density": 0,
+        "micro-flash": 0,
+        "phoneChecks": {
+          "320": 50,
+          "390": 50
+        },
+        "findings": [],
         "peakGzipBytes": 414,
         "minContrast": 21,
         "browserErrors": 0

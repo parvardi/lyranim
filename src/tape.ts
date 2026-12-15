@@ -69,7 +69,7 @@ export type Effect = Timing &
     | { kind: "write" | "create" | "indicate" | "fade" }
     | { kind: "along"; route: PathGeometry }
     | { kind: "morph"; to: PathGeometry[] }
-    | { kind: "move"; to: XY; pathArc?: number }
+    | { kind: "move"; to: XY; pathArc?: number; scale?: number }
     | {
         kind: "match"
         tex: string
@@ -84,6 +84,8 @@ export type Effect = Timing &
   )
 export type SourceSpan = { start: number; end: number }
 export type Base = {
+  /** Keep a label or straight rule in cinema coordinates under camera focus. */
+  fixedInFrame?: boolean
   sourceSpan?: SourceSpan
   id?: string
   color?: Color
@@ -91,7 +93,13 @@ export type Base = {
   effects?: Effect[]
   glow?: boolean
 }
-export type Dot = Base & { kind: "dot"; at: XY; radius?: number; draggable?: boolean }
+export type Dot = Base & {
+  kind: "dot"
+  at: XY
+  radius?: number
+  draggable?: boolean
+  constrained?: boolean
+}
 export type Path = Base & {
   kind: "path"
   points: XY[]
@@ -412,6 +420,19 @@ function validate(item: Item, nested = false) {
       item.sourceSpan.end < item.sourceSpan.start)
   )
     throw Error("Invalid source range")
+  if (
+    "fixedInFrame" in item &&
+    item.fixedInFrame !== undefined &&
+    (typeof item.fixedInFrame !== "boolean" ||
+      (item.fixedInFrame &&
+        (!(
+          item.kind === "text" ||
+          item.kind === "tex" ||
+          (item.kind === "path" && !item.cubics && !item.dock)
+        ) ||
+          item.effects?.some((e) => e.kind === "morph" || e.kind === "along"))))
+  )
+    throw Error("Invalid fixed item")
   if (item.color !== undefined) resolve("obsidian-cinema", item.color)
   if (
     (item.kind === "dot" || item.kind === "text" || item.kind === "tex" || item.kind === "field") &&
@@ -478,6 +499,7 @@ function validate(item: Item, nested = false) {
   if (
     item.kind === "dot" &&
     ((item.draggable && !item.id) ||
+      (item.constrained !== undefined && typeof item.constrained !== "boolean") ||
       (item.radius !== undefined &&
         !(Number.isFinite(item.radius) && item.radius > 0 && item.radius < 50000)))
   )
@@ -536,6 +558,36 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid 3D camera")
     }
     switch (m.type) {
+      case "olympiad":
+        if (
+          !["euler", "symmedian", "radical", "inversion", "cyclic", "convex"].includes(
+            m.construction,
+          ) ||
+          (m.handle !== undefined &&
+            (!validId(m.handle) || !["cyclic", "convex"].includes(m.construction)))
+        )
+          throw Error("Invalid construction")
+        break
+      case "inequality":
+        if (
+          !Array.isArray(m.samples) ||
+          m.samples.length < 2 ||
+          m.samples.length > 4096 ||
+          m.samples.some(
+            (p, i) =>
+              !Array.isArray(p) ||
+              p.length !== 3 ||
+              !p.every(Number.isFinite) ||
+              p[1] > p[2] ||
+              (i > 0 && p[0] <= m.samples[i - 1][0]),
+          )
+        )
+          throw Error("Invalid envelope")
+        break
+      case "lattice":
+        if (!Number.isInteger(m.modulus) || m.modulus < 2 || m.modulus > 120)
+          throw Error("Invalid modulus")
+        break
       case "crystal":
       case "molecule":
         validateStructure(m.structure, { ...m, cell: m.cell ?? m.type === "crystal" })
@@ -807,7 +859,14 @@ function validate(item: Item, nested = false) {
         !e.to.every((p) => validGeometry(p) && p.points.length))
     )
       throw Error("Invalid morph")
-    if (e.kind === "move" && !validPoint(e.to)) throw Error("Invalid motion")
+    if (
+      e.kind === "move" &&
+      (!validPoint(e.to) ||
+        (e.scale !== undefined &&
+          (!(e.scale > 0 && Number.isFinite(e.scale)) ||
+            (item.kind !== "text" && item.kind !== "tex"))))
+    )
+      throw Error("Invalid motion")
     if (
       "pathArc" in e &&
       e.pathArc !== undefined &&

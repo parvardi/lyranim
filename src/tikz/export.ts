@@ -106,7 +106,7 @@ function pathSyntax(d: string) {
     .replace(/Z/g, " -- cycle")
 }
 const font = (p: TextItem) => p.size ?? (p.kind === "tex" ? 32 : 18)
-type Label = {
+export type Label = {
   item: TextItem
   at: XY
   value: string
@@ -115,6 +115,167 @@ type Label = {
   width?: number
   height?: number
   draw?: number
+}
+/** Pure Node fallback. KaTeX parses the formulas, but a server without a
+ * typesetter must estimate text metrics for docking and automatic labels. */
+export function portableFrame(
+  picture: Pick<Picture, "frame" | "macros" | "circle" | "label"> & {
+    measure?: (item: TextItem, value: string, size: number) => XY
+    stroke: (
+      d: string,
+      w: number,
+      color: string,
+      fill: string,
+      alpha: number,
+      fillAlpha: number,
+      dash: string | undefined,
+      ball: boolean | undefined,
+      points: XY[],
+      closed?: boolean,
+    ) => void
+  },
+) {
+  const { tape, block, t, state, theme, notes } = picture.frame
+  const raw = rawItems(tape, block, t, state, theme)
+  const labels: Label[] = [],
+    docks = new Map<string, Dock>()
+  for (const item of raw) {
+    const { alpha, draw, offset, pulse } = atTime(item, t)
+    if (item.kind === "dot" && item.id)
+      docks.set(item.id, {
+        at: (!item.constrained && state.points[item.id]) || add(item.at, offset),
+        w: 0,
+        h: 0,
+        radius: item.radius ?? 5,
+      })
+    if (item.kind !== "tex" && item.kind !== "text") continue
+    let value = item.value
+    const ids: string[] = []
+    for (const e of item.effects ?? [])
+      if (t >= e.start) {
+        if (e.kind === "match" && t >= e.start + e.duration * 0.5) value = e.tex
+        if (e.kind === "cancel" && progress(t, e) >= 0.25) ids.push(...e.ids)
+      }
+    const { scale, clip } = textMotion(item, pulse, draw, picture.frame.t)
+    const size = font(item) * scale
+    const [w, h] = picture.measure?.(item, value, size) ?? [
+      size *
+        0.56 *
+        (item.kind === "tex"
+          ? copyTex(value)
+              .replace(/\\[A-Za-z]+/g, "X")
+              .replace(/[{}_^\s]/g, "")
+          : value
+        ).length,
+      size * (/\\(?:d?frac|sum|int)\b/.test(value) ? 2.25 : 1.22),
+    ]
+    if (item.id) docks.set(item.id, { at: atAnchor(item.at, offset, w, item.align), w, h })
+    if (alpha > 0 && draw > 0)
+      labels.push({
+        at: add(item.at, offset),
+        item,
+        value: item.kind === "tex" ? marked(value, ids, picture.macros) : value,
+        size,
+        alpha,
+        width: w,
+        height: h,
+        draw: clip,
+      })
+  }
+  const emit = (p: Path, k: number, a: number) => {
+    const g = drawnPath(p, k),
+      w = p.width ?? 2.5
+    if (g.points.length < 2) return
+    const d = g.cubics?.length ? cubicData(g.cubics, g.closed) : pathData(g.points, g.closed)
+    picture.stroke(
+      d,
+      w,
+      resolve(theme, p.color),
+      p.fill ? resolve(theme, p.fill) : "none",
+      a,
+      (p.fillOpacity ?? 1) * k,
+      p.dash,
+      p.ball,
+      g.points,
+      g.closed,
+    )
+    if (k < 1 && w) picture.circle(g.points.at(-1)!, Math.max(2, w * 1.25), p.color, a)
+  }
+  for (const item of raw) {
+    const { draw, alpha, pulse, offset } = atTime(item, t)
+    if (!draw || !alpha) continue
+    if (item.kind === "dot") {
+      const a = (!item.constrained && item.id && state.points[item.id]) || add(item.at, offset),
+        radius = (item.radius ?? 5) * (1 + 0.45 * pulse) * draw
+      picture.circle(a, radius, item.color, alpha)
+    } else if (item.kind === "path")
+      for (const q of pathsAt(item, t)) {
+        const p = positionedPath(q, offset, docks)
+        paintLayers({ ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse) }, draw, (q, k) =>
+          emit(q, k, alpha),
+        )
+      }
+  }
+  const placement = ({ at, item, width: w = 0, height: h = 0 }: Label) => ({
+    anchor: atAnchor(at, [0, 0], w, item.align),
+    w,
+    h,
+    normal: item.normal,
+    gap: item.gap,
+    preserve: item.prefer === "avoid",
+  })
+  const auto = labels.filter((x) => x.item.prefer)
+  const boxes = solve(
+    auto.map(placement),
+    auto.length ? layoutInk(raw, t, state, docks) : [],
+    labels
+      .filter((x) => !x.item.prefer)
+      .map(placement)
+      .map((x) => boxAt(x.anchor, x.w, x.h)),
+    960,
+    block.height,
+  )
+  auto.forEach((l, i) => {
+    const { x, y, w, h } = boxes[i]
+    l.at = [x + (l.item.align === "left" ? 0 : l.item.align === "right" ? w : w / 2), y + h / 2]
+  })
+  for (const p of raw)
+    if (p.kind === "arrow") {
+      const { alpha, draw } = atTime(p, t)
+      if (!alpha || !draw) continue
+      const term = (id: string) =>
+        labels.find(
+          (l) =>
+            l.item.kind === "tex" &&
+            markTex(l.item.value, picture.macros).includes("\\htmlId{" + id + "}"),
+        )
+      const a = term(p.from),
+        b = term(p.to)
+      if (!a || !b) continue
+      const sign = Math.sign(b.at[1] - a.at[1]) || 1,
+        y = a.at[1] + sign * (a.height! / 2 + 12),
+        v = b.at[1] - sign * (b.height! / 2 + 12)
+      const x = Math.max(30, Math.min(a.at[0] - a.width! / 2, b.at[0] - b.width! / 2) - 64)
+      paintLayers(
+        path(
+          [
+            [a.at[0], y],
+            [x, y],
+            [x, v],
+            [b.at[0], v],
+          ],
+          { arrow: true, width: 2, color: p.color ?? "amber" },
+        ),
+        draw,
+        (q, k) => emit(q, k, alpha),
+      )
+    }
+  labels.forEach((l) => picture.label(l))
+  for (const s of [...(tape.strokes ?? []), ...notes])
+    if (s.blockId === block.id) {
+      const p = strokeAt(tape, s, t)
+      if (p) emit(p, 1, 1)
+    }
 }
 class Picture {
   lines: string[] = []
@@ -398,7 +559,7 @@ class Picture {
       if (el.dataset.transition && this.flight(el, item, f.root)) continue
       const box = logicalBox(el, f.root)
       const { pulse, draw } = atTime(item, this.frame.t)
-      const { scale, clip } = textMotion(item, pulse, draw)
+      const { scale, clip } = textMotion(item, pulse, draw, this.frame.t)
       const ids: string[] = []
       // Completed strikes remain editable TeX. While a slash is growing
       // use the same 114% span and -32 degree angle as the player's CSS.
@@ -444,148 +605,6 @@ class Picture {
     draw(f.notes)
   }
 
-  /** Pure Node fallback. KaTeX parses the formulas, but a server without a
-   * typesetter must estimate text metrics for docking and automatic labels. */
-  unmeasured() {
-    const { tape, block, t, state, theme, notes } = this.frame
-    const raw = rawItems(tape, block, t, state, theme)
-    const labels: Label[] = [],
-      docks = new Map<string, Dock>()
-    for (const item of raw) {
-      const { alpha, draw, offset, pulse } = atTime(item, t)
-      if (item.kind === "dot" && item.id)
-        docks.set(item.id, {
-          at: state.points[item.id] ?? add(item.at, offset),
-          w: 0,
-          h: 0,
-          radius: item.radius ?? 5,
-        })
-      if (item.kind !== "tex" && item.kind !== "text") continue
-      let value = item.value
-      const ids: string[] = []
-      for (const e of item.effects ?? [])
-        if (t >= e.start) {
-          if (e.kind === "match" && t >= e.start + e.duration * 0.5) value = e.tex
-          if (e.kind === "cancel" && progress(t, e) >= 0.25) ids.push(...e.ids)
-        }
-      const { scale, clip } = textMotion(item, pulse, draw)
-      const size = font(item) * scale
-      const w =
-        size *
-        0.56 *
-        (item.kind === "tex"
-          ? copyTex(value)
-              .replace(/\\[A-Za-z]+/g, "X")
-              .replace(/[{}_^\s]/g, "")
-          : value
-        ).length
-      const h = size * (/\\(?:d?frac|sum|int)\b/.test(value) ? 2.25 : 1.22)
-      if (item.id) docks.set(item.id, { at: atAnchor(item.at, offset, w, item.align), w, h })
-      if (alpha > 0 && draw > 0)
-        labels.push({
-          at: add(item.at, offset),
-          item,
-          value: item.kind === "tex" ? marked(value, ids, this.macros) : value,
-          size,
-          alpha,
-          width: w,
-          height: h,
-          draw: clip,
-        })
-    }
-    const emit = (p: Path, k: number, a: number) => {
-      const g = drawnPath(p, k),
-        w = p.width ?? 2.5
-      if (g.points.length < 2) return
-      const d = g.cubics?.length ? cubicData(g.cubics, g.closed) : pathData(g.points, g.closed)
-      this.stroke(
-        d,
-        w,
-        resolve(theme, p.color),
-        p.fill ? resolve(theme, p.fill) : "none",
-        a,
-        (p.fillOpacity ?? 1) * k,
-        p.dash,
-        p.ball,
-      )
-      if (k < 1 && w) this.circle(g.points.at(-1)!, Math.max(2, w * 1.25), p.color, a)
-    }
-    for (const item of raw) {
-      const { draw, alpha, pulse, offset } = atTime(item, t)
-      if (!draw || !alpha) continue
-      if (item.kind === "dot") {
-        const a = (item.id && state.points[item.id]) || add(item.at, offset),
-          radius = (item.radius ?? 5) * (1 + 0.45 * pulse) * draw
-        this.circle(a, radius, item.color, alpha)
-      } else if (item.kind === "path")
-        for (const q of pathsAt(item, t)) {
-          const p = positionedPath(q, offset, docks)
-          paintLayers({ ...p, width: (p.width ?? 2.5) * (1 + 0.6 * pulse) }, draw, (q, k) =>
-            emit(q, k, alpha),
-          )
-        }
-    }
-    const placement = ({ at, item, width: w = 0, height: h = 0 }: Label) => ({
-      anchor: atAnchor(at, [0, 0], w, item.align),
-      w,
-      h,
-      normal: item.normal,
-      gap: item.gap,
-      preserve: item.prefer === "avoid",
-    })
-    const auto = labels.filter((x) => x.item.prefer)
-    const boxes = solve(
-      auto.map(placement),
-      auto.length ? layoutInk(raw, t, state, docks) : [],
-      labels
-        .filter((x) => !x.item.prefer)
-        .map(placement)
-        .map((x) => boxAt(x.anchor, x.w, x.h)),
-      960,
-      block.height,
-    )
-    auto.forEach((l, i) => {
-      const { x, y, w, h } = boxes[i]
-      l.at = [x + (l.item.align === "left" ? 0 : l.item.align === "right" ? w : w / 2), y + h / 2]
-    })
-    for (const p of raw)
-      if (p.kind === "arrow") {
-        const { alpha, draw } = atTime(p, t)
-        if (!alpha || !draw) continue
-        const term = (id: string) =>
-          labels.find(
-            (l) =>
-              l.item.kind === "tex" &&
-              markTex(l.item.value, this.macros).includes("\\htmlId{" + id + "}"),
-          )
-        const a = term(p.from),
-          b = term(p.to)
-        if (!a || !b) continue
-        const sign = Math.sign(b.at[1] - a.at[1]) || 1,
-          y = a.at[1] + sign * (a.height! / 2 + 12),
-          v = b.at[1] - sign * (b.height! / 2 + 12)
-        const x = Math.max(30, Math.min(a.at[0] - a.width! / 2, b.at[0] - b.width! / 2) - 64)
-        paintLayers(
-          path(
-            [
-              [a.at[0], y],
-              [x, y],
-              [x, v],
-              [b.at[0], v],
-            ],
-            { arrow: true, width: 2, color: p.color ?? "amber" },
-          ),
-          draw,
-          (q, k) => emit(q, k, alpha),
-        )
-      }
-    labels.forEach((l) => this.label(l))
-    for (const s of [...(tape.strokes ?? []), ...notes])
-      if (s.blockId === block.id) {
-        const p = strokeAt(tape, s, t)
-        if (p) emit(p, 1, 1)
-      }
-  }
   build(f?: Frame, worksheet = false) {
     const {
       background,
@@ -605,7 +624,7 @@ class Picture {
     for (const p of block.items)
       if (p.kind === "field") this.field(evolvedField(p, t, this.frame.state.params))
     if (f) this.measured(f)
-    else this.unmeasured()
+    else portableFrame(this)
     if (!worksheet)
       for (const item of block.items)
         if (item.kind === "legacy") {

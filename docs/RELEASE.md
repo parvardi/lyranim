@@ -1,3 +1,28 @@
+# Verifying the local 2.3.0 candidate
+
+The release remains local until a separate publication decision. Run these checks on `main` with the locked development tools and a prepared read-only sibling checkout. The tarball must be smaller than 220,000 bytes, have KaTeX as its only runtime dependency and import safely in a Worker. The isolated consumer tests the poster before Playwright is available. The downstream harness fingerprints the sibling checkout before and after testing the archive.
+
+```sh
+npm test
+npm run test:python
+npm run check:tikz-v22 -- --require-tex
+npm run audit -- --both-themes
+node scripts/lyranim.mjs audit --both-themes --all-sliders --fps 24
+npm run render:gallery
+npm run build
+npm run check:manuscript
+npm run check:dev -- --built
+npm run check:dev -- --offline
+npm run check:web
+npm run review:site -- local
+npm run pack:verified -- output/v2.3/release
+npm run check:package -- output/v2.3/release/lyranim-2.3.0.tgz
+npm run verify:downstream -- --require --tarball output/v2.3/release/lyranim-2.3.0.tgz
+python3 -m pip wheel --no-deps --wheel-dir output/v2.3/wheels ./python
+```
+
+See the [visual review](../gallery/VISUAL_AUDIT.md) and [capability descriptions](CAPABILITIES.md) for rendering scopes and limits. The historical commands below refer to their own releases.
+
 # Checking a Lyranim 2.1 release
 
 [Open the Studio](https://parvardi.github.io/lyranim/) · [All v2.1.0 downloads](https://github.com/parvardi/lyranim/releases/tag/v2.1.0) · [Visual review](../gallery/VISUAL_AUDIT_V2_1.md)

@@ -444,9 +444,12 @@ notebook(
     "Lean 4: a calc chain with source anchors",
     md(
         """
-        `CalcChainBoard` lays out a `calc` block: a relation column, the right-hand sides and the
+        Open with `TheoremStage`. The goal moves into a compact header as the givens fade.
+        `CalcChainBoard` then lays out the relation column, right-hand sides and the
         justification for each step, linked to its Lean line. A bound step gets emerald rules.
         Each algebraic step is spot-checked numerically at fixed sample points before display.
+        The seal marks the end of the calculation. A Lean check is separate. The last cell
+        uses `render_poster_svg` (TypeScript `renderPosterSvg`) to select a card for this proof.
         """
     ),
     code(SETUP),
@@ -461,15 +464,26 @@ notebook(
             assert (a - b) ** 2 + 4 * a * b >= 4 * a * b
         print("all steps hold at", len(samples), "sample points")
         steps = [
-            dict(at=1.0, relation="=", tex=r"a^2+2ab+b^2", by="ring", **lean_anchor(lean, 2)),
-            dict(at=2.2, relation="=", tex=r"(a-b)^2+4ab", by="ring", **lean_anchor(lean, 3)),
-            dict(at=3.4, relation="≥", tex=r"4ab", by="nlinarith [sq_nonneg (a - b)]", bound=True, **lean_anchor(lean, 4)),
+            dict(at=4.6, relation="=", tex=r"a^2+2ab+b^2", by="ring", **lean_anchor(lean, 2)),
+            dict(at=6.1, relation="=", tex=r"(a-b)^2+4ab", by="ring", **lean_anchor(lean, 3)),
+            dict(at=7.6, relation="≥", tex=r"4ab", by="nlinarith [sq_nonneg (a - b)]", bound=True, **lean_anchor(lean, 4)),
         ]
         """
     ),
     code(
         """
-        scene = Scene("Calc chain").calc_chain(r"(a+b)^2", steps, at=(80, 120), width=800, size=30).wait(1)
+        from xml.etree.ElementTree import fromstring
+        scene = (Scene("A square gives the bound", source=lean,
+                       metadata={"provenance": "Illustration of the supplied calculation. Lean verification is separate."})
+                 .theorem_stage(badge="INEQUALITY  /  01", title="A square gives the bound",
+                                givens=[r"a,b\\in\\mathbb{R}"], goal=r"(a+b)^2\\ge 4ab",
+                                qed_seal={"at": 8.65}, **lean_anchor(lean, 1))
+                 .calc_chain(r"(a+b)^2", steps, start=3.4, at=(100, 159), width=760, size=30, line_height=88)
+                 .wait(0.85))
+        poster = scene.render_poster_svg()
+        card = fromstring(poster)
+        assert float(card.attrib["data-time"]) >= 8.65 and card.attrib["data-issues"] == "0"
+        print("SVG poster at", card.attrib["data-time"], "seconds")
         scene.validate()
         tikz = scene.to_tikz()
         print(tikz.splitlines()[0], "...", tikz.count("\\\\node"), "nodes in the final frame")

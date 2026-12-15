@@ -8,6 +8,7 @@ import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { decodeScene, encodeScene, fromTikz, parseTape } from "lyranim"
 import { showcase } from "lyranim/showcase"
+import { LYRANIM_CAPABILITIES as caps } from "lyranim/capabilities"
 import { siteServer, observeErrors } from "./site-server.mjs"
 import { checkTouch } from "./check-touch.mjs"
 
@@ -706,4 +707,19 @@ async function browse(page, url, report) {
   await page.keyboard.press("ArrowRight")
   assert.ok(Number(await page.inputValue("#scrub")) > 0)
   console.log("  Classroom detachment and return, filter, playback and seeking")
+  const templates = caps.studioTemplates.filter((t) => t.source)
+  for (const t of templates) {
+    await page.click("#choose")
+    await page.fill("#filter", t.title)
+    await changed(page, () =>
+      page.locator("#options").getByRole("button", { name: t.title, exact: true }).click(),
+    )
+    assert.equal(await page.textContent("#title"), t.title)
+    const code = await page.inputValue("#code")
+    if (t.lang === "tikz") assert.equal(code, t.source)
+    else assert.deepEqual(JSON.parse(code), JSON.parse(t.source))
+    await page.waitForFunction((title) => window.lastFrame?.title === title, t.title)
+    assert.equal(await page.textContent("#issues"), "0 collisions")
+  }
+  console.log("  " + templates.length + " standalone Studio templates")
 }

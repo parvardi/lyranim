@@ -204,3 +204,12 @@ export function olympiadLabels(
 
 /** Power of a point with respect to a circle. Zero on the circle. */
 export const power = (p: XY, k: Circle) => dot(sub(p, k.center), sub(p, k.center)) - k.radius ** 2
+
+/** O and H determine the Euler line unless the triangle is equilateral. */
+export function eulerLine(a: XY, b: XY, c: XY): LineType {
+  const o = circumcenter(a, b, c),
+    h = orthocenter(a, b, c)
+  if (dist(o, h) <= 1e-12 * Math.max(dist(a, b), dist(b, c), dist(c, a)))
+    throw RangeError("Indeterminate Euler line")
+  return Line(o, h)
+}

@@ -5,9 +5,8 @@ effect rules as ``atTime`` in ``src/tape.ts`` and writes a ``standalone``
 LaTeX document using the browser exporter's conventions (``x=.75bp``,
 ``y=-.75bp``: one unit is one CSS pixel, y down).
 
-Limits, stated plainly: Python has no KaTeX metrics or label solver, so text
-is placed at its anchor without collision-aware nudging, and ``model`` items
-(3D scenes, ODE portraits, crystals ...) are not expanded; each one leaves a
+Constructive models expand natively with estimated label boxes. Other
+text is placed at its anchor and other models (e.g. crystals) leave a
 ``%`` comment naming the model. For a measured, model-complete frame run
 ``lyranim to-tikz scene.json`` from the npm package.
 
@@ -215,6 +214,7 @@ def _route_at(points, k):
 
 
 def _state(item: Mapping[str, Any], t: float) -> Dict[str, Any]:
+    scale = 1.0
     alpha, draw, offset = item.get("opacity", 1), 1.0, [0.0, 0.0]
     origin = item.get("at") or (item.get("points") or [[0, 0]])[0]
     value, geometry = item.get("value"), None
@@ -229,6 +229,7 @@ def _state(item: Mapping[str, Any], t: float) -> Dict[str, Any]:
             p = _route_at(e["route"]["points"], k)
             offset = [p[0] - origin[0], p[1] - origin[1]]
         elif kind == "move" and t >= e["start"]:
+            scale += (e.get("scale", scale) - scale) * _clamp(k)
             here = [origin[0] + offset[0], origin[1] + offset[1]]
             p = _arc_mix(here, e["to"], _clamp(k), e.get("pathArc", 0))
             offset = [p[0] - origin[0], p[1] - origin[1]]
@@ -236,7 +237,7 @@ def _state(item: Mapping[str, Any], t: float) -> Dict[str, Any]:
             value = e["tex"]
         elif kind == "morph" and t >= e["start"] + e["duration"]:
             geometry = e["to"]
-    return {"alpha": alpha, "draw": draw, "offset": offset, "value": value, "geometry": geometry}
+    return {"scale": scale, "alpha": alpha, "draw": draw, "offset": offset, "value": value, "geometry": geometry}
 
 
 def _prefix(points: Sequence[Sequence[float]], k: float) -> List[List[float]]:
@@ -321,7 +322,7 @@ class _Picture:
         if st["draw"] <= 0:
             return
         size = item.get("size", 32 if item["kind"] == "tex" else 18)
-        pt = size * 0.75
+        pt = size * 0.75 * st["scale"] * (st["draw"] if item.get("reveal") == "scale" else 1)
         anchor = {"left": "west", "right": "east"}.get(item.get("align", "center"), "center")
         x, y = item["at"]
         dx, dy = st["offset"]
@@ -337,9 +338,12 @@ class _Picture:
         self.lines.append(f"  \\node[{', '.join(opts)}] at {_coord([x + dx, y + dy])} {{{body}}};")
 
 
-def _redraw_frame(item: Mapping[str, Any], t: float) -> Sequence[Mapping[str, Any]]:
+def _redraw_frame(item: Mapping[str, Any], t: float, params=None) -> Sequence[Mapping[str, Any]]:
     frames = item["frames"]
     k = _clamp(_progress(t, item["timing"]))
+    a, b = item["range"]
+    if a != b and params and item.get("slider") in params:
+        k = _clamp((params[item["slider"]] - a) / (b - a))
     index = (len(frames) - 1) * k
     i = int(math.floor(index))
     f = index - i
@@ -388,6 +392,39 @@ def to_tikz(
                 emit({**p, "effects": p.get("effects", [])})
             return
         if kind == "model":
+            if item["model"]["type"] in ("olympiad", "inequality", "lattice"):
+                from .models import constructive_frame
+                from .geometry import _place
+
+                parts = constructive_frame(item["model"], t)
+                obstacles = []
+                labels = []
+                for p in parts:
+                    if p["kind"] == "path":
+                        ps = p["points"]
+                        for a, b in zip(ps, ps[1:] + (ps[:1] if p.get("closed") else [])):
+                            obstacles.append(dict(a=a, b=b, radius=p.get("width", 2.5) / 2))
+                    elif p["kind"] == "dot":
+                        obstacles.append(dict(a=p["at"], b=p["at"], radius=p.get("radius", 5)))
+                    elif p.get("prefer"):
+                        size = p.get("size", 20)
+                        labels.append(
+                            (
+                                p["at"],
+                                size * max(1, len(p["value"]) * 0.7),
+                                size * 1.3,
+                                p.get("normal", [0, -1]),
+                                p.get("gap", 9),
+                                False,
+                            )
+                        )
+                boxes = iter(_place(labels, obstacles, [], 960, block["height"]))
+                for p in parts:
+                    if p.get("prefer"):
+                        x, y, w, h = next(boxes)
+                        p["at"] = [x + w / 2, y + h / 2]
+                    emit({**p, "effects": [*item.get("effects", []), *p.get("effects", [])]})
+                return
             pic.lines.append(f"  % model '{item['model']['type']}' is expanded by the browser exporter only")
             return
         if kind in ("legacy", "field", "arrow"):

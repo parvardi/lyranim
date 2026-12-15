@@ -261,7 +261,25 @@ def _model(m: Any, where: str) -> None:
         ):
             raise TapeError("Invalid 3D camera", where)
     t = m.get("type")
-    if t in ("crystal", "molecule"):
+    if t == "olympiad":
+        mode = m.get("construction")
+        if mode not in ("euler", "symmedian", "radical", "inversion", "cyclic", "convex") or (
+            "handle" in m and (mode not in ("cyclic", "convex") or not _valid_id(m["handle"]))
+        ):
+            raise TapeError("Invalid construction", where)
+    elif t == "inequality":
+        samples = m.get("samples")
+        if (
+            not isinstance(samples, list)
+            or not 2 <= len(samples) <= 4096
+            or any(not _xyz(p) or p[1] > p[2] or (i and p[0] <= samples[i - 1][0]) for i, p in enumerate(samples))
+        ):
+            raise TapeError("Invalid envelope", where)
+    elif t == "lattice":
+        n = m.get("modulus")
+        if not _int(n) or not 2 <= n <= 120:
+            raise TapeError("Invalid modulus", where)
+    elif t in ("crystal", "molecule"):
         _structure(m, where)
     elif t in SHALLOW_MODELS:
         pass  # Engine-level numerics: verified by the browser on mount.
@@ -515,6 +533,19 @@ def _item(item: Any, where: str, nested: bool = False) -> None:
         _resolve(item["color"], where)
     if kind in ("dot", "text", "tex", "field") and not _point(item.get("at")):
         raise TapeError("Invalid position", where)
+    if "fixedInFrame" in item and (
+        type(item["fixedInFrame"]) is not bool
+        or (
+            item["fixedInFrame"]
+            and (
+                item["kind"] not in ("path", "tex", "text")
+                or item.get("cubics")
+                or item.get("dock")
+                or any(e.get("kind") in ("morph", "along") for e in item.get("effects", []) if isinstance(e, dict))
+            )
+        )
+    ):
+        raise TapeError("Invalid fixed item", where)
     if "opacity" in item and not _unit(item["opacity"]):
         raise TapeError("Invalid opacity", where)
     if kind in ("tex", "text"):
@@ -523,7 +554,7 @@ def _item(item: Any, where: str, nested: bool = False) -> None:
         _path(item, where)
     if kind == "dot":
         r = item.get("radius")
-        if (item.get("draggable") and not item.get("id")) or (
+        if type(item.get("constrained", False)) is not bool or (item.get("draggable") and not item.get("id")) or (
             r is not None and not (_num(r) and 0 < r < 50000)
         ):
             raise TapeError("Invalid point or missing handle ID", where)
@@ -645,7 +676,10 @@ def _effect(item, e, where):
             or not all(_geometry(p) and p["points"] for p in to)
         ):
             raise TapeError("Invalid morph", where)
-    if kind == "move" and not _point(e.get("to")):
+    if kind == "move" and (
+        not _point(e.get("to"))
+        or ("scale" in e and (item["kind"] not in ("tex", "text") or not _num(e["scale"]) or e["scale"] <= 0))
+    ):
         raise TapeError("Invalid motion", where)
     arc = e.get("pathArc")
     if arc is not None and (not _num(arc) or abs(arc) >= 2 * math.pi):

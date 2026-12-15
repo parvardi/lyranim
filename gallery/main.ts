@@ -6,6 +6,7 @@ import {
   canOrbit,
   fromTikz,
   tapeBytes,
+  renderPosterSvg,
   adaptTape,
   type LyranimTapeV1,
   type Mode,
@@ -15,6 +16,7 @@ import {
 } from "../src/index.js"
 import { showcase, classroomShowcase } from "../src/showcase/index.js"
 import { evaluate } from "./sandbox.js"
+import theorem from "../examples/theorem-stage.mjs?raw"
 import projection from "../examples/projection.tex?raw"
 import { matches, studyKeywords } from "./search.js"
 import { download } from "../src/player/worksheet.js"
@@ -187,6 +189,12 @@ get("download").onclick = () =>
     "lyranim-" + number(index) + ".json",
     "application/json",
   )
+get("poster").onclick = () =>
+  download(
+    renderPosterSvg(custom ?? showcase[index], { theme }),
+    "lyranim-" + number(index) + ".svg",
+    "image/svg+xml",
+  )
 function toggle(value: boolean) {
   pressed("edit", value)
   pressed("gallery", !value)
@@ -251,6 +259,12 @@ get("example").onclick = () => {
   source.value = language.value === "TikZ" ? projection : starter
   drafts.set(key(), source.value)
   status.textContent = "Run to preview the new scene."
+}
+get("proof").onclick = () => {
+  language.value = "TypeScript"
+  source.value = theorem.replace("export default ", "") + "\nreturn theoremLesson(L)"
+  drafts.set(key(), source.value)
+  status.textContent = "Run the proof, then download its SVG poster."
 }
 async function run() {
   if (get("run").disabled) return

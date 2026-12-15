@@ -6,27 +6,34 @@ and translate literal Manim Community scenes with :func:`from_manim`. The
 package has no dependencies and never executes the code it translates.
 """
 
-from . import manim, models, plot, proof, science
+from . import geometry, manim, models, plot, proof, science
 from .export import standalone_html, to_tikz, typescript_module
 from .narration import parse_webvtt, to_webvtt, word_offsets
 from .plot import Axes
-from .proof import CalcChainBoard, CaseSplitTree, InductionTree, ProofGoalCard, lean_anchor
+from .poster import audit, render_poster_svg, renderPosterSvg
+from .proof import CalcChainBoard, CaseSplitTree, InductionTree, ProblemStatement, ProofGoalCard, TheoremStage, lean_anchor
 from .scene import Scene, from_manim
 from .share import decode_scene, encode_scene, studio_url
 from .validate import TapeError, is_valid_tape, validate_tape
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 __all__ = [
     "Axes",
+    "audit",
+    "render_poster_svg",
+    "renderPosterSvg",
     "CalcChainBoard",
     "CaseSplitTree",
     "InductionTree",
     "ProofGoalCard",
+    "TheoremStage",
+    "ProblemStatement",
     "Scene",
     "TapeError",
     "decode_scene",
     "encode_scene",
     "from_manim",
+    "geometry",
     "is_valid_tape",
     "lean_anchor",
     "manim",

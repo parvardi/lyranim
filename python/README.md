@@ -123,3 +123,35 @@ HTML(scene.html(script=Path("lyranim-autoload.global.js"), mode="classroom", hei
 - **What only the browser checks:** the browser still validates every tape it mounts, along with KaTeX macros and the inner numerics of the signal, Markov, density, attention and tensor models.
 - **Proof highlights:** TypeScript fills a proof `match` effect's `highlight` term ids from KaTeX tokens. Python has no KaTeX, so it omits them unless you pass `highlight_ids`. The rewrite still animates, but the changed terms are not emphasized.
 - **TikZ export:** `to_tikz` renders primitives at a chosen time. Model items, such as 3D scenes and phase portraits, become `%` comments. For a measured, model-complete frame, run `lyranim to-tikz scene.json` from the npm package.
+
+## Stage a proof and extract a poster
+
+```python
+from lyranim import Scene, TheoremStage, render_poster_svg
+
+claim = TheoremStage(badge="INEQUALITY  /  01", title="A square gives the bound",
+                     givens=[r"a,b\in\mathbb{R}"], goal=r"(a+b)^2\ge 4ab",
+                     pin_at=2.25, qed_seal={"at": 7.4})
+proof = (Scene("A square gives the bound").add(claim)
+         .calc_chain("(a+b)^2", [
+             dict(at=4.5, relation="=", tex="(a-b)^2+4ab", by="Expand"),
+             dict(at=6, relation="≥", tex="4ab", by="Square ≥ 0", bound=True),
+         ], start=3.4, at=(90,165), size=32, width=780, line_height=100)
+         .wait(1))
+card = render_poster_svg(proof.to_dict(), theme="warm-monograph")
+```
+
+`ProblemStatement` is an alias. `scene.theorem_stage(...)` and `scene.problem_statement(...)` add the same primitives. Times are absolute seconds. Reserve the first 96 pixels once the goal has moved. Strings in the givens, definitions, hypothesis and goal are TeX. Use `{"text": "…"}` for prose. See [notebook 09](../examples/notebooks/09-lean-calc-chain.ipynb) for source-linked steps. The QED label marks a supplied conclusion.
+
+`scene.render_poster_svg()` and `lyranim-py poster scene.json -o card.svg` use the standard library for common inline TeX, paths, dots, redraws and the new constructive models. Widths and math glyphs are estimated. For the exact TypeScript SVG, including advanced KaTeX, morphs, macros, term arrows, fields, other live models or ink, pass `cli="lyranim"` or `--cli lyranim` with the matching npm CLI installed. Neither poster path needs a browser. `scene.audit(both_themes=True, all_sliders=True)` and `lyranim-py audit scene.json --both-themes` use the shared CLI and Chromium. Findings carry timestamps and the affected slider position.
+
+```python
+from lyranim import Scene, models
+
+cyclic = (Scene("Drag A").slider("u")
+          .model(models.olympiad("cyclic", handle="A"), slider="u", scale=175))
+band = Scene("Gap").model(models.inequality([(-1,0,1), (0,0,0), (1,0,1)]), scale=170)
+divisors = Scene("Common divisors").model(models.lattice(12), scale=78)
+```
+
+`models.constructive_frame(spec, t, params=..., points=...)` expands a full model record into plain primitives. `lyranim.geometry` exposes `olympiad_triangle`, `euler_line`, `symmedian_point`, `radical_center`, `circle_inversion`, `olympiad_labels`, `cyclic_polygon` and `drag_vertex`. See the [model definitions and limits](../docs/CAPABILITIES.md#constructive-models).

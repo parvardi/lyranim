@@ -286,6 +286,8 @@ aside {
   border-radius: 13px;
 }
 #editor .tools {
+  flex-wrap: wrap;
+  height: auto;
   justify-content: start;
 }
 #editor .tools button {
@@ -471,6 +473,7 @@ textarea {
     min-height: 36px;
   }
   #editor #run {
+    grid-column: 1 / -1;
     margin-left: 0;
   }
   .info {

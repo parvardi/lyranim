@@ -9,6 +9,7 @@
  * serialized at compile time with the package version.
  */
 
+import { constructions } from "./templates.js"
 declare const __LYRANIM_VERSION__: string | undefined
 
 export type LyranimModule =
@@ -47,6 +48,7 @@ export type CapabilityEntry = {
   readonly exports: readonly string[]
   readonly summary: string
   readonly tape?: { readonly item?: string; readonly effect?: string; readonly model?: string }
+  readonly titles?: Readonly<Record<string, string>>
   readonly signatures?: Readonly<Record<string, string>>
   readonly aliases?: Readonly<Record<string, readonly string[]>>
 }
@@ -60,12 +62,14 @@ export type StudioTemplate = {
   readonly id: string
   readonly title: string
   readonly domain: "starter" | "calculus" | "complex" | "geometry" | "linear" | "spatial" | "proof"
+  readonly source?: string
   readonly lang: "ts" | "tikz" | "dsl" | "tape"
 }
 /** A JSON Schema (2020-12 subset) fragment describing one tool input. */
 export type JSONSchema = {
   readonly type?: "object" | "string" | "number" | "integer" | "boolean" | "array"
   readonly description?: string
+  readonly anyOf?: readonly JSONSchema[]
   readonly properties?: Readonly<Record<string, JSONSchema>>
   readonly required?: readonly string[]
   readonly additionalProperties?: boolean
@@ -180,6 +184,13 @@ const primitives = [
   ...rows("lyranim/element", [
     ["element:lyranim-player", "defineLyranim", "<lyranim-player> custom element"],
   ]),
+  {
+    id: "player:poster",
+    module: "lyranim/player" as const,
+    exports: ["renderPosterSvg"],
+    summary: "Deterministic hero SVG",
+    signatures: { renderPosterSvg: "(tape: LyranimTapeV1, options?: PosterOptions) => string" },
+  },
   ...rows("lyranim/player", [
     ["player:mount", "player", "Mount a cinema/classroom player"],
     ["player:export", "toSVG worksheet", "Static SVG frames and printable worksheets"],
@@ -262,14 +273,26 @@ const primitives = [
   ]),
 ]
 
-const proofWidgets = rows("lyranim/proof", [
-  ["CalcChainBoard", "CalcChainBoard", "Aligned calculation chain with per-step reasons"],
-  ["ProofGoalCard", "ProofGoalCard", "Lean-style goal state with hypotheses"],
-  ["CaseSplitTree", "CaseSplitTree", "Case analysis tree"],
-  ["InductionTree", "InductionTree", "Base case and inductive step tree"],
-  ["QuantifierScope", "QuantifierScope", "Nested quantifier binders"],
-  ["leanAnchor", "leanAnchor", "Source anchor for a Lean declaration"],
-])
+const proofWidgets: CapabilityEntry[] = [
+  ...["ProblemStatement", "TheoremStage"].map((name) => ({
+    id: name,
+    module: "lyranim/proof" as const,
+    exports: [name],
+    summary:
+      name === "TheoremStage"
+        ? "Statement to pinned proof header"
+        : "Opening problem and conclusion seal",
+    signatures: { [name]: "(statement: Statement) => Array<Primitive>" },
+  })),
+  ...rows("lyranim/proof", [
+    ["CalcChainBoard", "CalcChainBoard", "Aligned calculation chain with per-step reasons"],
+    ["ProofGoalCard", "ProofGoalCard", "Lean-style goal state with hypotheses"],
+    ["CaseSplitTree", "CaseSplitTree", "Case analysis tree"],
+    ["InductionTree", "InductionTree", "Base case and inductive step tree"],
+    ["QuantifierScope", "QuantifierScope", "Nested quantifier binders"],
+    ["leanAnchor", "leanAnchor", "Source anchor for a Lean declaration"],
+  ]),
+]
 
 const scienceWidgets = rows("lyranim/science", [
   [
@@ -336,7 +359,7 @@ const scienceWidgets = rows("lyranim/science", [
 // Signatures of single-construction functions over the engine types.
 // tests/capabilities.test.mjs calls each one and checks the result type.
 const triangle = "(a: XY, b: XY, c: XY) => "
-const calls: Record<string, Pick<CapabilityEntry, "signatures" | "aliases">> = {
+const calls: Record<string, Pick<CapabilityEntry, "signatures" | "aliases" | "titles">> = {
   "euclidean:centers": {
     signatures: {
       centroid: triangle + "XY",
@@ -357,6 +380,7 @@ const calls: Record<string, Pick<CapabilityEntry, "signatures" | "aliases">> = {
     },
   },
   "euclidean:inversion": {
+    titles: { invertCircle: "Invert a circle", invertPoint: "Invert a point" },
     signatures: {
       invertPoint: "(p: XY, k: Circle) => XY",
       invertCircle: "(c: Circle, k: Circle) => Circle | Line",
@@ -364,7 +388,10 @@ const calls: Record<string, Pick<CapabilityEntry, "signatures" | "aliases">> = {
     aliases: { invertCircle: ["circle inversion", "inversion in a circle"] },
   },
   "euclidean:olympiad": {
+    titles: { circleInversion: "Inversion of points, circles and lines" },
     signatures: {
+      eulerLine: triangle + "Line",
+      olympiadTriangle: triangle + "OlympiadTriangle",
       symmedianPoint: triangle + "XY",
       radicalCenter: "(p: Circle, q: Circle, r: Circle) => XY",
       circleInversion: "(x: XY | Circle | Line, k: Circle) => XY | Circle | Line",
@@ -395,10 +422,10 @@ const geometryModes = withCalls([
       "centroid circumcenter circumcircle orthocenter ninePointCircle incenter incircle excircle radicalAxis",
       "Triangle centres and circles",
     ],
-    ["euclidean:inversion", "invertPoint invertCircle", "Circle inversion"],
+    ["euclidean:inversion", "invertPoint invertCircle", "Point and circle inverses"],
     [
       "euclidean:olympiad",
-      "olympiadTriangle symmedianPoint radicalCenter circleInversion cyclicPolygon projectToCircle dragVertex olympiadLabels power",
+      "eulerLine olympiadTriangle symmedianPoint radicalCenter circleInversion cyclicPolygon projectToCircle dragVertex olympiadLabels power",
       "Constructive olympiad geometry: centres, inversion, cyclic polygons, invariant-preserving drags, collision-free labels",
     ],
     [
@@ -415,7 +442,7 @@ const geometryModes = withCalls([
     [
       "stereographic",
       "stereographic stereographicProjection inverseStereographic stereographicHomotopy",
-      "Stereographic projection",
+      "Stereographic maps between the plane and sphere",
       { model: "stereographic" },
     ],
     [
@@ -453,6 +480,14 @@ const geometryModes = withCalls([
     ],
   ]),
   ...rows("lyranim/models", [
+    [
+      "model:olympiad",
+      "",
+      "Triangle centres, radical axes, inversion and constrained drags",
+      { model: "olympiad" },
+    ],
+    ["model:inequality", "", "Piecewise linear bounds with a shaded gap", { model: "inequality" }],
+    ["model:lattice", "", "Divisor lattice with modular highlights", { model: "lattice" }],
     ["models:expand", "expandModel modelValue canOrbit state", "Live model expansion"],
   ]),
   ...rows("lyranim/complex", [
@@ -583,6 +618,30 @@ const utilities = [
 
 const linterRules: LinterRule[] = [
   {
+    id: "phone-320-legibility",
+    severity: "error",
+    summary: "Overlap or clipping at 320 and 390 CSS pixels across slider steps",
+    threshold: 0,
+  },
+  {
+    id: "pacing-dead-air",
+    severity: "error",
+    summary: "Seconds without visual progress or a cue change",
+    threshold: 2.5,
+  },
+  {
+    id: "cognitive-density",
+    severity: "error",
+    summary: "Over 20 labels (half for small entries) or 33% text coverage",
+    threshold: 20,
+  },
+  {
+    id: "micro-flash",
+    severity: "error",
+    summary: "Minimum seconds of visibility for a highlight or transient reveal",
+    threshold: 0.35,
+  },
+  {
     id: "overlaps",
     severity: "error",
     summary: "Label boxes overlap each other or ink",
@@ -619,6 +678,7 @@ const studies =
   "calculus:From secant to tangent|calculus:A sum becomes an integral|calculus:Two poles, three branches|calculus:A line meets a cubic|calculus:The five-petal rose|calculus:Spiralling to equilibrium|calculus:Contours of a dipole|complex:Squaring the complex plane|complex:Turning the plane inside out|complex:Phase around a zero|complex:The rotating Dirichlet sum|complex:Neighbours in the Farey sequence|geometry:The nine-point circle|geometry:Inversion in a circle|geometry:Reflections in the disk|geometry:A triangle with three right angles|linear:The area multiplier|linear:Breadth-first search|linear:Finding a maximum flow|linear:Six points force a triangle|spatial:A saddle at the origin|spatial:Winding around a torus|spatial:The simple cubic lattice|proof:The distributive law|geometry:Three medians on the sphere|geometry:A Möbius walk|calculus:Drawing π with circles|proof:Solving for one term|proof:The snake lemma|geometry:Stereographic projection|spatial:The Lorenz attractor|spatial:A plane through perovskite|linear:Where attention flows|proof:A sharp lower bound|spatial:Opposite pulses|calculus:Matching closed curves"
 const studioTemplates: StudioTemplate[] = [
   { id: "starter", title: "Cubic Bézier curve", domain: "starter", lang: "tikz" },
+  ...constructions,
   ...studies.split("|").map((s, i) => {
     const [domain, title] = s.split(":") as [StudioTemplate["domain"], string]
     return { id: "study-" + String(i + 1).padStart(2, "0"), title, domain, lang: "tape" as const }
@@ -651,7 +711,145 @@ const viewSchema: JSONSchema = {
     mode: { type: "string", enum: ["cinema", "classroom"] },
   },
 }
+const seconds: JSONSchema = { type: "number", minimum: 0 }
+const statementLine = (limit = 50): JSONSchema => ({
+  anyOf: [
+    str("TeX", { maxLength: 512 }),
+    ...["text", "tex"].map((k) => ({
+      type: "object" as const,
+      required: [k],
+      properties: { [k]: str(k, { maxLength: k === "text" ? limit : 512 }) },
+      additionalProperties: false,
+    })),
+  ],
+})
+const line = statementLine()
+const lines: JSONSchema = { type: "array", items: line, maxItems: 4 }
+const statementSchema: MCPToolSchema["inputSchema"] = {
+  type: "object",
+  required: ["badge", "title", "givens", "goal"],
+  additionalProperties: false,
+  properties: {
+    badge: str("Problem number or type", { maxLength: 24 }),
+    title: str("Heading", { maxLength: 36 }),
+    givens: { ...lines, minItems: 1 },
+    definitions: lines,
+    hypothesis: line,
+    goal: statementLine(35),
+    pinAt: seconds,
+    duration: { type: "number", exclusiveMinimum: 0 },
+    qedSeal: {
+      type: "object",
+      required: ["at"],
+      properties: { at: seconds, label: str("Seal", { maxLength: 7 }) },
+      additionalProperties: false,
+    },
+    reason: { type: "object" },
+    sourceSpan: { type: "object" },
+  },
+}
+const vector = (n: number): JSONSchema => ({
+  type: "array",
+  items: { type: "number" },
+  minItems: n,
+  maxItems: n,
+})
 const mcpToolSchemas: MCPToolSchema[] = [
+  {
+    name: "lyranim_constructive_model",
+    module: "lyranim/tape",
+    export: "model",
+    description: "Construct a live model with a normalized parameter",
+    inputSchema: {
+      type: "object",
+      required: ["type", "center", "scale", "timing"],
+      properties: {
+        center: vector(2),
+        scale: { type: "number", exclusiveMinimum: 0 },
+        range: vector(2),
+        slider: { type: "string" },
+        timing: {
+          type: "object",
+          required: ["start", "duration"],
+          properties: { start: seconds, duration: { type: "number", exclusiveMinimum: 0 } },
+        },
+        type: { type: "string", enum: ["olympiad", "inequality", "lattice"] },
+      },
+      anyOf: [
+        {
+          type: "object",
+          required: ["construction"],
+          properties: {
+            type: { enum: ["olympiad"] },
+            construction: {
+              type: "string",
+              enum: ["euler", "symmedian", "radical", "inversion", "cyclic", "convex"],
+            },
+            handle: { type: "string" },
+          },
+        },
+        {
+          type: "object",
+          required: ["samples"],
+          properties: {
+            type: { enum: ["inequality"] },
+            samples: { type: "array", minItems: 2, maxItems: 4096, items: vector(3) },
+          },
+        },
+        {
+          type: "object",
+          required: ["modulus"],
+          properties: {
+            type: { enum: ["lattice"] },
+            modulus: { type: "integer", minimum: 2, maximum: 120 },
+          },
+        },
+      ],
+    },
+  },
+  ...proofWidgets.slice(0, 2).map((e) => ({
+    name: e.id === "ProblemStatement" ? "lyranim_problem_statement" : "lyranim_theorem_stage",
+    module: e.module,
+    export: e.id,
+    description: e.summary,
+    inputSchema: statementSchema,
+  })),
+  {
+    name: "lyranim_render_poster_svg",
+    module: "lyranim/player",
+    export: "renderPosterSvg",
+    description: "Rank tape frames and render SVG without a browser",
+    inputSchema: {
+      type: "object",
+      required: ["tape"],
+      additionalProperties: false,
+      properties: {
+        tape: tapeSchema,
+        theme: viewSchema.properties!.theme,
+        time: seconds,
+        samples: { type: "integer", minimum: 1, maximum: 120 },
+        state: { type: "object" },
+        notes: { type: "array", items: { type: "object" } },
+      },
+    },
+  },
+  {
+    name: "lyranim_euler_line",
+    module: "lyranim/geometry",
+    export: "eulerLine",
+    description: "Line through the circumcentre and orthocentre",
+    inputSchema: {
+      type: "object",
+      required: ["a", "b", "c"],
+      additionalProperties: false,
+      properties: Object.fromEntries(
+        ["a", "b", "c"].map((k) => [
+          k,
+          { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 } as JSONSchema,
+        ]),
+      ),
+    },
+  },
   {
     name: "lyranim_from_tikz",
     module: "lyranim/tikz",

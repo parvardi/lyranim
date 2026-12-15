@@ -103,7 +103,8 @@ export function kineticLayout(block: Block, end: number, labels: Map<TextItem, X
     }
     let prev = "at" in p ? p.at : p.kind === "path" ? p.points[0] : undefined
     for (const e of p.effects ?? []) {
-      if (e.kind === "morph" || e.kind === "match") return
+      if (e.kind === "morph" || e.kind === "match" || (e.kind === "move" && e.scale !== undefined))
+        return
       if (!prev || (e.kind !== "move" && e.kind !== "along")) continue
       if (redraw) return
       active = true

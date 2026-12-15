@@ -78,4 +78,4 @@ Text extents are estimated from glyph counts, so positions from `next_to` and `a
 
 ## The npm CLI
 
-`npx lyranim from-manim scene.py` runs the same translator (`dist/manim.py`) in strict mode and validates the result with the TypeScript `parseTape`.
+`npx lyranim from-manim scene.py` runs the same translator (stored as `dist/manim.py.br` and expanded into a temporary directory) in strict mode and validates the result with the TypeScript `parseTape`.

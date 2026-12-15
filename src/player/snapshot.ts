@@ -22,8 +22,14 @@ import { measured } from "../geometry/arc-length.js"
 import { type State, expandModel } from "../models.js"
 import { portableTikz } from "../adapters/lyran-ai-v6.js"
 
-export function textMotion(item: TextItem, pulse: number, draw: number) {
-  const scale = 1 + 0.09 * pulse
+// Keep the original font size so focus never replaces a selected node.
+const inverseZoom = new WeakMap<TextItem, number>()
+export function textMotion(item: TextItem, pulse: number, draw: number, t: number) {
+  let scale = 1
+  for (const e of item.effects ?? [])
+    if (e.kind === "move" && e.scale !== undefined && t >= e.start)
+      scale = lerp(scale, e.scale, Math.min(1, Math.max(0, progress(t, e))))
+  scale *= (1 + 0.09 * pulse) * (inverseZoom.get(item) ?? 1)
   return item.reveal === "scale" ? { scale: scale * draw, clip: 1 } : { scale, clip: draw }
 }
 
@@ -65,6 +71,7 @@ export function rawItems(
   state: State,
   theme: Theme,
   indices?: number[],
+  cinema = true,
 ) {
   const raw: Primitive[] = []
   block.items.forEach((item, i) => {
@@ -89,6 +96,21 @@ export function rawItems(
     } else raw.push(item)
     if (indices) for (let j = start; j < raw.length; j++) indices.push(i)
   })
+  if (cinema && block.focus?.length) {
+    const { x, y, zoom } = cameraAt(block, t)
+    const point = ([a, b]: XY): XY => [(a - x) / zoom, (b - y) / zoom]
+    raw.forEach((p, i) => {
+      if (!p.fixedInFrame) return
+      const effects = p.effects?.map((e) => (e.kind === "move" ? { ...e, to: point(e.to) } : e))
+      if (p.kind === "path")
+        raw[i] = { ...p, points: p.points.map(point), width: (p.width ?? 2.5) / zoom, effects }
+      if (p.kind === "text" || p.kind === "tex") {
+        const q = { ...p, at: point(p.at), effects }
+        inverseZoom.set(q, 1 / zoom)
+        raw[i] = q
+      }
+    })
+  }
   return raw
 }
 export function positionedPath(q: Path, offset: XY, docks: Map<string, Dock>) {
@@ -152,7 +174,7 @@ export function layoutInk(raw: Primitive[], t: number, state: State, docks: Map<
     const { alpha, offset } = atTime(p, t)
     if (!alpha) continue
     if (p.kind === "dot") {
-      const point = p.id && state.points[p.id]
+      const point = !p.constrained && p.id && state.points[p.id]
       reserveDot(ink, p, point || add(p.at, offset), !point)
     } else for (const q of pathsAt(p, t)) reservePath(ink, positionedPath(q, offset, docks))
   }

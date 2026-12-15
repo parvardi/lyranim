@@ -16,6 +16,7 @@ from . import __version__
 from .export import AUTOLOAD_URL, standalone_html, to_tikz, typescript_module
 from .manim import translate
 from .narration import to_webvtt
+from .poster import audit, render_poster_svg
 from .share import STUDIO_URL, studio_url
 from .validate import first_error, validate_tape
 
@@ -92,6 +93,14 @@ def validate_cmd(args: argparse.Namespace) -> int:
     return status
 
 
+def audit_cmd(args: argparse.Namespace) -> int:
+    report = audit(
+        _load(args.file), both_themes=args.both_themes, all_sliders=args.all_sliders, fps=args.fps, cli=args.cli
+    )
+    print(json.dumps(report))
+    return EXIT_FAIL if report["failed"] or report["browserErrors"] else EXIT_OK
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="lyranim-py", description="Lyranim for Python: translate, validate and export scenes.")
     parser.add_argument("--version", action="version", version=f"lyranim {__version__}")
@@ -119,6 +128,30 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--mode", choices=["cinema", "classroom"])
     p.add_argument("--base", default=STUDIO_URL)
     p.set_defaults(run=lambda a: _write(None, studio_url(_load(a.file), base=a.base, **{k: v for k, v in (("time", a.time), ("mode", a.mode)) if v is not None})))
+
+    p = sub.add_parser("poster", help="extract a standalone SVG thumbnail")
+    p.add_argument("file")
+    p.add_argument("-o", "--out")
+    p.add_argument("--theme", choices=["obsidian-cinema", "warm-monograph"])
+    p.add_argument("--time", type=float)
+    p.add_argument("--samples", type=int, default=20)
+    p.add_argument("--cli", help="use the npm CLI for full KaTeX and engine models")
+    p.set_defaults(
+        run=lambda a: _write(
+            a.out,
+            render_poster_svg(
+                _load(a.file), samples=a.samples, time=a.time, cli=a.cli, **({"theme": a.theme} if a.theme else {})
+            ),
+        )
+    )
+
+    p = sub.add_parser("audit", help="measure visual gates with the npm CLI and Chromium")
+    p.add_argument("file")
+    p.add_argument("--both-themes", action="store_true")
+    p.add_argument("--all-sliders", action="store_true")
+    p.add_argument("--fps", type=int)
+    p.add_argument("--cli", default="lyranim")
+    p.set_defaults(run=audit_cmd)
 
     p = sub.add_parser("tikz", help="export one frame as a standalone TikZ document")
     p.add_argument("file")

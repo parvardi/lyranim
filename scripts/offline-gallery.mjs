@@ -10,7 +10,18 @@ const data = (name, type) =>
 
 const { outputFiles } = await build({
   entryPoints: ["gallery/main.ts"],
-  loader: { ".tex": "text", ".css": "empty" },
+  loader: { ".css": "empty" },
+  // Respect the gallery's Vite ?raw imports. JS examples stay inert until Run.
+  plugins: [
+    {
+      name: "raw-examples",
+      setup(build) {
+        build.onLoad({ filter: /\.(mjs|tex)$/ }, ({ suffix, path }) =>
+          suffix === "?raw" ? { contents: readFileSync(path, "utf8"), loader: "text" } : undefined,
+        )
+      },
+    },
+  ],
   define: { OFFLINE_WORKER: JSON.stringify(read("public/kernel.js")) },
   platform: "browser",
   bundle: true,

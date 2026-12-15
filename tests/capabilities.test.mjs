@@ -192,6 +192,11 @@ test("capabilities • Studio templates follow the showcase and its domains", as
 test("capabilities • advertised call signatures and aliases hold for the real functions", () => {
   assert.equal(C.package, "lyranim")
   const samples = {
+    LyranimTapeV1: [L.fromTikz("\\draw (0,0)--(2,1);")],
+    PosterOptions: [{ samples: 3 }],
+    Statement: [
+      { badge: "Lemma", title: "Squares", givens: ["x\\in\\mathbb R"], goal: "x^2\\ge0" },
+    ],
     XY: [
       [0, 0],
       [4, 0],
@@ -203,6 +208,9 @@ test("capabilities • advertised call signatures and aliases hold for the real 
   }
   const finite = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)
   const is = {
+    "Array<Primitive>": (v) => Array.isArray(v) && v.length > 0 && v.every((p) => p.kind),
+    string: (v) => typeof v === "string" && v.startsWith("<svg"),
+    OlympiadTriangle: (v) => finite(v?.K) && finite(v?.H),
     XY: finite,
     Circle: (v) => v?.kind === "circle" && finite(v.center) && v.radius > 0,
     Line: (v) => v?.kind === "line" && finite(v.a) && finite(v.b),
@@ -245,6 +253,8 @@ test("capabilities • advertised call signatures and aliases hold for the real 
 // A deliberately small validator for the JSON Schema subset the manifest uses.
 function validate(schema, value, at = "$") {
   const errors = []
+  if (schema.anyOf && !schema.anyOf.some((s) => validate(s, value, at).length === 0))
+    errors.push(at + " no matching variant")
   const type = Array.isArray(value) ? "array" : value === null ? "null" : typeof value
   if (schema.type === "integer" ? !Number.isInteger(value) : schema.type && schema.type !== type)
     return [at + " expected " + schema.type]
@@ -264,6 +274,8 @@ function validate(schema, value, at = "$") {
       else if (schema.additionalProperties === false) errors.push(at + "." + k + " not allowed")
     }
   }
+  if (type === "array" && (value.length < schema.minItems || value.length > schema.maxItems))
+    errors.push(at + " wrong length")
   if (type === "array" && schema.items)
     value.forEach((v, i) => errors.push(...validate(schema.items, v, at + "[" + i + "]")))
   return errors
@@ -272,6 +284,7 @@ function wellFormed(schema, at) {
   const keys = ["type", "description", "properties", "required", "additionalProperties", "items"]
   const allowed = [
     ...keys,
+    "anyOf",
     "enum",
     "minimum",
     "maximum",
@@ -283,6 +296,7 @@ function wellFormed(schema, at) {
     assert.ok([...allowed, "maxLength", "pattern"].includes(k), at + " " + k)
   for (const r of schema.required ?? []) assert.ok(schema.properties?.[r], at + " requires " + r)
   for (const [k, v] of Object.entries(schema.properties ?? {})) wellFormed(v, at + "." + k)
+  for (const variant of schema.anyOf ?? []) wellFormed(variant, at)
   if (schema.items) wellFormed(schema.items, at + "[]")
 }
 
@@ -296,6 +310,24 @@ test("capabilities • MCP tool schemas are well formed and name real functions"
     wellFormed(t.inputSchema, t.name)
   }
   const tool = (name) => C.mcpToolSchemas.find((t) => t.name === name).inputSchema
+  const claim = { badge: "Q", title: "P", givens: ["x"], goal: { tex: "x=x" } }
+  for (const name of ["lyranim_theorem_stage", "lyranim_problem_statement"]) {
+    assert.deepEqual(validate(tool(name), claim), [])
+    for (const patch of [
+      { givens: [] },
+      { goal: { tex: "a", text: "b" } },
+      { duration: 0 },
+      { goal: { text: "a".repeat(36) } },
+    ])
+      assert.ok(validate(tool(name), { ...claim, ...patch }).length)
+  }
+  const models = tool("lyranim_constructive_model")
+  for (const t of C.studioTemplates.filter((t) => t.lang === "tape" && t.source)) {
+    const spec = L.parseTape(t.source).blocks[0].items[0].model
+    if (!spec || !models.properties.type.enum.includes(spec.type)) continue
+    assert.deepEqual(validate(models, spec), [])
+    assert.ok(validate(models, { ...spec, scale: 0 }).length)
+  }
   const source = "\\begin{tikzpicture}\\draw (0,0) -- (2,1) node[right] {$P$};\\end{tikzpicture}"
   const input = { source, title: "Probe", animate: false }
   assert.deepEqual(validate(tool("lyranim_from_tikz"), input), [])

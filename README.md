@@ -1,4 +1,6 @@
-# Lyranim 2.1
+# Lyranim 2.3.0 (release candidate)
+
+This checkout adds [statement-first proofs](docs/PROOF.md), [live constructions and phone audits](docs/CAPABILITIES.md), and browser-free SVG posters. Build the local candidate with `npm run pack:verified`. The download links below refer to earlier releases.
 
 [Open Lyranim Studio](https://parvardi.github.io/lyranim/) and drag a gold point. Move **t** to see de Casteljau’s construction, select a term of the Bézier equation, then click the curve to find the TikZ command that drew it. **Share** copies a playable link. All editing runs in the browser.
 
@@ -59,6 +61,7 @@ npx lyranim export lesson.json -o lesson.html
 npm install --save-dev playwright
 npx playwright install chromium
 npx lyranim upgrade-tex manuscript.tex
+npx lyranim poster lesson.json -o hero.svg --theme warm-monograph
 npx lyranim audit lesson.json --both-themes
 npx lyranim export lesson.json -o figure.tex --time 2
 npx lyranim export lesson.json -o figure.svg --time 2
