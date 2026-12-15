@@ -29,6 +29,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -36,6 +37,10 @@
         "findings": [],
         "peakGzipBytes": 450,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -69,6 +74,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -76,6 +82,10 @@
         "findings": [],
         "peakGzipBytes": 524,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -109,6 +119,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 104,
           "390": 104
@@ -116,6 +127,10 @@
         "findings": [],
         "peakGzipBytes": 526,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -149,6 +164,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -156,6 +172,10 @@
         "findings": [],
         "peakGzipBytes": 456,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -189,6 +209,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -196,6 +217,10 @@
         "findings": [],
         "peakGzipBytes": 444,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -229,6 +254,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 80,
           "390": 80
@@ -236,6 +262,10 @@
         "findings": [],
         "peakGzipBytes": 440,
         "minContrast": 7.36,
+        "minCvdContrast": {
+          "deuteranopia": 7.3933412678668,
+          "protanopia": 7.227454141716242
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -269,6 +299,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -276,6 +307,10 @@
         "findings": [],
         "peakGzipBytes": 451,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -309,6 +344,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -316,6 +352,10 @@
         "findings": [],
         "peakGzipBytes": 470,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -349,6 +389,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -356,6 +397,10 @@
         "findings": [],
         "peakGzipBytes": 11339,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -389,6 +434,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -396,6 +442,10 @@
         "findings": [],
         "peakGzipBytes": 436,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -429,6 +479,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 88,
           "390": 88
@@ -436,6 +487,10 @@
         "findings": [],
         "peakGzipBytes": 491,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -469,6 +524,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -476,6 +532,10 @@
         "findings": [],
         "peakGzipBytes": 398,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -509,6 +569,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 88,
           "390": 88
@@ -516,6 +577,10 @@
         "findings": [],
         "peakGzipBytes": 503,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -549,6 +614,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -556,6 +622,10 @@
         "findings": [],
         "peakGzipBytes": 416,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -589,6 +659,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -596,6 +667,10 @@
         "findings": [],
         "peakGzipBytes": 463,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -629,6 +704,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 82,
           "390": 82
@@ -636,6 +712,10 @@
         "findings": [],
         "peakGzipBytes": 445,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -669,6 +749,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 88,
           "390": 88
@@ -676,6 +757,10 @@
         "findings": [],
         "peakGzipBytes": 482,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -709,6 +794,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 56,
           "390": 56
@@ -716,6 +802,10 @@
         "findings": [],
         "peakGzipBytes": 449,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -749,6 +839,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 58,
           "390": 58
@@ -756,6 +847,10 @@
         "findings": [],
         "peakGzipBytes": 398,
         "minContrast": 21,
+        "minCvdContrast": {
+          "deuteranopia": 21,
+          "protanopia": 21
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -789,6 +884,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 58,
           "390": 58
@@ -796,6 +892,10 @@
         "findings": [],
         "peakGzipBytes": 348,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -829,6 +929,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -836,6 +937,10 @@
         "findings": [],
         "peakGzipBytes": 525,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -869,6 +974,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 80,
           "390": 80
@@ -876,6 +982,10 @@
         "findings": [],
         "peakGzipBytes": 506,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -909,6 +1019,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -916,6 +1027,10 @@
         "findings": [],
         "peakGzipBytes": 449,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -949,6 +1064,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -956,6 +1072,10 @@
         "findings": [],
         "peakGzipBytes": 492,
         "minContrast": 6.74,
+        "minCvdContrast": {
+          "deuteranopia": 5.904182914160327,
+          "protanopia": 7.031784753086524
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -989,6 +1109,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -996,6 +1117,10 @@
         "findings": [],
         "peakGzipBytes": 427,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1029,6 +1154,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 74,
           "390": 74
@@ -1036,6 +1162,10 @@
         "findings": [],
         "peakGzipBytes": 401,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1069,6 +1199,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -1076,6 +1207,10 @@
         "findings": [],
         "peakGzipBytes": 477,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1109,6 +1244,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 58,
           "390": 58
@@ -1116,6 +1252,10 @@
         "findings": [],
         "peakGzipBytes": 444,
         "minContrast": 21,
+        "minCvdContrast": {
+          "deuteranopia": 21,
+          "protanopia": 21
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1149,6 +1289,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 58,
           "390": 58
@@ -1156,6 +1297,10 @@
         "findings": [],
         "peakGzipBytes": 377,
         "minContrast": 21,
+        "minCvdContrast": {
+          "deuteranopia": 21,
+          "protanopia": 21
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1189,6 +1334,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 66,
           "390": 66
@@ -1196,6 +1342,10 @@
         "findings": [],
         "peakGzipBytes": 319,
         "minContrast": 21,
+        "minCvdContrast": {
+          "deuteranopia": 21,
+          "protanopia": 21
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1229,6 +1379,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -1236,6 +1387,10 @@
         "findings": [],
         "peakGzipBytes": 476,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1269,6 +1424,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 88,
           "390": 88
@@ -1276,6 +1432,10 @@
         "findings": [],
         "peakGzipBytes": 523,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1320,6 +1480,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 64,
           "390": 64
@@ -1327,6 +1488,10 @@
         "findings": [],
         "peakGzipBytes": 399,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1370,6 +1535,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 72,
           "390": 72
@@ -1377,6 +1543,10 @@
         "findings": [],
         "peakGzipBytes": 377,
         "minContrast": 16.62,
+        "minCvdContrast": {
+          "deuteranopia": 16.697805416135157,
+          "protanopia": 16.49869278084776
+        },
         "browserErrors": 0
       },
       "exports": [
@@ -1410,6 +1580,7 @@
         "pacing-dead-air": 0,
         "cognitive-density": 0,
         "micro-flash": 0,
+        "cvd-contrast": 0,
         "phoneChecks": {
           "320": 50,
           "390": 50
@@ -1417,6 +1588,10 @@
         "findings": [],
         "peakGzipBytes": 414,
         "minContrast": 21,
+        "minCvdContrast": {
+          "deuteranopia": 21,
+          "protanopia": 21
+        },
         "browserErrors": 0
       },
       "exports": [

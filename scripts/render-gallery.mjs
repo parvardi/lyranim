@@ -24,7 +24,9 @@ const summary = {
   clipped: 0,
   broken: 0,
   contrast: 0,
+  cvdContrast: 0,
   minContrast: 21,
+  minCvdContrast: { deuteranopia: 21, protanopia: 21 },
   peakGzipBytes: 0,
   errors: 0,
 }
@@ -116,7 +118,12 @@ try {
         frames.push({ at: percent / 100, sha256: sha(image), ...r })
         summary.frames++
         summary.minContrast = Math.min(summary.minContrast, r.minContrast)
-        for (const k of ["overlaps", "clipped", "broken", "contrast"]) {
+        for (const vision of Object.keys(summary.minCvdContrast)) {
+          const ratio = r.minCvdContrast[vision]
+          if (!Number.isFinite(ratio)) throw Error("Missing contrast for " + vision)
+          summary.minCvdContrast[vision] = Math.min(summary.minCvdContrast[vision], ratio)
+        }
+        for (const k of ["overlaps", "clipped", "broken", "contrast", "cvdContrast"]) {
           summary[k] += r[k].length
           if (r[k].length) console.error(id(i), theme, percent, k, r[k].slice(0, 6))
         }
@@ -144,7 +151,12 @@ try {
   )
   console.log(JSON.stringify(summary))
   if (
-    summary.overlaps + summary.clipped + summary.broken + summary.contrast + summary.errors ||
+    summary.overlaps +
+      summary.clipped +
+      summary.broken +
+      summary.contrast +
+      summary.cvdContrast +
+      summary.errors ||
     summary.peakGzipBytes >= 45000
   )
     process.exitCode = 1

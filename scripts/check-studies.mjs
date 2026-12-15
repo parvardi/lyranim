@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url"
 import { chromium } from "playwright"
 import meta from "../package.json" with { type: "json" }
 
-const out = resolve("output/v2/lessons")
+const out = resolve(process.argv[3] ?? "output/v2/lessons")
 mkdirSync(out, { recursive: true })
 const pkg = resolve(process.argv[2] ?? "output/v2/release", "lyranim-" + meta.version + ".tgz")
 const sum = (bytes) => createHash("sha256").update(bytes).digest("hex")
@@ -112,6 +112,7 @@ try {
           actual.broken.length +
             actual.clipped.length +
             actual.contrast.length +
+            actual.cvdContrast.length +
             actual.overlaps.length,
           0,
           key,

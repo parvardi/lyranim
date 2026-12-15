@@ -363,6 +363,20 @@ async function embeds(page, url, context, report) {
   const response = await page.goto(url + "embed.html")
   assert.equal(response.status(), 200)
   await page.waitForSelector("#transcript button")
+  assert.equal(await page.locator("footer span").textContent(), "Lyranim " + caps.engineVersion)
+  assert.equal(
+    (await page.locator("#cli").innerText()).trim().split("\n")[0],
+    "npm install lyranim@" + caps.engineVersion,
+  )
+  const notebook = await page.request.get(url + "lyranim.ipynb")
+  assert.ok(notebook.ok())
+  const { cells } = await notebook.json()
+  const cell = (id) => cells.find((c) => c.id === id).source.join("")
+  assert.ok(cell("install").includes("lyranim-" + caps.engineVersion + "-py3-none-any.whl"))
+  assert.ok(cell("install").includes("lyranim==" + caps.engineVersion))
+  assert.ok(cell("install").includes("lyranim-autoload.global.js"))
+  assert.ok(cell("theorem").includes("TheoremStage"))
+  assert.ok(cell("poster").includes("render_poster_svg"))
   assert.equal(await page.locator("lyranim-player").count(), 3)
   const factor = await playerReady(page.locator("#factor"))
   assert.equal(factor.time, 4)

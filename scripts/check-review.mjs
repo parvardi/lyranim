@@ -134,7 +134,13 @@ try {
             const value = (key) => Number(r.getAttribute(key))
             return [value("x"), value("y"), value("width"), value("height")]
           })
-          items.push([img.getAttribute("src"), img.naturalWidth, img.naturalHeight, rects])
+          items.push([
+            img.getAttribute("src"),
+            img.naturalWidth,
+            img.naturalHeight,
+            rects,
+            Array.from(document.querySelectorAll("#stats b"), (el) => el.textContent),
+          ])
         }
         const links = Array.from(document.links, (a) => a.getAttribute("href")).filter(Boolean)
         return { items, links }
@@ -149,6 +155,22 @@ try {
           1920,
           1080,
           measured.boxes.map(({ x, y, w, h }) => [x, y, w, h]),
+          [
+            String(measured.boxes.length),
+            measured.minContrast.toFixed(2) + "∶1",
+            ...(measured.minCvdContrast
+              ? ["deuteranopia", "protanopia"].map(
+                  (vision) => measured.minCvdContrast[vision].toFixed(2) + "∶1",
+                )
+              : []),
+            String(
+              measured.overlaps.length +
+                measured.clipped.length +
+                measured.broken.length +
+                measured.contrast.length +
+                (measured.cvdContrast?.length ?? 0),
+            ),
+          ],
         ])
         frames++
         boxes += measured.boxes.length

@@ -9,7 +9,7 @@ import assert from "node:assert/strict"
 const engine = process.argv[2] ?? "chromium"
 assert.ok(["chromium", "firefox", "webkit"].includes(engine))
 const src = resolve(process.argv[3] ?? "output/v2/lessons")
-const dir = "output/v2/inputs/" + engine
+const dir = resolve(process.argv[4] ?? "output/v2/inputs", engine)
 mkdirSync(dir, { recursive: true })
 const manifest = JSON.parse(readFileSync(join(src, "report.json"), "utf8"))
 assert.equal(manifest.lessons.length, 36)
@@ -53,19 +53,21 @@ try {
     }
     const capture = async (key) => {
       const result = await page.evaluate(() => {
-        const { boxes, clipped, overlaps, contrast, broken } = p.audit()
+        const { boxes, clipped, overlaps, contrast, cvdContrast, broken } = p.audit()
         return {
           boxes: boxes.length,
           clipped,
           overlaps,
           contrast,
+          cvdContrast,
           broken,
           overflow: document.documentElement.scrollWidth - innerWidth,
         }
       })
       console.log(width, key, JSON.stringify(result))
       await page.screenshot({ path: dir + "/" + key + "-" + width + ".png" })
-      for (const k of ["clipped", "overlaps", "contrast", "broken"]) assert.deepEqual(result[k], [])
+      for (const k of ["clipped", "overlaps", "contrast", "cvdContrast", "broken"])
+        assert.deepEqual(result[k], [])
       assert.equal(result.overflow, 0)
       assert.ok(result.boxes)
     }

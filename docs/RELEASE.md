@@ -1,6 +1,6 @@
 # Verifying the local 2.3.0 candidate
 
-The release remains local until a separate publication decision. Run these checks on `main` with the locked development tools and a prepared read-only sibling checkout. The tarball must be smaller than 220,000 bytes, have KaTeX as its only runtime dependency and import safely in a Worker. The isolated consumer tests the poster before Playwright is available. The downstream harness fingerprints the sibling checkout before and after testing the archive.
+The Wave 10 build is a local verification candidate. The `v2.3.0` tag points to the Wave 9 sources. Both builds use version `2.3.0`, so identify the local archives by the digest in `output/v2.3/release/SHA256SUMS`. A subsequent publication requires a new version. Run these checks on `main` with the locked development tools and a prepared read-only sibling checkout. The tarball must be smaller than 220,000 bytes, have KaTeX as its only runtime dependency and import safely in a Worker. The isolated consumer tests the poster before Playwright is available. The downstream harness fingerprints the sibling checkout before and after testing the archive.
 
 ```sh
 npm test
@@ -8,25 +8,75 @@ npm run test:python
 npm run audit:coverage
 npm run check:tikz-v22 -- --require-tex
 npm run check:tikz-v23
+node scripts/check-tex.mjs
+node scripts/check-tikz-coordinates.mjs
+for engine in chromium firefox webkit; do node scripts/check-tikz-drag.mjs "$engine"; done
+node scripts/lyranim.mjs audit site/hero.tex --both-themes --all-sliders --fps 24
 npm run audit -- --both-themes
 node scripts/lyranim.mjs audit --both-themes --all-sliders --fps 24
 npm run render:gallery
+node scripts/review.mjs current
+node scripts/check-review.mjs
 npm run build
 npm run check:manuscript
 npm run check:dev -- --built
 npm run check:dev -- --offline
 npm run check:web
-for engine in chromium firefox webkit; do node scripts/check-templates.mjs "$engine"; done
+npm run benchmark:web
+npm run benchmark
+npm run benchmark:studio
+node scripts/check-templates.mjs chromium --audit
+for engine in firefox webkit; do node scripts/check-templates.mjs "$engine"; done
+for engine in chromium firefox webkit; do node scripts/check-browsers.mjs "$engine"; done
+node scripts/check-embed.mjs
+node scripts/check-contrast.mjs
+node scripts/check-responsive.mjs
+node scripts/check-compositor.mjs
+npm run worksheets -- output/v2.3/worksheets
+node scripts/check-worksheets.mjs output/v2.3/worksheets
+npm run bridge
 npm run review:site -- local
 npm run pack:verified -- output/v2.3/release
 npm run check:package -- output/v2.3/release/lyranim-2.3.0.tgz
+node scripts/check-workerd.mjs output/v2.3/release/lyranim-2.3.0.tgz
+node scripts/check-studies.mjs output/v2.3/release output/v2.3/lessons
+for engine in chromium firefox webkit; do
+  node scripts/check-input.mjs "$engine" output/v2.3/lessons output/v2.3/inputs
+done
 npm run verify:downstream -- --require --tarball output/v2.3/release/lyranim-2.3.0.tgz
-python3 -m pip wheel --no-deps --wheel-dir output/v2.3/wheels ./python
+for engine in chromium firefox webkit; do
+  node scripts/check-bridge-embed.mjs "$engine" output/v2.3/release
+done
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct -- python/pyproject.toml) python3 -m build python --outdir output/v2.3/dist-py
+python3 -m twine check --strict output/v2.3/dist-py/*
+python3 -I -S scripts/check-sdk-pair.py
+node scripts/release-web.mjs current local
+(cd output/v2.3/release && shasum -a 256 -c SHA256SUMS)
 ```
 
-Use the archive emitted by `pack:verified`. npm selects the files, creates the tar and reports its digests. The build checks those digests, uses the development-only Zopfli compressor to encode the same tar with smaller gzip blocks, compares the decompressed bytes and computes fresh integrity values for the delivered file. The intermediate gzip produced by bare `npm pack` is larger. `check:package` and `verify:downstream` use the release encoding when invoked without an explicit archive. After committing, `node scripts/check-clean.mjs output/v2.3/release` compares the distribution with a fresh Git archive and offline install.
+Use the development server from [CONTRIBUTING.md](../CONTRIBUTING.md) to run `npm run check:dev` as well. The release assembly needs Python’s `build` and `twine` in a build environment. It copies the two checked Python archives, the offline player, the gallery, examples and the reviewed exports to `output/v2.3/release/`. Open `lyranim-theorem-stage.html` directly from disk to play the worked proof. The examples ZIP contains the lesson source, JSON, two notebooks and one `renderPosterSvg` card for each theme. To use the local Python build offline, check the archive digest, unpack it and open `lyranim.ipynb` in a fresh Jupyter kernel with that directory as its working directory. The first cell reads the included wheel and uses the matching autoloader for the sandboxed players. When distributed by itself the starter uses PyPI and the hosted player. The notebook gives a short proof and shows the selected SVG. The longer example in `09-lean-calc-chain.ipynb` shows how to attach source spans. The assembly script writes a checksum list and bundles the local review references. It performs no Git, network or registry operations.
 
-The CLI uses two private resources. The first contains the fixed CLI module with its five minified Studio files. The second contains the Python reader. The build verifies that the reader’s AST matches the original after removal of docstrings. Both use the lossless adaptive range coder in `scripts/text-resource.mjs` with a 256 KiB decoded limit per resource and a SHA-256 check. `pack:verified` compares the restored bytes with the uncompressed build outputs. A Node module hook in `scripts/cli.mjs` handles only the fixed URL of `dist/commands.bin` and delegates every other request to Node. CLI arguments and tapes cannot select a module. The decoder uses about 69 MiB of working memory. Web and Worker entry points are ordinary ES modules without the decoder, Node loader or Python. Only `from-manim` unpacks the AST reader and runs it with a local Python 3 interpreter and its standard library. The supplied lesson goes to the isolated reader as inert input.
+The [SDK comparison](../scripts/check-sdk-pair.py) reads the wheel directly in isolated Python and installs the npm archive offline in a temporary folder. It checks the packaged `from-manim` reader against the wheel, reconstructs every standalone Studio lesson and three examples, then compares TikZ imports and both SVG themes through the Python CLI bridge. The Python unit suite separately exercises the native, dependency-free poster renderer.
+
+To repeat the [starter notebook check](../scripts/check-starter.mjs) after assembly, use a Python environment with `nbformat`, `nbclient`, and a Python Jupyter kernel on the path. The [Jupyter runner](../scripts/check-starter.py) compares the archived notebook, local wheel and script with the checkout and build before executing the trusted starter in a temporary directory. Pip uses no package index. The browser checks use the resulting HTML frames and native SVG, including toolbar fit at widths from 320 to 1,440 CSS pixels.
+
+```sh
+for engine in chromium firefox webkit; do node scripts/check-starter.mjs "$engine"; done
+```
+
+The [optional WebAssembly check](../scripts/check-wheel-wasm.mjs) runs 257 SDK, cookbook and notebook tests against the wheel in a separate Emscripten filesystem. Run the full native Python suite as well. Its CLI tests can launch real Python subprocesses. The following commands install Pyodide into the ignored build directory only.
+
+```sh
+mkdir -p output/v2.3/wasm
+npm install --prefix output/v2.3/wasm --no-save --package-lock=false --no-audit --no-fund --ignore-scripts pyodide@0.29.3
+node scripts/check-wheel-wasm.mjs
+```
+
+The isolate check uses a local `workerd` executable on `PATH` or at the absolute path set in `WORKERD`. It installs the archive offline, renders a poster at boot and tests both themes of every standalone template. It also compares the full compiler with the pdfLaTeX measurements and repeats the applicable checks with each of the six focused compilers in separate Workers. All seven isolates run locally without deployment.
+
+Use the archive emitted by `pack:verified`. npm selects the files, creates the tar and reports its digests. The build checks those digests, uses the development-only Zopfli compressor to encode the same tar with smaller gzip blocks, compares the decompressed bytes and computes fresh integrity values for the delivered file. The intermediate gzip produced by bare `npm pack` is larger. `check:package` and `verify:downstream` use the release encoding when invoked without an explicit archive. After committing, `node scripts/check-clean.mjs output/v2.3/release --review current` compares the distribution with a fresh Git archive and offline install.
+
+The CLI uses two private resources. The first contains the fixed CLI module with its five minified Studio files. The second contains the Python reader. The build verifies that the reader’s AST matches the original after removal of docstrings. Both use the lossless adaptive range coder in `scripts/text-resource.mjs` with a 256 KiB decoded limit per resource and a SHA-256 check. `pack:verified` compares the restored bytes with the uncompressed build outputs. A Node module hook in `scripts/cli.mjs` handles only the fixed URL of `dist/commands.bin` and delegates every other request to Node. CLI arguments and tapes cannot select a module. The decoder uses about 69 MiB of working memory. Web and Worker entry points are ordinary ES modules without the decoder, Node loader or Python. Only `from-manim` unpacks the AST reader and runs it with a local Python 3 interpreter and its standard library. The CLI uses `-I -S` to ignore Python environment variables, the working directory and site packages. The supplied lesson goes to the isolated reader as inert input.
 
 See the [visual review](../gallery/VISUAL_AUDIT_V2_3.md) and [capability descriptions](CAPABILITIES.md) for rendering scopes and limits. The historical commands below refer to their own releases.
 
@@ -225,9 +275,7 @@ The initial viewer generated by `scripts/review.mjs` only requires a gallery ren
 
 The Chromium checks for the global bundle and individual lessons compare complete PNGs and boxes at all nine sample times in each theme. The [three-engine check](../scripts/check-browsers.mjs) additionally measures the player in Chromium, Firefox and WebKit, checks the selected tokens, the visible highlight and the LaTeX copy payload and opens local files with HTTP blocked. It compares label counts and checks the layout in each engine independently. The first film check compares the eight gallery samples before the excluded end of each movie. The second covers all 21,600 video frames. It uses RGB structural similarity (SSIM) after decoding with accurate rounding. The threshold of 0.96 is a project regression check. Scores depend on the source material and are no substitute for viewing the animation.
 
-The archive builder checks the reports, the source tapes, the final PNG hashes and the membership and integrity of every ZIP. To include older review folders, list their names in chronological order in place of `current`. The last folder must match the final masters and pass all numerical checks. Earlier reports preserve the problems found during review. Use the archive emitted by `pack:verified`. npm selects the files, creates the tar and reports its digests. The build checks those digests, uses the development-only Zopfli compressor to encode the same tar with smaller gzip blocks, compares the decompressed bytes and computes fresh integrity values for the delivered file. The intermediate gzip produced by bare `npm pack` is larger. `check:package` and `verify:downstream` use the release encoding when invoked without an explicit archive. After committing, `node scripts/check-clean.mjs output/v2.3/release` compares the distribution with a fresh Git archive and offline install.
-
-See the [visual review](../gallery/VISUAL_AUDIT_V2.md) for the changes prompted by the images. None of these commands publish a package or create a tag.
+The archive builder checks the reports, the source tapes, the final PNG hashes and the membership and integrity of every ZIP. To include older review folders, list their names in chronological order in place of `current`. The last folder must match the final masters and pass all numerical checks. Earlier reports preserve the problems found during review. See the [visual review](../gallery/VISUAL_AUDIT_V2.md) for the changes prompted by the images. None of these commands publish a package or create a tag.
 
 ## Check Lyran.AI before publishing
 

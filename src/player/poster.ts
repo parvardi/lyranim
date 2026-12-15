@@ -108,6 +108,27 @@ function run(
       type === "mi" && !attributes?.mathvariant,
     ),
   )
+  // Bars stretch to the measured base and share its baseline. Using a
+  // separate text row leaves an accent floating above e.g. a sample mean.
+  if (
+    (type === "mover" || type === "munder") &&
+    /^[‾ˉ]$/.test(children[1]?.children?.[0]?.text ?? "")
+  ) {
+    const p = parts[0],
+      y = type === "mover" ? -p.h / 2 : p.h / 2 - size * 0.05
+    return {
+      ...p,
+      svg:
+        p.svg +
+        '<rect y="' +
+        round(y) +
+        '" width="' +
+        round(p.w) +
+        '" height="' +
+        round(size * 0.05) +
+        '"/>',
+    }
+  }
   if (type === "mover") parts.reverse()
   if (type === "munderover") parts.unshift(parts.pop()!)
   if (type === "msqrt" || type === "mroot") {
@@ -308,9 +329,10 @@ export function renderPosterSvg(tape: LyranimTapeV1, options?: PosterOptions): s
           (dash ? ' stroke-dasharray="' + dash + '"' : "") +
           "/>"
       },
-      circle(p, r, c, a) {
+      circle(p, r, c, a, tip) {
         const color = resolve(theme, c)
-        score += Math.min(1, (r / 5) ** 2) * weight(color, a)
+        // A temporary drawing tip is still visible ink. Reward only mathematical points.
+        if (!tip) score += Math.min(1, (r / 5) ** 2) * weight(color, a)
         ink.push({ a: p, b: p, radius: r })
         if (outside(boxAt(p, r * 2, r * 2))) issues++
         body +=

@@ -1,8 +1,10 @@
 """Builder parity features: models, sliders, redraws, proofs, narration, exports."""
 
+import hashlib
 import json
 import math
 import re
+import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -408,6 +410,16 @@ class Science(TestCase):
             [v.hex() for v in r.states[-1]],
             ["-0x1.356e8bd196a3ep+3", "-0x1.af971ee55be2fp+3", "0x1.6ec0eb85ab33cp+4"],
         )
+
+        # Compare all accepted steps and 60 Hz interpolants with the TS and
+        # browser tests. Network byte order makes the hash independent of native endianness.
+        digest = hashlib.sha256()
+        for time, state in zip(r.times, r.states):
+            digest.update(struct.pack(">4d", time, *state))
+        for i, state in enumerate(r.sample(2400)):
+            self.assertEqual(state, r.at(i / 60))
+            digest.update(struct.pack(">3d", *state))
+        self.assertEqual(digest.hexdigest(), "4608c5e2a0244e6d79dd891425c8ebfad73089ad54771d1ad27d76b35418a538")
 
     def test_lattice_hexagonal(self):
         b = science.lattice_basis([3, 3, 5], [90, 90, 120])

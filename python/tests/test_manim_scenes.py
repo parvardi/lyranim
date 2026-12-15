@@ -69,10 +69,10 @@ class SceneFamilies(TestCase):
             "ZoomedScene",
         )
         self.assertNotIn("focus", b)
-        l = b["loupe"]
-        self.assertEqual(l["center"], [412.5, 270])
-        self.assertEqual(l["at"], [682.5, 270])
-        self.assertEqual([p["zoom"] for p in l["track"]], [6, 3])
+        lens = b["loupe"]
+        self.assertEqual(lens["center"], [412.5, 270])
+        self.assertEqual(lens["at"], [682.5, 270])
+        self.assertEqual([p["zoom"] for p in lens["track"]], [6, 3])
         s = (
             ZoomedScene()
             .add(
@@ -173,9 +173,9 @@ class SampledObjects(TestCase):
         b = read(
             "t=ValueTracker(1)\nd=DecimalNumber(1).add_updater(lambda x:x.set_value(t.get_value()).move_to(t.get_value()*RIGHT))\nl=Line().add_updater(lambda x:x.become(Line(ORIGIN,UP*t.get_value())))\nself.add(d,l)\nself.play(t.animate.increment_value(1))"
         )
-        v, l = [p["frames"][-1][0] for p in b["items"]]
-        self.assertEqual((v["value"], v["at"]), ("2.00", [615, 270]))
-        self.assertEqual(l["points"][-1], [480, 135])
+        value, line = [p["frames"][-1][0] for p in b["items"]]
+        self.assertEqual((value["value"], value["at"]), ("2.00", [615, 270]))
+        self.assertEqual(line["points"][-1], [480, 135])
         b = read(
             "d=DecimalNumber(2)\nself.add(d)\nself.play(d.animate.set_value(8))\nself.play(ChangeDecimalToValue(d,4))"
         )

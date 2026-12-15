@@ -1,4 +1,4 @@
-import { type XY, type Bounds, clamp, finite, inside, samples, lerp } from "../math.js"
+import { type XY, type Bounds, clamp, finite, inside, count } from "../math.js"
 
 export type Derivative = (time: number, state: number[]) => number[]
 export type RK45Options = {
@@ -38,6 +38,28 @@ function interpolate(y: number[], step: Step, f: number) {
     (v, i) =>
       v + f * (step.delta[i] + g * (step.left[i] + f * (step.right[i] + g * step.correction[i]))),
   )
+}
+
+// Use the same sequence of binary64 operations as Python's _inverse_fifth_root.
+// Scaling by 2^5 is exact even for subnormals. One literal seed per octave
+// keeps the initial error below 7.2% before six Newton iterations.
+function inverseFifthRoot(x: number) {
+  if (x === 0) return Infinity
+  let factor = 1
+  while (x < 0.5) {
+    x *= 32
+    factor *= 2
+  }
+  while (x >= 16) {
+    x /= 32
+    factor /= 2
+  }
+  let r = x < 1 ? 1.0718 : x < 2 ? 0.933 : x < 4 ? 0.8123 : x < 8 ? 0.7071 : 0.6156
+  for (let i = 0; i < 6; i++) {
+    const square = r * r
+    r = (r * (6 - x * (square * square * r))) / 5
+  }
+  return r * factor
 }
 
 /** Adaptive nonstiff IVP integrator. Internal steps depend on the error
@@ -116,12 +138,14 @@ export function rk45Trajectory(
       slopes.push(evalF(t + h * nodes[j], next))
     }
     let sq = 0
-    for (let i = 0; i < n; i++)
-      sq += (combine(error, i) / (atol + rtol * Math.max(Math.abs(y[i]), Math.abs(next[i])))) ** 2
+    for (let i = 0; i < n; i++) {
+      const scaled = combine(error, i) / (atol + rtol * Math.max(Math.abs(y[i]), Math.abs(next[i])))
+      sq += scaled * scaled
+    }
     const ratio = Math.sqrt(sq / n)
     if (!Number.isFinite(ratio) || !next.every(Number.isFinite))
       throw RangeError("Non-finite RK45 step")
-    const factor = clamp(0.9 * ratio ** -0.2, 0.2, retry ? 1 : 8)
+    const factor = clamp(0.9 * inverseFifthRoot(ratio), 0.2, retry ? 1 : 8)
     if (ratio > 1) {
       rejected++
       if (Math.abs(h) <= minStep) throw RangeError("RK45 minimum step reached")
@@ -177,7 +201,12 @@ export function rk45Trajectory(
     }
     return interpolate(states[i], steps[i], (time - times[i]) / steps[i].h)
   }
-  const sample = (count: number) => samples(count, (t) => at(lerp(start, times.at(-1)!, t)))
+  const sample = (n: number) => {
+    const span = times.at(-1)! - start
+    return Array.from({ length: count(n) + 1 }, (_, i) =>
+      at(start + (Number.isFinite(span * i) ? (span * i) / n : span * (i / n))),
+    )
+  }
   return { times, states, at, sample, accepted: steps.length, rejected, evaluations, stopped }
 }
 

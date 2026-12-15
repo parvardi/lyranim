@@ -138,8 +138,24 @@ try {
           for (const broken of root.querySelectorAll("[data-broken]"))
             issues.push(broken.dataset.broken)
           if (root.host?.player) {
-            const { overlaps, clipped, contrast, broken, minContrast } = root.host.player.audit()
-            math.push({ overlaps, clipped, contrast, broken, minContrast })
+            const {
+              overlaps,
+              clipped,
+              contrast,
+              broken,
+              minContrast,
+              cvdContrast,
+              minCvdContrast,
+            } = root.host.player.audit()
+            math.push({
+              overlaps,
+              clipped,
+              contrast,
+              broken,
+              minContrast,
+              cvdContrast,
+              minCvdContrast,
+            })
           }
         }
         const badge = document.querySelector("#issues")
@@ -333,7 +349,12 @@ const failures = results.filter(
     r.clipped.length ||
     r.contrast.failures.length ||
     r.math.some(
-      (a) => a.overlaps.length || a.clipped.length || a.contrast.length || a.broken.length,
+      (a) =>
+        a.overlaps.length ||
+        a.clipped.length ||
+        a.contrast.length ||
+        a.cvdContrast.length ||
+        a.broken.length,
     ),
 )
 if (failures.length || errors.length || results.length !== 27) process.exitCode = 1

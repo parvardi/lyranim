@@ -129,7 +129,7 @@ if (command === "autoload") {
     writeFileSync(parser, decode(readFileSync(new URL("../dist/manim.py.bin", import.meta.url))))
     const result = spawnSync(
       "python3",
-      ["-I", parser, ...(flags.includes("--scene") ? [flag("--scene")] : [])],
+      ["-I", "-S", parser, ...(flags.includes("--scene") ? [flag("--scene")] : [])],
       { input: readFileSync(file), encoding: "utf8", timeout: 5000, maxBuffer: 8000000 },
     )
     if (result.status !== 0)

@@ -10,6 +10,10 @@ import { chromium, firefox, webkit } from "playwright"
 import * as L from "lyranim"
 import { LYRANIM_CAPABILITIES as caps } from "lyranim/capabilities"
 import measurements from "../examples/manim-measurements.mjs"
+import theorem from "../examples/theorem-stage.mjs"
+import { showcase } from "lyranim/showcase"
+import { auditTapes } from "./audit.mjs"
+import { browserSession } from "./browser.mjs"
 import { standaloneHTML } from "./standalone.mjs"
 
 const engine = process.argv[2] ?? "chromium"
@@ -22,7 +26,25 @@ const lens = execFileSync(
   ["scripts/cli.mjs", "from-manim", "examples/manim-lens.py"],
   { encoding: "utf8" },
 )
-templates.push(["mean", measurements(L)], ["slope", L.parseTape(lens)])
+templates.push(["mean", measurements(L)], ["slope", L.parseTape(lens)], ["square", theorem(L)])
+if (process.argv.includes("--audit")) {
+  const session = await browserSession()
+  try {
+    const report = await auditTapes(
+      session,
+      templates.map(([, t]) => t),
+      {
+        both: true,
+        allSliders: true,
+        fps: 24,
+      },
+    )
+    console.log(JSON.stringify(report))
+    assert.equal(report.failed + report.browserErrors, 0)
+  } finally {
+    await session.close()
+  }
+}
 const browser = await { chromium, webkit, firefox }[engine].launch()
 const errors = []
 const dir = mkdtempSync(join(tmpdir(), "lyranim-templates-"))
@@ -38,6 +60,26 @@ try {
   page.on("request", (r) => {
     if (!/^(data|blob|file):/.test(r.url())) errors.push(r.url().slice(0, 180))
   })
+  // A grid card must load as an image, with no stylesheet, player or remote fonts.
+  const posters = []
+  for (const t of [...showcase, ...templates.map(([, tape]) => tape)]) {
+    for (const theme of Object.keys(L.themes)) {
+      const svg = L.renderPosterSvg(t, { theme })
+      assert.match(svg, /data-issues="0"/, t.title)
+      assert.ok(Number(svg.match(/data-time="([^"]+)"/)[1]) > 0, t.title)
+      posters.push("data:image/svg+xml;base64," + Buffer.from(svg).toString("base64"))
+    }
+  }
+  const decoded = await page.evaluate(async (urls) => {
+    for (const url of urls) {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      if (image.naturalWidth !== 960 || image.naturalHeight !== 540) return false
+    }
+    return true
+  }, posters)
+  assert.equal(decoded, true)
   let checks = 0
   for (const [index, [id, tape]] of templates.entries()) {
     const file = join(dir, index + ".html")
@@ -77,6 +119,8 @@ try {
     engine,
     templates.length,
     "standalone examples,",
+    posters.length,
+    "poster images,",
     checks,
     "frames clear, no external requests",
   )

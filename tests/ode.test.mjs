@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import * as L from "lyranim"
@@ -95,6 +96,25 @@ const cases = {
     const s = L.rk45Trajectory(L.lorenz, [1, 1, 1], 1, tight)
     point(s.at(0.1), [2.13310762, 4.47142018, 1.11389889])
     point(s.at(1), [-9.37857001, -8.35703379, 29.36232534])
+  },
+  "bit-identical Python Lorenz steps and 60 Hz playback": () => {
+    const r = L.rk45Trajectory(L.lorenz, [1, 1, 1], 40)
+    assert.deepEqual([r.accepted, r.rejected, r.evaluations], [2580, 159, 16435])
+    const digest = createHash("sha256")
+    const scalar = Buffer.alloc(8)
+    const update = (v) => {
+      scalar.writeDoubleBE(v)
+      digest.update(scalar)
+    }
+    r.times.forEach((time, i) => [time, ...r.states[i]].forEach(update))
+    r.sample(2400).forEach((state, i) => {
+      assert.deepEqual(state, r.at(i / 60))
+      state.forEach(update)
+    })
+    assert.equal(
+      digest.digest("hex"),
+      "4608c5e2a0244e6d79dd891425c8ebfad73089ad54771d1ad27d76b35418a538",
+    )
   },
   "Lorenz symmetry": () => {
     const a = L.rk45Trajectory(L.lorenz, [2, 3, 5], 3),

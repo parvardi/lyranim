@@ -1,6 +1,7 @@
 import { type XY, mix, round, arc } from "../math.js"
 import { barriers, solveConfiguration } from "../layout/index.js"
 import { DPTable, TreeStepDiff, type Tree, type StepSource } from "../discrete/steps.js"
+import { TheoremStage } from "../proof/index.js"
 import { Locus } from "../locus.js"
 import { type Redraw, type Item, type Primitive, text, tex, path, dotAt } from "../tape.js"
 import type { Constructive } from "../models.js"
@@ -221,7 +222,37 @@ function rotation() {
   )
 }
 
+function consecutive() {
+  const title = "Consecutive factors"
+  const step = (start: number) => [{ kind: "write" as const, start, duration: 0.7 }]
+  return study(
+    "theorem",
+    title,
+    {
+      items: [
+        ...TheoremStage({
+          badge: "NUMBER THEORY",
+          title,
+          givens: ["n\\in\\mathbb{Z}"],
+          goal: "2\\mid(n^2-n)",
+          qedSeal: { at: 8.3 },
+        }),
+        tex("n^2-n=n(n-1)", [480, 176], { size: 42, effects: step(3.4) }),
+        text("One of two consecutive integers is even.", [480, 286], {
+          family: "serif",
+          size: 32,
+          effects: step(4.95),
+        }),
+        tex("2\\mid n(n-1)", [480, 396], { size: 42, color: "emerald", effects: step(6.9) }),
+      ],
+    },
+    9.5,
+    "proof",
+  )
+}
+
 export const constructions: StudioTemplate[] = [
+  consecutive(),
   chords(),
   labelled(),
   routes(),

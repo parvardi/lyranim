@@ -36,7 +36,7 @@ Captions use the last active captioned cue in timeline order. A short math subti
 
 ## Named colors on light and dark paper
 
-A chapter supplies one set of named colors in `continuity.colors`. The adapter keeps that palette in the tape and `portableTikz` returns its original paint. The player and TikZ exporter use a separate rendering palette for each theme. If a swatch has less than 4.5 to 1 contrast against that theme's paper, they mix in the theme's ink in sixteenth steps until it reaches the threshold. They use the result for every occurrence of that name, so a label can still identify its corresponding curve. Literal hex colors in the drawing and authored annotation strokes stay unchanged. Translucency and colored backgrounds can affect contrast. The auditor checks the result.
+A chapter supplies one set of named colors in `continuity.colors`. The adapter keeps that palette in the tape and `portableTikz` returns its original paint. The player and TikZ exporter use a separate rendering palette for each theme. They compare each swatch against the paper in ordinary vision and in the deuteranopia and protanopia simulations. They mix in the theme's ink in sixteenth steps until all three ratios reach 4.5 to 1. They use the result for every occurrence of that name, so a label can still identify its corresponding curve. Literal hex colors in the drawing and authored annotation strokes stay unchanged. Translucency and colored backgrounds can affect contrast. The auditor checks the result.
 
 ![The original pale colors of a sample vector sum on cream paper, the corrected print palette and the same sum on dark paper](palette.png)
 

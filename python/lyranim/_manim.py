@@ -707,8 +707,13 @@ def _boolean(name, left, right, *, charge=None, **style):
         return hit
 
     def choose(x, y):
-        l, r = inside(x, y, a), inside(x, y, b)
-        return {"Union": l or r, "Intersection": l and r, "Difference": l and not r, "Exclusion": l != r}[name]
+        left, right = inside(x, y, a), inside(x, y, b)
+        return {
+            "Union": left or right,
+            "Intersection": left and right,
+            "Difference": left and not right,
+            "Exclusion": left != right,
+        }[name]
 
     def key(p):
         return tuple(math.floor(x * 1e7 + 0.5) for x in p)

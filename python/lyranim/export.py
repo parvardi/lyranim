@@ -468,14 +468,14 @@ def _loupe(lens, t, items, points=None):
                 if not v:
                     break
                 d, p, out = _sub(b, a), v[-1], []
-                k = _cross(d, _sub(p, a))
+                before = _cross(d, _sub(p, a))
                 for q in v:
-                    l = _cross(d, _sub(q, a))
-                    if (k < 0) != (l < 0):
-                        out.append(_mix(p, q, k / (k - l)))
-                    if l >= 0:
+                    after = _cross(d, _sub(q, a))
+                    if (before < 0) != (after < 0):
+                        out.append(_mix(p, q, before / (before - after)))
+                    if after >= 0:
                         out.append(q)
-                    p, k = q, l
+                    p, before = q, after
                 v = out
         if len(v) >= 3:
             path(v, closed=True, width=0, fill=paint, opacity=opacity, fillOpacity=fill_opacity)

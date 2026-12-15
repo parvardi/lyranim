@@ -115,7 +115,7 @@ npx playwright install chromium
 npm run dev:site
 ```
 
-`npm run build:site` produces `site/dist/` with relative asset URLs. Serve this directory over HTTP at `/` or at a nested base such as `/lyranim/`. The public site has no application server or write API. The single-file HTML exports and the [offline gallery](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-gallery-2.1.0.html) work directly from disk.
+`npm run build:site` produces `site/dist/` with relative asset URLs. Serve this directory over HTTP at `/` or at a nested base such as `/lyranim/`. The public site has no application server or write API. The single-file HTML exports and the [archived 2.1 gallery](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-gallery-2.1.0.html) work directly from disk.
 
 ```sh
 npm run build
@@ -125,4 +125,4 @@ npm run review:site -- local
 LYRANIM_SITE=https://parvardi.github.io/lyranim/ npm run check:web
 ```
 
-The local check exercises both bases. The deployed check uses the live site and its own assets. See the [audit log](../gallery/VISUAL_AUDIT_V2_1.md) for the screenshot matrix and the [release guide](RELEASE.md) for CI, Pages and package verification.
+The local check exercises both bases. The deployed check uses the live site and its own assets. See the [2.3 audit log](../gallery/VISUAL_AUDIT_V2_3.md) for the screenshot matrix and the [release guide](RELEASE.md) for CI, Pages and package verification.

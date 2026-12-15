@@ -12,14 +12,21 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import pkg from "../package.json" with { type: "json" }
+import * as L from "../dist/index.js"
+import theoremLesson from "../examples/theorem-stage.mjs"
+import { standaloneHTML } from "./standalone.mjs"
+import { reviewSources } from "./review.mjs"
 import { PACKAGE_BUDGET } from "./package-budget.mjs"
 
+// The manuscript and responsive checks still share their existing scratch path.
 const base = "output/v2.1"
-const out = resolve(base, "release")
+const candidateRoot = "output/v" + pkg.version.split(".").slice(0, 2).join(".")
+const out = resolve(candidateRoot, "release")
 const [gallery = "current", ...passes] = process.argv.slice(2)
 if (!passes.length) passes.push("current")
 for (const label of [gallery, ...passes]) assert.match(label, /^[\w-]+$/)
@@ -40,7 +47,7 @@ function asset(file, filename = basename(file)) {
   assets.push(filename)
 }
 function archive(kind, files) {
-  const folder = mkdtempSync(resolve(base, "zip-"))
+  const folder = mkdtempSync(resolve(candidateRoot, "zip-"))
   const filename = name(kind, "zip")
   try {
     const names = Object.keys(files).sort()
@@ -51,6 +58,9 @@ function archive(kind, files) {
       const dest = join(folder, key)
       mkdirSync(dirname(dest), { recursive: true })
       copyFileSync(files[key], dest)
+      // Zip stores local times. Normalize only the copies in the staging directory.
+      const epoch = new Date(2000, 0, 1)
+      utimesSync(dest, epoch, epoch)
     }
     execFileSync("zip", ["-q", "-X", filename, ...names], { cwd: folder })
     execFileSync("unzip", ["-tq", filename], { cwd: folder })
@@ -67,7 +77,36 @@ for (const file of ["lyranim-embed.global.js", "lyranim-autoload.global.js"]) {
 }
 asset("dist/reference.txt", name("reference", "txt"))
 asset("dist/" + name("gallery", "html"))
-asset(base + "/wheels/lyranim-" + pkg.version + "-py3-none-any.whl")
+const wheel = "lyranim-" + pkg.version + "-py3-none-any.whl"
+asset(join(candidateRoot, "dist-py", wheel))
+asset(candidateRoot + "/dist-py/lyranim-" + pkg.version + ".tar.gz")
+// Ship the exact, reviewed lesson as inspectable JSON, a file: player,
+// and matching stills usable in an <img> without injecting scene markup.
+const lesson = L.parseTape(theoremLesson(L))
+const demo = {}
+function example(filename, body) {
+  const path = join(candidateRoot, filename)
+  writeFileSync(path, body)
+  demo[filename] = path
+}
+example("theorem-stage.json", JSON.stringify(lesson, null, 2) + "\n")
+example("theorem-stage.html", standaloneHTML(lesson))
+for (const theme of Object.keys(L.themes)) {
+  const card = L.renderPosterSvg(lesson, { theme })
+  assert.ok(card.includes('data-time="' + lesson.duration + '" data-issues="0"'))
+  example("poster-" + theme + ".svg", card)
+}
+for (const [filename, path] of Object.entries(demo)) asset(path, "lyranim-" + filename)
+archive("examples", {
+  ...demo,
+  "lyranim.ipynb": "site/public/lyranim.ipynb",
+  "lyranim-autoload.global.js": "dist/lyranim-autoload.global.js",
+  [wheel]: join(candidateRoot, "dist-py", wheel),
+  "theorem-stage.mjs": "examples/theorem-stage.mjs",
+  "manim-lens.py": "examples/manim-lens.py",
+  "manim-measurements.mjs": "examples/manim-measurements.mjs",
+  "09-lean-calc-chain.ipynb": "examples/notebooks/09-lean-calc-chain.ipynb",
+})
 asset("site/public/lyranim.ipynb")
 
 const site = {}
@@ -108,27 +147,29 @@ for (const file of manuscript) {
 }
 archive("manuscript", book)
 
-// The shorter visual ZIP has no source tree. Keep the measurements and
-// screenshots local, and point its code links at the matching release tag.
-const audit = "VISUAL_AUDIT_V2_1.md"
-const tagged = "https://github.com/parvardi/lyranim/blob/v" + pkg.version + "/"
+// Keep the candidate review independent of remote refs. An existing tag can
+// describe different bytes from an untagged local build of the same version.
+const audit = "VISUAL_AUDIT_V2_3.md"
+const review = {}
+for (const file of reviewSources()) review["reference/" + file] = file
 const notes = readFileSync("gallery/" + audit, "utf8").replace(
   /\]\((?!https?:|#)([^) ]+)\)/g,
   (_, link) => {
-    const url = new URL(link, tagged + "gallery/")
-    assert.ok(url.href.startsWith(tagged))
-    const file = url.href.slice(tagged.length).split("#")[0]
-    assert.ok(lstatSync(file).isFile(), file)
-    return "](" + url.href + ")"
+    const url = new URL(link, "file:///reference/gallery/")
+    const file = decodeURIComponent(url.pathname.slice(1))
+    assert.ok(Object.hasOwn(review, file), file)
+    return "](" + file + url.hash + ")"
   },
 )
-writeFileSync(join(base, audit), notes)
-const review = { [audit]: join(base, audit) }
+writeFileSync(join(candidateRoot, audit), notes)
+review[audit] = join(candidateRoot, audit)
 const sheets = "gallery/renders/reviews/" + gallery + "/"
 const { summary, sheets: hashes } = read(sheets + "report.json")
 assert.equal(summary.frames, 648)
-for (const key of ["overlaps", "clipped", "broken", "contrast", "errors"])
+for (const key of ["overlaps", "clipped", "broken", "contrast", "cvdContrast", "errors"])
   assert.equal(summary[key], 0)
+for (const vision of ["deuteranopia", "protanopia"])
+  assert.ok(Number.isFinite(summary.minCvdContrast[vision]))
 assert.equal(Object.keys(hashes).length, 24)
 review["gallery/report.json"] = sheets + "report.json"
 review["gallery/embedded.json"] = "output/v2/embed.json"
@@ -173,7 +214,7 @@ for (const pass of passes) {
       for (const list of [r.overlaps, r.clipped, r.issues, r.contrast.failures])
         assert.deepEqual(list, [])
       for (const math of r.math)
-        for (const key of ["overlaps", "clipped", "broken", "contrast"])
+        for (const key of ["overlaps", "clipped", "broken", "contrast", "cvdContrast"])
           assert.deepEqual(math[key], [])
     }
   }
@@ -187,7 +228,7 @@ for (const file of ["report.json", ...[320, 375, 768, 1440].map((w) => "gallery-
   review["responsive/" + file] = base + "/responsive/" + file
 archive("visual-review", review)
 
-asset(base + "/worksheets/" + name("worksheets", "pdf"))
+asset(candidateRoot + "/worksheets/" + name("worksheets", "pdf"))
 const print = {
   "report.json": "tmp/pdfs/print-tex/report.json",
   "KaTeX-FONTS.txt": "licenses/KaTeX-FONTS.txt",
@@ -196,7 +237,7 @@ assert.equal(read(print["report.json"]).pages.length, 36)
 for (let i = 1; i <= 36; i++)
   for (const ext of ["tex", "svg"]) {
     const file = String(i).padStart(2, "0") + "." + ext
-    print[file] = base + "/worksheets/" + file
+    print[file] = candidateRoot + "/worksheets/" + file
   }
 archive("worksheets", print)
 writeFileSync(

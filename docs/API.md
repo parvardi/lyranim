@@ -15,7 +15,7 @@ The animation format remains `LyranimTapeV1`. Version 2 retains the v1 entry poi
 | Web Component, React, standalone files and video | [Embedding](EMBED.md) |
 | Preserving Lyran.AI clips, source references and authored ink | [v6 adapter](BRIDGE.md) |
 
-Press Command-K or Control-K in Studio to search the installed signatures. The npm package keeps short inline notes. [Download the full reference](https://github.com/parvardi/lyranim/releases/download/v2.1.0/lyranim-reference-2.1.0.txt) for the expanded declarations and their longer comments.
+Press Command-K or Control-K in Studio to search the installed signatures. The npm package keeps short inline notes. Run `npm run compile` and open `dist/reference.txt` for the expanded declarations and comments. The [2.3 capabilities](CAPABILITIES.md) cover the statement and poster APIs, constructive models, accessibility checks and Studio examples. See [dialect coverage](DIALECT_COVERAGE.md) for the tested Manim and TikZ subsets.
 
 The 2.1 additions are available at the root and through `lyranim/web` (fences and links), `lyranim/player` (narration), `lyranim/author` (named cues), `lyranim/tikz` (manuscripts) and `lyranim/adapters/lyran-ai-v6` (legacy word offsets). The optional `timeline` array on a v1 tape holds `{ id, time }` in seconds. The [v2.0.0 export inventory](../tests/v2-exports.json) records module contracts, including the legacy adapter paths.
 

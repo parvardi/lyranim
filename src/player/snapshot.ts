@@ -1,4 +1,4 @@
-import { type Barrier, contrast } from "../layout/index.js"
+import { type Barrier, contrast, cvdContrast } from "../layout/index.js"
 import { reserveDot, reservePath } from "../layout/kinetic.js"
 import { type XY, add, lerp, mix, hexMix } from "../math.js"
 import {
@@ -61,8 +61,12 @@ function diagramColors(tape: LyranimTapeV1, theme: Theme) {
   const { paper, ink } = themes[theme]
   for (const [key, color] of Object.entries(colors))
     if (typeof color === "string" && /^#[\da-f]{6}$/i.test(color))
-      for (let step = 1; step <= 16 && contrast(colors[key], paper) < 4.5; step++)
+      for (let step = 1; step <= 16; step++) {
+        const swatch = colors[key]
+        if (Math.min(contrast(swatch, paper), ...Object.values(cvdContrast(swatch, paper))) >= 4.5)
+          break
         colors[key] = hexMix(color, ink, step / 16)
+      }
   return (cached[theme] = colors)
 }
 

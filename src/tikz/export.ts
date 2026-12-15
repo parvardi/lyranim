@@ -119,7 +119,8 @@ export type Label = {
 /** Pure Node fallback. KaTeX parses the formulas, but a server without a
  * typesetter must estimate text metrics for docking and automatic labels. */
 export function portableFrame(
-  picture: Pick<Picture, "frame" | "macros" | "circle" | "label"> & {
+  picture: Pick<Picture, "frame" | "macros" | "label"> & {
+    circle: (p: XY, radius: number, color: Color | undefined, alpha: number, tip?: boolean) => void
     measure?: (item: TextItem, value: string, size: number) => XY
     stroke: (
       d: string,
@@ -199,7 +200,7 @@ export function portableFrame(
       g.points,
       g.closed,
     )
-    if (k < 1 && w) picture.circle(g.points.at(-1)!, Math.max(2, w * 1.25), p.color, a)
+    if (k < 1 && w) picture.circle(g.points.at(-1)!, Math.max(2, w * 1.25), p.color, a, true)
   }
   for (const item of raw) {
     const { draw, alpha, pulse, offset } = atTime(item, t)

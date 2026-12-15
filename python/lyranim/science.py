@@ -83,8 +83,8 @@ def _inverse_fifth_root(x: float) -> float:
     different orbit. ``frexp``/``ldexp`` are exact and ``+ - * /`` are
     correctly rounded by IEEE 754, so this fixed Newton iteration is
     reproducible. It agrees with ``pow`` to a few ULP, far inside what the
-    controller needs. (V8's ``Math.pow`` is a bundled fdlibm port, so the
-    TypeScript twin is already platform-independent.)
+    controller needs. The TypeScript solver uses the same seeds and the
+    same sequence of binary64 operations.
     """
     m, e = math.frexp(x)  # x = m * 2**e, 0.5 <= m < 1, exact
     q, k = divmod(e, 5)  # floor division: 0 <= k < 5

@@ -14,7 +14,10 @@ import { portableFiles } from "./portable-files.mjs"
 const engine = process.argv[2] ?? "chromium"
 const engines = { chromium, firefox, webkit }
 assert.ok(Object.hasOwn(engines, engine))
-const tar = resolve(process.argv[3] ?? "output/v2/release", "lyranim-" + pkg.version + ".tgz")
+const tar = resolve(
+  process.argv[3] ?? "output/v" + pkg.version.split(".").slice(0, 2).join(".") + "/release",
+  "lyranim-" + pkg.version + ".tgz",
+)
 const script = readFileSync(process.argv[4] ?? "dist/lyranim-embed.global.js", "utf8")
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex")
 const { files, hashes, catalogues } = portableFiles()
@@ -35,6 +38,7 @@ const totals = {
   clipped: 0,
   broken: 0,
   contrast: 0,
+  cvdContrast: 0,
 }
 const tmp = mkdtempSync(join(tmpdir(), "lyranim-bridge-"))
 let browser
@@ -109,6 +113,7 @@ try {
               clipped: 0,
               broken: 0,
               contrast: 0,
+              cvdContrast: 0,
             }
             try {
               el.theme = theme
@@ -123,7 +128,7 @@ try {
               ].sort((a, b) => a - b)
               const inspect = () => {
                 const a = p.audit()
-                for (const k of ["overlaps", "clipped", "broken", "contrast"])
+                for (const k of ["overlaps", "clipped", "broken", "contrast", "cvdContrast"])
                   counts[k] += a[k].length
                 if (p.root.querySelector("[data-broken]")) throw Error("Invalid math")
                 return a.boxes
@@ -202,11 +207,13 @@ try {
             engine + " chapter " + totals.chapters + " " + theme + ": " + e.message.split("\n")[0],
           )
         })
-      for (const kind of ["overlaps", "clipped", "broken", "contrast"])
+      for (const kind of ["overlaps", "clipped", "broken", "contrast", "cvdContrast"])
         if (counts[kind]) failures.push([totals.chapters, theme, kind, counts[kind]])
       totals.loads++
       for (const k of Object.keys(counts)) totals[k] += counts[k]
     }
+    if (totals.chapters % 200 === 0)
+      console.log(engine, totals.chapters + "/" + files.length, failures.length, "issues")
   }
   console.log(browser.version(), totals)
   assert.deepEqual(failures, [])

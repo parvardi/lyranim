@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>Lyranim 2 · Visual review</title>
+    <title>Lyranim 2.3 · Visual review</title>
     <style>
       * {
         box-sizing: border-box;
@@ -615,11 +615,11 @@
           </g>
           <circle r="4.5" fill="#ffcd7c" />
         </svg>
-        <div>Lyranim <b>2</b></div>
+        <div>Lyranim <b>2.3</b></div>
         <span>Visual review</span>
       </div>
       <nav>
-        <a href="gallery/VISUAL_AUDIT_V2.md" class="out" target="_blank">Review notes</a
+        <a href="gallery/VISUAL_AUDIT_V2_3.md" class="out" target="_blank">Review notes</a
         ><a href="telemetry.json" target="_blank" class="out long">Frame data</a>
       </nav>
     </header>
@@ -768,7 +768,7 @@
         return studies[study].title + ", " + names[theme] + ", " + percent + "%"
       }
       function statistics(el, which) {
-        const [, labels, ratio, flags] = datum(which)
+        const [, labels, ratio, flags, deuteranopia, protanopia] = datum(which)
         const item = (caption, value, cls) => {
           const span = node("span")
           span.append(node("b", value, cls), " " + caption)
@@ -777,6 +777,12 @@
         el.replaceChildren(
           item("labels", labels),
           item("contrast", ratio.toFixed(2) + "∶1"),
+          ...(deuteranopia == null
+            ? []
+            : [
+                item("deuteranopia", deuteranopia.toFixed(2) + "∶1"),
+                item("protanopia", protanopia.toFixed(2) + "∶1"),
+              ]),
           item(flags === 1 ? "issue" : "issues", flags, flags ? "flag" : "ok"),
         )
       }

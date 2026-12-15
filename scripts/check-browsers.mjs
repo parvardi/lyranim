@@ -52,6 +52,16 @@ try {
     true,
     JSON.stringify(errors),
   )
+  // Check the actual JS engine on a sensitive trajectory. Hash big-endian
+  // binary64 values in the same order as Python's bit-exact RK45 test.
+  const orbit = await p.evaluate(() => {
+    const r = Lyranim.rk45Trajectory(Lyranim.lorenz, [1, 1, 1], 40)
+    return r.times.flatMap((t, i) => [t, ...r.states[i]]).concat(r.sample(2400).flat())
+  })
+  const data = Buffer.alloc(orbit.length * 8)
+  orbit.forEach((v, i) => data.writeDoubleBE(v, i * 8))
+  assert.equal(sha(data), "4608c5e2a0244e6d79dd891425c8ebfad73089ad54771d1ad27d76b35418a538")
+  console.log(engine, "Lorenz steps and interpolants match Python")
   for (const { id, title, themes } of references) {
     const json = await readFile("gallery/renders/" + id + "/tape.json", "utf8")
     const info = await p.evaluate(async (json) => {
@@ -239,8 +249,8 @@ try {
     const el = document.querySelector("lyranim-player")
     const read = async () => {
       const p = await el.ready
-      const { broken, overlaps, clipped, contrast } = p.audit()
-      return [p.tape.title, p.time, broken, overlaps, clipped, contrast]
+      const { broken, overlaps, clipped, contrast, cvdContrast } = p.audit()
+      return [p.tape.title, p.time, broken, overlaps, clipped, contrast, cvdContrast]
     }
     const inline = await read()
     tape.title = "Blob"
@@ -254,8 +264,8 @@ try {
   }, tape)
   console.log(sources)
   assert.deepEqual(sources, [
-    ["Solve", 3.5, [], [], [], []],
-    ["Blob", 3.5, [], [], [], []],
+    ["Solve", 3.5, [], [], [], [], []],
+    ["Blob", 3.5, [], [], [], [], []],
   ])
   console.log(summary)
   await writeFile(

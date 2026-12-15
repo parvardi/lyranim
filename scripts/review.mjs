@@ -36,55 +36,49 @@ export function filmData(record, playback) {
   })
   return { delta, centers, scores, theme: playback.theme }
 }
-export function reviewIndex(root, passes, films = []) {
-  assert.ok(passes.length && passes.every((p) => /^[\w-]+$/.test(p)))
-  const revisions = passes.map((p) =>
-    JSON.parse(readFileSync(join(root, "reviews", p, "report.json"), "utf8")),
-  )
-  const release = revisions.at(-1)
-  assert.equal(release.reports.length, 36)
-  const ids = new Map()
-  const series = revisions.map(({ reports, summary }, index) => {
-    assert.equal(reports.length, 36)
-    assert.equal(summary.frames, 648)
-    const frames = reports.flatMap(({ id, themes }, i) => {
-      assert.equal(id, String(i + 1).padStart(2, "0"))
-      return colors.flatMap((theme) => {
-        assert.deepEqual(
-          themes[theme].map((f) => Math.round(100 * f.at)),
-          checkpoints,
-        )
-        return themes[theme].map((f) => {
-          assert.match(f.sha256, /^[\da-f]{64}$/)
-          if (!ids.has(f.sha256)) ids.set(f.sha256, ids.size)
-          const flags = f.overlaps.length + f.clipped.length + f.broken.length + f.contrast.length
-          return [ids.get(f.sha256), f.boxes.length, f.minContrast, flags]
-        })
-      })
-    })
-    return { pass: passes[index], frames, summary }
-  })
-  const records = {
-    series,
-    checkpoints,
-    colors,
-    studies: release.reports.map(({ id, title, themes }, i) => ({
-      id,
-      film: films[i],
-      title,
-      boxes: colors.flatMap((theme) => themes[theme].map((f) => f.boxes)),
-    })),
-  }
-  const template = readFileSync(new URL("./review.html", import.meta.url), "utf8")
-  const marker = '"__RECORDS__"'
-  assert.equal(template.split(marker).length, 2)
-  const html = template.replace(marker, () => JSON.stringify(records).replaceAll("<", "\\u003c"))
-  const files = ["index.html"]
-  writeFileSync(join(root, "index.html"), html)
-  // Preserve relative links in the audit notes inside the archive.
-  for (const file of [
+// The full offline review and the shorter visual ZIP use the same allowlist.
+export function reviewSources() {
+  return [
     "gallery/VISUAL_AUDIT_V2.md",
     "gallery/VISUAL_AUDIT_V2_1.md",
+    "gallery/VISUAL_AUDIT_V2_3.md",
+    "docs/API.md",
+    "docs/CAPABILITIES.md",
+    "docs/DIALECT_COVERAGE.md",
+    "docs/PROOF.md",
+    "docs/SCIENCE.md",
+    "docs/cookbook/manim-migration.md",
+    "examples/theorem-stage.mjs",
+    "examples/manim-measurements.mjs",
+    "examples/manim-lens.py",
+    "examples/notebooks/09-lean-calc-chain.ipynb",
+    "examples/perovskite.cif",
+    "examples/water.pdb",
+    "python/lyranim/_manim.py",
+    "scripts/audit-coverage.mjs",
+    "scripts/coverage-manim.py",
+    "scripts/check-templates.mjs",
+    "scripts/check-workerd.mjs",
+    "scripts/check-wheel-wasm.mjs",
+    "scripts/check-sdk-pair.py",
+    "scripts/check-starter.py",
+    "scripts/check-starter.mjs",
+    "scripts/check-tikz-v22.mjs",
+    "scripts/check-tikz-v23.mjs",
+    "scripts/pgf-probe.mjs",
+    "src/models.ts",
+    "src/showcase/index.ts",
+    "src/tape.ts",
+    "tests/v2-exports.json",
+    "tests/coverage-tex.json",
+    "tests/tikz-v23/fixtures.mjs",
+    ...["tests/tikz-v22", "tests/tikz-v23"].flatMap((dir) => [
+      dir + "/native.json",
+      ...readdirSync(dir, { withFileTypes: true })
+        .filter((f) => f.isFile() && /^\d\d-[\w-]+\.tex$/.test(f.name))
+        .map((f) => dir + "/" + f.name)
+        .sort(),
+    ]),
     "docs/WEB_STUDIO.md",
     "examples/manuscript.tex",
     "python/README.md",
@@ -143,7 +137,68 @@ export function reviewIndex(root, passes, films = []) {
     "tests/portable-paint.test.mjs",
     "tests/proof.test.mjs",
     "tests/arrows.test.mjs",
-  ]) {
+  ]
+}
+export function reviewIndex(root, passes, films = []) {
+  assert.ok(passes.length && passes.every((p) => /^[\w-]+$/.test(p)))
+  const revisions = passes.map((p) =>
+    JSON.parse(readFileSync(join(root, "reviews", p, "report.json"), "utf8")),
+  )
+  const release = revisions.at(-1)
+  assert.equal(release.reports.length, 36)
+  const ids = new Map()
+  const series = revisions.map(({ reports, summary }, index) => {
+    assert.equal(reports.length, 36)
+    assert.equal(summary.frames, 648)
+    const frames = reports.flatMap(({ id, themes }, i) => {
+      assert.equal(id, String(i + 1).padStart(2, "0"))
+      return colors.flatMap((theme) => {
+        assert.deepEqual(
+          themes[theme].map((f) => Math.round(100 * f.at)),
+          checkpoints,
+        )
+        return themes[theme].map((f) => {
+          assert.match(f.sha256, /^[\da-f]{64}$/)
+          if (!ids.has(f.sha256)) ids.set(f.sha256, ids.size)
+          const flags =
+            f.overlaps.length +
+            f.clipped.length +
+            f.broken.length +
+            f.contrast.length +
+            (f.cvdContrast?.length ?? 0)
+          // Earlier passes have no simulated ratios. Store numbers so frame comparisons stay scalar.
+          return [
+            ids.get(f.sha256),
+            f.boxes.length,
+            f.minContrast,
+            flags,
+            f.minCvdContrast?.deuteranopia,
+            f.minCvdContrast?.protanopia,
+          ]
+        })
+      })
+    })
+    return { pass: passes[index], frames, summary }
+  })
+  const records = {
+    series,
+    checkpoints,
+    colors,
+    studies: release.reports.map(({ id, title, themes }, i) => ({
+      id,
+      film: films[i],
+      title,
+      boxes: colors.flatMap((theme) => themes[theme].map((f) => f.boxes)),
+    })),
+  }
+  const template = readFileSync(new URL("./review.html", import.meta.url), "utf8")
+  const marker = '"__RECORDS__"'
+  assert.equal(template.split(marker).length, 2)
+  const html = template.replace(marker, () => JSON.stringify(records).replaceAll("<", "\\u003c"))
+  const files = ["index.html"]
+  writeFileSync(join(root, "index.html"), html)
+  // Preserve relative links in the audit notes inside the archive.
+  for (const file of reviewSources()) {
     const dest = join(root, file)
     mkdirSync(dirname(dest), { recursive: true })
     copyFileSync(file, dest)
@@ -161,7 +216,7 @@ export function reviewIndex(root, passes, films = []) {
   }
   return files
 }
-if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const names = process.argv.slice(2)
   const files = reviewIndex("gallery/renders", names.length ? names : ["current"])
   console.log("gallery/renders/index.html and", files.length - 1, "supporting files")

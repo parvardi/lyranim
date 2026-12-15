@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test"
 import assert from "node:assert/strict"
 import { browserSession } from "../scripts/browser.mjs"
-import { fromLyranV6, portableTikz, themes, contrast, toTikzTex } from "lyranim"
+import { fromLyranV6, portableTikz, themes, contrast, cvdContrast, toTikzTex } from "lyranim"
 
 function chapter(color, literal = false) {
   const token = literal ? color : "series"
@@ -41,6 +41,8 @@ const cases = [
   ["#104364", "#65869d", "#104364"],
   ["#fffffe", "#fffffe", "#6e6f75"],
   ["#48cdc2", "#48cdc2", "#307372"],
+  ["#00ffff", "#00ffff", "#0e6f75"],
+  ["#008000", "#2e962f", "#017a02"],
 ]
 for (const [color, onDark, onLight] of cases)
   test(
@@ -56,6 +58,8 @@ for (const [color, onDark, onLight] of cases)
         [dark, onDark],
       ]) {
         assert.ok(contrast(expected, themes[theme].paper) >= 4.5)
+        for (const ratio of Object.values(cvdContrast(expected, themes[theme].paper)))
+          assert.ok(ratio >= 4.5)
         const doc = toTikzTex(tape, 2000, { theme }).toLowerCase()
         assert.ok(doc.includes("{" + expected.slice(1) + "}"), theme + " uses " + expected)
         if (color !== expected) assert.ok(!doc.includes("{" + color.slice(1) + "}"))
@@ -93,7 +97,7 @@ test("v6 • changing theme updates the live stroke, fill and label together wit
           .join("")
       const code = await L.toTikzTexMeasured(p.tape, 2250, { theme })
       samples.push({
-        issues: [...a.broken, ...a.overlaps, ...a.clipped, ...a.contrast],
+        issues: [...a.broken, ...a.overlaps, ...a.clipped, ...a.contrast, ...a.cvdContrast],
         label: ink(p.root.querySelector(".ly-type .katex")),
         paths: [...p.root.querySelectorAll(".ly-frame svg path")].map((el) => [
           el.getAttribute("stroke"),
@@ -115,6 +119,27 @@ test("v6 • changing theme updates the live stroke, fill and label together wit
     assert.equal(r.saved, "#ffb740")
   }
   assert.deepEqual(rows[0], rows[2])
+})
+test("v6 • adapt only named swatches when simulated contrast alone fails", async () => {
+  const color = "#2073ae"
+  const { paper } = themes[light]
+  assert.ok(contrast(color, paper) > 4.5)
+  assert.ok(cvdContrast(color, paper).protanopia < 4.5)
+  for (const literal of [false, true]) {
+    const report = await session.page.evaluate(
+      async (raw) => {
+        await load(raw, { mode: "classroom", theme: "warm-monograph" })
+        return at(0.75)
+      },
+      chapter(color, literal),
+    )
+    assert.deepEqual(report.contrast, [])
+    assert.deepEqual(
+      report.cvdContrast.map((c) => c.vision),
+      literal ? ["protanopia"] : [],
+    )
+    if (!literal) assert.ok(report.minCvdContrast.protanopia >= 4.5)
+  }
 })
 test("v6 • explicit low-contrast literals stay exact and the audit still flags them", async () => {
   const raw = chapter("#ffb740", true)

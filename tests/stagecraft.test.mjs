@@ -130,6 +130,22 @@ test("Poster • ranks clean visual peaks, escapes prose and rejects unsafe TeX 
   )
 })
 
+test("Poster • a drawing tip does not outweigh the complete area or proof", () => {
+  const area = L.fromTikz(cls.find((q) => q.id === "plots-band").source)
+  const numberTheory = L.parseTape(cls.find((q) => q.id === "theorem").source)
+  for (const theme of Object.keys(L.themes)) {
+    const result = L.renderPosterSvg(area, { theme })
+    assert.match(result, /fill-opacity="0\.18"/)
+    assert.equal(result, L.renderPosterSvg(area, { theme, time: area.duration }))
+    // The leading point still renders and participates in collisions on an explicit seek.
+    assert.match(L.renderPosterSvg(area, { theme, time: 3.5 }), /<circle/)
+    assert.match(L.renderPosterSvg(numberTheory, { theme }), /Q\.E\.D\./)
+  }
+  const bars = L.renderPosterSvg(tape([L.tex("\\overline{AB}+\\bar{x}+\\underline{x}")]))
+  assert.doesNotMatch(bars, /[ˉ‾]/)
+  assert.equal(bars.match(/<rect y=/g).length, 3)
+})
+
 test("Poster • 36 gallery studies, two themes, deterministic samples and stable complete proof", () => {
   for (const t of [proof, ...showcase]) {
     for (const theme of ["obsidian-cinema", "warm-monograph"]) {
