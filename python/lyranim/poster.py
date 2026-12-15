@@ -15,7 +15,7 @@ from typing import Any, Mapping, Optional
 
 from . import geometry as g
 from ._engine import run_cli as _engine
-from .export import _prefix, _progress, _r, _redraw_frame, _state
+from .export import _focus, _loupe, _prefix, _progress, _r, _redraw_frame, _state
 from .models import constructive_frame
 from .validate import THEMES, validate_tape, _num, _point
 
@@ -117,7 +117,7 @@ def _lum(c):
 
 def _items(block, t, state):
     for p in block["items"]:
-        if any(e["kind"] in ("morph", "cancel") for e in p.get("effects", [])):
+        if any(e["kind"] == "cancel" or e["kind"] == "morph" and not e.get("pointwise") for e in p.get("effects", [])):
             raise ValueError("Use cli='lyranim' for path morphs or cancellations")
         kind = p["kind"]
         if kind == "model":
@@ -169,7 +169,10 @@ def _frame(block, t, theme, state):
 
     body, ink, labels, fixed, auto = [], [], [], [], []
     score, issues = 0.0, 0
-    for item in _items(block, t, state):
+    items = list(_items(block, t, state))
+    items.extend(_loupe(block.get("loupe"), t, items, state.get("points")))
+    for item in items:
+        item = _focus(item, theme, t)
         kind, st = item["kind"], _state(item, t)
         if item.get("fixedInFrame") and block.get("focus"):
 

@@ -9,9 +9,33 @@ package has no dependencies and never executes the code it translates.
 from . import geometry, manim, models, plot, proof, science
 from .export import standalone_html, to_tikz, typescript_module
 from .narration import parse_webvtt, to_webvtt, word_offsets
+from .manim import (
+    MovingCameraScene,
+    ZoomedScene,
+    LinearTransformationScene,
+    ValueTracker,
+    DecimalNumber,
+    always_redraw,
+    add_updater,
+    Union,
+    Intersection,
+    Difference,
+    Exclusion,
+    BraceBetweenPoints,
+    BarChart,
+    Code,
+)
 from .plot import Axes
 from .poster import audit, render_poster_svg, renderPosterSvg
-from .proof import CalcChainBoard, CaseSplitTree, InductionTree, ProblemStatement, ProofGoalCard, TheoremStage, lean_anchor
+from .proof import (
+    CalcChainBoard,
+    CaseSplitTree,
+    InductionTree,
+    ProblemStatement,
+    ProofGoalCard,
+    TheoremStage,
+    lean_anchor,
+)
 from .scene import Scene, from_manim
 from .share import decode_scene, encode_scene, studio_url
 from .tikz import compile_tikz, from_tikz
@@ -19,6 +43,20 @@ from .validate import TapeError, is_valid_tape, validate_tape
 
 __version__ = "2.3.0"
 __all__ = [
+    "MovingCameraScene",
+    "ZoomedScene",
+    "LinearTransformationScene",
+    "ValueTracker",
+    "DecimalNumber",
+    "always_redraw",
+    "add_updater",
+    "Union",
+    "Intersection",
+    "Difference",
+    "Exclusion",
+    "BraceBetweenPoints",
+    "BarChart",
+    "Code",
     "Axes",
     "audit",
     "render_poster_svg",

@@ -5,6 +5,7 @@ import {
   type Primitive,
   type Theme,
   themes,
+  resolve,
   type TextItem,
   type LyranimTapeV1,
   type Block,
@@ -18,6 +19,7 @@ import {
   path,
 } from "../tape.js"
 import { type Dock, dockPath, arrowGeometry } from "../geometry/ink.js"
+import { magnify } from "../geometry/lens.js"
 import { measured } from "../geometry/arc-length.js"
 import { type State, expandModel } from "../models.js"
 import { portableTikz } from "../adapters/lyran-ai-v6.js"
@@ -96,6 +98,60 @@ export function rawItems(
     } else raw.push(item)
     if (indices) for (let j = start; j < raw.length; j++) indices.push(i)
   })
+  // A line of code also changes colour while it is indicated. Use the
+  // shared raw frame so portable exports show the same active line.
+  raw.forEach((p, i) => {
+    if (p.kind === "text" && p.family === "mono") {
+      const { pulse } = atTime(p, t)
+      if (pulse > 0)
+        raw[i] = {
+          ...p,
+          color: hexMix(
+            resolve(theme, p.color),
+            themes[theme].amber,
+            Math.min(1, 3 * pulse),
+          ) as `#${string}`,
+        }
+    }
+  })
+  const lens = block.loupe
+  if (lens && t >= lens.start) {
+    let { center, zoom } = lens
+    for (const cue of lens.track ?? [])
+      if (t >= cue.start) {
+        const k = progress(t, cue)
+        center = mix(center, cue.center, k)
+        zoom = lerp(zoom, cue.zoom, k)
+      }
+    const ink: Primitive[] = []
+    for (const p of raw) {
+      const { draw, offset, alpha } = atTime(p, t)
+      if (draw <= 0 || alpha <= 0) continue
+      if (p.kind === "path")
+        for (const q of pathsAt(p, t))
+          ink.push({ ...q, ...drawnPath(q, draw, offset), opacity: alpha })
+      if (p.kind === "dot")
+        ink.push({
+          ...p,
+          effects: undefined,
+          opacity: alpha,
+          radius: (p.radius ?? 5) * draw,
+          at: (!p.constrained && p.id && state.points[p.id]) || add(p.at, offset),
+        })
+    }
+    magnify(
+      ink,
+      center,
+      lens.at,
+      lens.radius,
+      zoom,
+      (p) => {
+        raw.push(p)
+        indices?.push(-1)
+      },
+      true,
+    )
+  }
   if (cinema && block.focus?.length) {
     const { x, y, zoom } = cameraAt(block, t)
     const point = ([a, b]: XY): XY => [(a - x) / zoom, (b - y) / zoom]

@@ -104,7 +104,11 @@ From source, `npm run worksheets` builds a 36-page A4 landscape PDF plus 36 TeX 
 
 ## ManimCE import
 
-Use `lyranim from-manim input.py --scene MyScene -o tape.json`. A single `Scene` subclass needs no selector. The Python 3.9+ AST reader recognizes assignments, numeric constants, literal vectors, basic vector arithmetic, named directions and colours, `MathTex, Tex, Text, Dot, Line, Arrow, Polygon, Circle, Square`, `.move_to`, `.shift`, `.set_color`, `self.add`, `self.play` and `self.wait`. Animation calls include `Write, Create, FadeIn, FadeOut, Indicate, TransformMatchingTex` and `.animate.move_to` or `.animate.shift`. One Manim unit maps to 67.5 logical pixels. This is a constrained importer. Complex groups, arbitrary functions, updater code, loops and renderer-specific effects require porting. The importer never imports or runs the submitted Python module.
+Use `lyranim from-manim input.py --scene MyScene -o tape.json`. A single `Scene` subclass needs no selector. The Python 3.9+ AST reader recognizes assignments, numeric constants, literal vectors, basic vector arithmetic, named directions and colours, `MathTex, Tex, Text, Dot, Line, Arrow, Polygon, Circle, Square`, `.move_to`, `.shift`, `.set_color`, `self.add`, `self.play` and `self.wait`. Animation calls include `Write, Create, FadeIn, FadeOut, Indicate, TransformMatchingTex` and `.animate.move_to` or `.animate.shift`. One Manim unit maps to 67.5 logical pixels. The reader supports bounded loops, groups and tracker-driven sampling. See the [tested dialect catalogue](DIALECT_COVERAGE.md) and [camera, shape and updater examples](cookbook/manim-migration.md#scenes-and-live-objects). Callbacks that depend on frame deltas, external files or renderer state require porting. The importer never imports or runs the submitted Python module.
+
+### Manim-style authoring
+
+Use the `lyranim/manim` entry or Python’s `lyranim.manim`. These builders take logical pixel positions directly. A `LinearTransformationScene` uses y-up 2×2 matrices about the block centre. `ZoomedScene` expands a circular inset into portable path and dot primitives on each seek. A block may have one inset and an independent main camera. `MovingCameraScene` supports `add`, `play`, `focus`, `saveState`, `restore`, `wait` and `toTape`. Python uses `save_state` and `to_dict`.
 
 ## Package entries
 

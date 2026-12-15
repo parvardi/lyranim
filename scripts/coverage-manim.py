@@ -63,18 +63,17 @@ check(
 check(
     "Inset camera",
     "ZoomedScene",
-    "self.activate_zooming()",
-    "E-unsupported-call",
+    "self.add(Dot())\nself.activate_zooming()\nself.play(self.zoomed_camera.frame.animate.shift(UP))",
+    lambda b, i, e: b["loupe"]["track"][0]["center"] == [480, 202.5],
     "ZoomedScene",
-    "diagnostic",
 )
 check(
     "Linear scene",
     "LinearTransformationScene",
-    "self.apply_matrix([[1,1],[0,1]])",
-    "E-unsupported-call",
+    "self.add_vector(UP, animate=False)\nself.apply_matrix([[1,1],[0,1]])",
+    lambda b, i, e: i[0]["effects"][-1]["pointwise"]
+    and i[0]["effects"][-1]["to"][0]["points"][-1] == [547.5, 202.5],
     "LinearTransformationScene",
-    "diagnostic",
 )
 for name in sorted(m.UNSUPPORTED_BASES):
     check(
@@ -164,7 +163,7 @@ check(
     "Numbers",
     "Integer ChangeDecimalToValue",
     "n=Integer(1)\nself.add(n)\nself.play(ChangeDecimalToValue(n,3))",
-    lambda b, i, e: "match" in e,
+    lambda b, i, e: len(i) == 1 and [f[0]["value"] for f in i[0]["frames"][::12]] == ["1","2","3"],
     status="mapped",
 )
 check(
@@ -177,9 +176,9 @@ check(
 check(
     "Updaters",
     "add_updater",
-    "Dot().add_updater(lambda d:d.move_to(LEFT))",
-    "E-updater",
-    status="diagnostic",
+    "v=ValueTracker(0)\nd=Dot().add_updater(lambda p:p.move_to(v.get_value()*RIGHT))\nself.add(d)\nself.play(v.animate.increment_value(2))",
+    lambda b, i, e: i[0]["frames"][-1][0]["at"] == [615, 270],
+    status="mapped",
 )
 for name in (
     "ApplyFunction",
@@ -203,22 +202,37 @@ check(
     status="timing",
     duration=2,
 )
-for name in (
-    "Union",
-    "Difference",
-    "Intersection",
-    "Exclusion",
-    "BraceBetweenPoints",
-    "BarChart",
-    "Code",
+for name, parts in (
+    ("Union", 1),
+    ("Difference", 1),
+    ("Intersection", 1),
+    ("Exclusion", 2),
 ):
     check(
-        "Specialized objects",
+        "Polygon regions",
         name,
-        f"self.add({name}(Square(),Circle()))",
-        "E-undefined-name",
-        status="diagnostic",
+        f"self.add({name}(Square(),Square().shift(RIGHT)))",
+        lambda b, i, e: len(i) == parts and all(p["closed"] for p in i),
     )
+check(
+    "Measurements",
+    "BraceBetweenPoints",
+    "self.add(BraceBetweenPoints(LEFT,UP))",
+    lambda b, i, e: len(i[0]["points"]) == 7,
+)
+check(
+    "Signed bars",
+    "BarChart",
+    "self.add(BarChart([-1,2]))",
+    lambda b, i, e: i[1]["points"][1][1] > i[0]["points"][0][1] > i[2]["points"][1][1],
+)
+check(
+    "Line focus",
+    "Code",
+    "c=Code(code_string='a=1\\nb=a+2')\nself.add(c)\nself.play(Indicate(c.code_lines[1]))",
+    lambda b, i, e: i[1]["effects"][-1]["kind"] == "indicate"
+    and i[1]["value"] == "b=a+2",
+)
 
 # Enumerate the remaining registered constructors separately from motion probes.
 # A new animation must be classified explicitly.

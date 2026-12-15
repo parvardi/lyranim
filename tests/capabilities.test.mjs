@@ -193,6 +193,33 @@ test("capabilities • Studio templates follow the showcase and its domains", as
 test("capabilities • advertised call signatures and aliases hold for the real functions", () => {
   assert.equal(C.package, "lyranim")
   const samples = {
+    Region: [
+      [
+        [0, 0],
+        [8, 0],
+        [0, 8],
+      ],
+      [
+        [2, 2],
+        [10, 2],
+        [2, 10],
+      ],
+    ],
+    BooleanStyle: [{ fill: "cyan" }],
+    BarOptions: [{}],
+    DecimalOptions: [{}],
+    CodeOptions: [{}],
+    BraceOptions: [{}],
+    "Array<number>": [[1, 2, 3]],
+    Primitive: [L.dotAt([0, 0])],
+    ValueTracker: [new L.ValueTracker(0)],
+    Draw: [(x) => L.DecimalNumber(x)],
+    Update: [
+      (p, x) => {
+        p.at[0] = x
+      },
+    ],
+    RedrawOptions: [{}],
     LyranimTapeV1: [L.fromTikz("\\draw (0,0)--(2,1);")],
     PosterOptions: [{ samples: 3 }],
     string: ["\\draw (1,0)--(0,1);"],
@@ -211,6 +238,16 @@ test("capabilities • advertised call signatures and aliases hold for the real 
   }
   const finite = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)
   const is = {
+    ...Object.fromEntries(
+      ["MovingCameraScene", "ZoomedScene", "LinearTransformationScene", "ValueTracker"].map(
+        (name) => [name, (v) => v instanceof L[name]],
+      ),
+    ),
+    "Array<Path>": (v) => v.length > 0 && v.every((p) => p.kind === "path" && p.closed),
+    "Array<TextItem>": (v) => v.length > 0 && v.every((p) => p.kind === "text"),
+    Path: (v) => v.kind === "path" && v.points.length > 1,
+    TextItem: (v) => v.kind === "tex" && finite(v.at),
+    Animation: (v) => v.actions.length > 0 && Number.isFinite(v.duration),
     "Array<Primitive>": (v) => Array.isArray(v) && v.length > 0 && v.every((p) => p.kind),
     string: (v) => typeof v === "string" && v.startsWith("<svg"),
     TikzDrawing: (v) => v.items?.length && finite(v.origin),
@@ -224,7 +261,7 @@ test("capabilities • advertised call signatures and aliases hold for the real 
   for (const e of categories) {
     for (const [name, sig] of Object.entries(e.signatures ?? {})) {
       assert.ok(e.exports.includes(name), e.id + " signs a foreign export " + name)
-      const m = /^\((.*)\) => ([A-Za-z<> |]+)$/.exec(sig)
+      const m = /^(?:new )?\((.*)\) => ([A-Za-z<> |]+)$/.exec(sig)
       assert.ok(m, sig)
       const params = m[1].split(", ").map((p) => p.split(": ")[1])
       const fn = modules[e.module][name]
@@ -237,7 +274,7 @@ test("capabilities • advertised call signatures and aliases hold for the real 
         used[type] = (used[type] ?? -1) + 1
         return samples[type][used[type] % samples[type].length]
       })
-      const result = fn(...args)
+      const result = sig.startsWith("new ") ? new fn(...args) : fn(...args)
       const types = m[2].split(" | ")
       for (const t of types) assert.ok(is[t], name + " returns unknown type " + t)
       assert.ok(

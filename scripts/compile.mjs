@@ -1,7 +1,8 @@
 import { build, transform } from "esbuild"
 import { minify } from "terser"
+import { define as engineBindings, shareLiterals } from "./share-literals.mjs"
 import { declarations } from "./declarations.mjs"
-import { brotliCompressSync } from "node:zlib"
+import { encode } from "./text-resource.mjs"
 import { chmod, readFile, writeFile, copyFile } from "node:fs/promises"
 import { globSync } from "node:fs"
 import { spawnSync } from "node:child_process"
@@ -38,19 +39,22 @@ const config = {
   define: { __LYRANIM_VERSION__: JSON.stringify(meta.version) },
 }
 async function esm(entry, output, options) {
+  const runtime = entry === "src/index.ts"
   const { outputFiles } = await build({
     ...config,
     ...options,
+    ...(runtime ? { define: { ...config.define, ...engineBindings } } : {}),
     entryPoints: [entry],
     charset: "utf8",
     minify: false,
     minifySyntax: true,
     write: false,
   })
-  const { code } = await minify(outputFiles[0].text, {
+  const input = outputFiles[0].text
+  const { code } = await minify(runtime ? shareLiterals(input) : input, {
     module: true,
     ecma: 2022,
-    compress: { passes: 3 },
+    compress: { passes: 3, reduce_vars: !runtime },
     format: { comments: false },
   })
   await writeFile(output, code + "\n")
@@ -61,7 +65,7 @@ async function esm(entry, output, options) {
 async function cli() {
   const pages = {}
   // Package just the five public resources. The markup and its style rules
-  // share selectors, so keep them together in the Brotli input.
+  // share selectors, so keep them together in the same resource.
   for (const name of ["index.html", "studio.css", "app.js", "worker.js", "sandbox.html"]) {
     const file = "scripts/studio/" + name
     let body = await readFile(file, "utf8")
@@ -91,7 +95,9 @@ async function cli() {
       ).code
     pages[file.replace("scripts/", "./")] = body
   }
-  await writeFile("dist/studio.br", brotliCompressSync(JSON.stringify(pages)))
+  const studio = Buffer.from(JSON.stringify(pages))
+  await writeFile("dist/studio.json", studio)
+  await writeFile("dist/studio.bin", encode(studio))
   await esm("scripts/lyranim.mjs", "dist/cli.js", {
     platform: "node",
     target: "node22",
@@ -109,7 +115,7 @@ async function cli() {
   )
   if (strip.status !== 0)
     throw Error("Cannot compact dist/manim.py: " + (strip.stderr || strip.error?.message))
-  await writeFile("dist/manim.py.br", brotliCompressSync(await readFile("dist/manim.py")))
+  await writeFile("dist/manim.py.bin", encode(await readFile("dist/manim.py")))
 }
 // Use a single JSON payload. With the templates it exceeds gzip's 32 KiB
 // history, so duplicating it in the ESM facade would ship two full copies.

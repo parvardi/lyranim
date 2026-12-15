@@ -68,7 +68,7 @@ export type Effect = Timing &
   (
     | { kind: "write" | "create" | "indicate" | "fade" }
     | { kind: "along"; route: PathGeometry }
-    | { kind: "morph"; to: PathGeometry[] }
+    | { kind: "morph"; to: PathGeometry[]; pointwise?: boolean }
     | { kind: "move"; to: XY; pathArc?: number; scale?: number }
     | {
         kind: "match"
@@ -171,13 +171,21 @@ export type Slider = {
 export type Stroke = LegacyStroke
 /** A named scene time, in seconds. Independent of legacy chapter cues. */
 export type TimelineCue = { id: string; time: number }
+type CameraPose = { center: XY; zoom: number }
+export type Loupe = CameraPose & {
+  at: XY
+  radius: number
+  start: number
+  track?: (Timing & CameraPose)[]
+}
 export type Block = {
   id: string
   start: number
   height: number
   items: Item[]
   title?: string
-  focus?: (Timing & { center: XY; zoom: number })[]
+  focus?: (Timing & CameraPose)[]
+  loupe?: Loupe
   lines?: { start: number; end: number }
 }
 export type LyranimTapeV1 = {
@@ -289,6 +297,22 @@ export function pathsAt(item: Path, t: number): Path[] {
   for (const e of item.effects ?? []) {
     if (e.kind !== "morph" || t < e.start) continue
     const k = clamp(progress(t, e))
+    // Matrix animation preserves the correspondence of the supplied vertices,
+    // including reflections and singular intermediate maps.
+    if (k < 1 && e.pointwise) {
+      const p = source[0],
+        target = e.to[0]
+      if (source.length !== 1 || p.points.length !== target.points.length)
+        throw Error("Incompatible linear map")
+      return [
+        {
+          ...item,
+          closed: p.closed,
+          cubics: undefined,
+          points: p.points.map((q, i) => mix(q, target.points[i], k)),
+        },
+      ]
+    }
     if (k < 1)
       return morphAt(key, e, source, e.to, k).map((g) => ({
         ...item,
@@ -831,6 +855,7 @@ function validate(item: Item, nested = false) {
       throw Error("Invalid redraw track")
     for (const frame of item.frames) for (const p of frame) validate(p, true)
   }
+  let contour = item.kind === "path" ? item.points.length : 0
   for (const e of item.effects ?? []) {
     timing(e)
     if (
@@ -856,9 +881,13 @@ function validate(item: Item, nested = false) {
         !Array.isArray(e.to) ||
         !e.to.length ||
         e.to.length > 256 ||
-        !e.to.every((p) => validGeometry(p) && p.points.length))
+        !e.to.every((p) => validGeometry(p) && p.points.length) ||
+        (e.pointwise !== undefined &&
+          (typeof e.pointwise !== "boolean" ||
+            (e.pointwise && (e.to.length !== 1 || e.to[0].points.length !== contour)))))
     )
       throw Error("Invalid morph")
+    if (e.kind === "morph") contour = e.to.length === 1 ? e.to[0].points.length : 0
     if (
       e.kind === "move" &&
       (!validPoint(e.to) ||
@@ -961,11 +990,28 @@ export function parseTape(input: unknown): LyranimTapeV1 {
     last = b.start
     if (b.items.length > 100000) throw Error("Too many items")
     for (const item of b.items) validate(item)
-    for (const f of b.focus ?? []) {
-      timing(f)
-      if (!validPoint(f.center) || !(f.zoom > 0 && Number.isFinite(f.zoom)))
-        throw Error("Invalid camera")
-    }
+    const camera = (p: CameraPose) => validPoint(p.center) && p.zoom > 0 && Number.isFinite(p.zoom)
+    const l = b.loupe
+    if (
+      l !== undefined &&
+      (!l ||
+        !camera(l) ||
+        !validPoint(l.at) ||
+        !(
+          Number.isFinite(l.radius) &&
+          l.radius > 0 &&
+          l.radius <= 480 &&
+          l.start >= 0 &&
+          Number.isFinite(l.start)
+        ) ||
+        (l.track !== undefined && (!Array.isArray(l.track) || l.track.length > 10000)))
+    )
+      throw Error("Invalid loupe")
+    for (const track of [b.focus, l?.track])
+      for (const f of track ?? []) {
+        timing(f)
+        if (!camera(f)) throw Error("Invalid camera")
+      }
   }
   for (const stroke of t.strokes ?? []) {
     if (

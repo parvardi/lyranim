@@ -77,3 +77,11 @@ For each `studioTemplates` entry with `source`, parse the supplied JSON or compi
 ## Optional TikZ compilers
 
 The [dialect matrix](DIALECT_COVERAGE.md) links the installed PGF libraries and CTAN families to executable fixtures. The six [focused TikZ compilers](TIKZ.md#construction-packs-in-23) share `TikzOptions` and return `TikzDrawing`. Each has its own importable name and bundled Worker test.
+
+## Manim authoring
+
+The `manim:scenes`, `manim:redraw`, `manim:regions` and `manim:display` entries describe named exports of `lyranim/manim`. Use `new` for scenes and trackers. An authoring callback passed to `alwaysRedraw` or `addUpdater` runs while the author builds the scene. Only sampled primitives, timing and optional slider bindings enter the tape. Treat an imported Manim program as input to the [bounded AST reader](cookbook/manim-migration.md).
+
+- `new MovingCameraScene(title)` supports `add(...items)`, `play(...animations)`, `saveState()`, `focus(center, zoom, duration?)`, `restore(duration?)`, `wait(seconds?)` and `toTape(options?)`.
+- `ZoomedScene` adds `activateZooming({at, radius, center, zoom})` and `zoomTo(center, zoom, duration?)`. See the `inset` template for the equivalent `block.loupe` data.
+- `LinearTransformationScene.applyMatrix([[a,b],[c,d]], duration?)` emits moves and vertex-preserving morphs. The `shear` template shows the `pointwise` flag. A pointwise morph requires one source contour and one target contour with equal vertex counts, including when an earlier morph changed the count.

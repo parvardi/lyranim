@@ -13,15 +13,18 @@ import io
 import sys
 import tokenize
 
-KEEP_FIRST = ("#!", "# -*-", "# vim:")
-
 
 def docstring_nodes(tree):
     """(statement, owner) for every module, class and function docstring."""
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             body = node.body
-            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+            if (
+                body
+                and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)
+            ):
                 yield body[0], node
 
 
@@ -47,58 +50,48 @@ def strip(source):
         if len(owner.body) == 1:
             pass_at[first] = stmt.col_offset
 
-    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
-    comments = {}  # line -> column where a comment starts
-    in_string = set()  # lines 2.. of multi-line string tokens: copied verbatim
-    opens_string = set()  # first line of a multi-line string: keep its tail
-    logical_start = set()  # physical lines that begin a logical line
-    new_logical = True
-    for tok in tokens:
-        kind, (srow, scol), (erow, _ecol) = tok.type, tok.start, tok.end
-        if kind == tokenize.COMMENT:
-            if not (srow == 1 and tok.string.startswith(KEEP_FIRST)):
-                comments[srow] = scol
+    # Erase separators except between words or after a number (an
+    # attribute's dot must stay separate from the decimal point). Preserve
+    # every literal verbatim. Python 3.12 tokenizes f-strings in pieces,
+    # while earlier versions return the original token as a whole.
+    fstring = getattr(tokenize, "FSTRING_START", None)
+    finish = getattr(tokenize, "FSTRING_END", None)
+    depth, level, out = 0, 0, []
+    fresh = True
+    body = "".join(
+        (line[: len(line) - len(line.lstrip())] + "pass\n" if i in pass_at else "" if i in drop else line)
+        for i, line in enumerate(lines, 1)
+    )
+    for token in tokenize.generate_tokens(io.StringIO(body).readline):
+        kind, word = token.type, token.string
+        if kind == fstring:
+            if not level:
+                start = token.start
+            level += 1
+        if kind == finish:
+            level -= 1
+            if not level:
+                if token.end[0] != start[0]:
+                    raise SystemExit("strip-python: unexpected multiline f-string")
+                word = token.line[start[1] : token.end[1]]
+        if level or kind in (tokenize.COMMENT, tokenize.NL, tokenize.ENDMARKER):
             continue
-        if kind in (tokenize.NL, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING):
-            continue
-        if kind == tokenize.NEWLINE:
-            new_logical = True
-            continue
-        if new_logical and kind != tokenize.ENDMARKER:
-            logical_start.add(srow)
-            new_logical = False
-        if erow > srow:
-            opens_string.add(srow)
-            in_string.update(range(srow + 1, erow + 1))
-
-    # Map each indentation width in use to its nesting depth.
-    widths = sorted({len(lines[n - 1]) - len(lines[n - 1].lstrip(" ")) for n in logical_start if n not in drop})
-    depth = {w: i for i, w in enumerate(widths)}
-
-    out = []
-    for n, line in enumerate(lines, 1):
-        if n in pass_at:
-            out.append(" " * depth[pass_at[n]] + "pass\n")
-            continue
-        if n in drop:
-            continue
-        if n in in_string:
-            # Inside a multi-line literal (or its closing line): keep the
-            # bytes, but a comment can still follow the closing quotes.
-            out.append(line[: comments[n]].rstrip() + "\n" if n in comments else line)
-            continue
-        body = line[: comments[n]] if n in comments else line
-        # Trailing spaces may belong to a string that continues on the next line.
-        body = body.rstrip("\r\n") if n in opens_string else body.rstrip()
-        if not body.strip():
-            continue
-        stripped = body.lstrip(" ")
-        if n in logical_start:
-            body = " " * depth[len(body) - len(stripped)] + stripped
+        if kind == tokenize.INDENT:
+            depth += 1
+        elif kind == tokenize.DEDENT:
+            depth -= 1
+        elif kind == tokenize.NEWLINE:
+            fresh = True
+            out.append("\n")
         else:
-            # Continuation (brackets or backslash): one space separates tokens.
-            body = " " + stripped
-        out.append(body + "\n")
+            if fresh:
+                out.append(" " * depth)
+            elif (out[-1][-1].isalnum() or out[-1][-1] in "_.") and (word[0].isalnum() or word[0] == "_"):
+                out.append(" ")
+            elif out[-1][-1].isdigit() and word[0] == ".":
+                out.append(" ")
+            fresh = False
+            out.append(word)
     return "".join(out)
 
 

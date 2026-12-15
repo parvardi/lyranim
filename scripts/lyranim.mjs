@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { brotliDecompressSync } from "node:zlib"
+import { decode } from "./text-resource.mjs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs"
@@ -126,10 +126,7 @@ if (command === "autoload") {
   const dir = mkdtempSync(join(tmpdir(), "lyranim-"))
   try {
     const parser = join(dir, "manim.py")
-    writeFileSync(
-      parser,
-      brotliDecompressSync(readFileSync(new URL("../dist/manim.py.br", import.meta.url))),
-    )
+    writeFileSync(parser, decode(readFileSync(new URL("../dist/manim.py.bin", import.meta.url))))
     const result = spawnSync(
       "python3",
       ["-I", parser, ...(flags.includes("--scene") ? [flag("--scene")] : [])],

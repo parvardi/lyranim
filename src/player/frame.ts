@@ -649,7 +649,7 @@ export class Frame {
     let textIndex = -1
     for (const [j, item] of raw.entries()) {
       this.#sourceIndex = indices[j]
-      this.#span = item.sourceSpan ?? block.items[this.#sourceIndex].sourceSpan
+      this.#span = item.sourceSpan ?? block.items[this.#sourceIndex]?.sourceSpan
       // A generated facet already has its final geometry for this pose.
       // Bypass effect and layer allocation only for a single complete path.
       if (

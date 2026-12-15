@@ -1,18 +1,5 @@
-import {
-  type XY,
-  add,
-  sub,
-  scale,
-  arc,
-  unit,
-  perp,
-  dot,
-  mix,
-  norm,
-  dist,
-  cis,
-  count,
-} from "../math.js"
+import { magnify } from "../geometry/lens.js"
+import { type XY, add, scale, arc, perp, dot, mix, cis, count } from "../math.js"
 import { type Dock } from "../geometry/index.js"
 import { type Path, path } from "../tape.js"
 import { type Options, options, pgfMath } from "./syntax.js"
@@ -160,48 +147,5 @@ export function spy(d: Context) {
   const z = num(style.get("magnification") ?? "2")
   const r = num(style.get("size") ?? style.get("width") ?? "2cm") / 2
   if (!(z > 0 && r > 0)) throw Error("Invalid lens")
-  const f = (p: XY) => add(to, scale(sub(p, from), z))
-  const ink = d.items.slice()
-  if (o.has("connect spies") && dist(to, from) > r + r / z) {
-    const v = unit(sub(to, from))
-    emit(path([add(from, scale(v, r / z)), sub(to, scale(v, r))], { color: "muted", dash: "4 5" }))
-  }
-  emit(path(arc(to, r), { closed: true, fill: "paper", width: 0 }))
-  for (const g of ink) {
-    if (g.kind === "path") {
-      const p = g.closed ? [...g.points, g.points[0]] : g.points
-      let run: XY[] = []
-      const flush = () => {
-        if (run.length > 1)
-          emit(path(run, { color: g.color, width: (g.width ?? 2) * z, dash: g.dash }))
-        run = []
-      }
-      for (let i = 1; i < p.length; i++) {
-        const a = p[i - 1],
-          v = sub(p[i], a),
-          l = norm(v)
-        if (!l) continue
-        const u = unit(v),
-          b = sub(from, a),
-          t = dot(b, u),
-          h = Math.sqrt((r / z) ** 2 - dot(b, perp(u)) ** 2)
-        const start = Math.max(0, t - h),
-          end = Math.min(l, t + h)
-        if (!(end > start)) {
-          flush()
-          continue
-        }
-        if (!run.length) run.push(f(add(a, scale(u, start))))
-        run.push(f(add(a, scale(u, end))))
-        if (end < l) flush()
-      }
-      flush()
-    } else if (g.kind === "dot" && dist(g.at, from) < r / z)
-      emit({ ...g, at: f(g.at), id: undefined, draggable: false, radius: (g.radius ?? 4) * z })
-  }
-  for (const [center, radius] of [
-    [from, r / z],
-    [to, r],
-  ] as const)
-    emit(path(arc(center, radius), { closed: true, color: "cyan" }))
+  magnify(d.items.slice(), from, to, r, z, emit, o.has("connect spies"))
 }

@@ -8,8 +8,8 @@ interpreter. Every step counts against a budget, loops and recursion are
 capped, and integers are size-limited, so hostile input fails with a
 diagnostic instead of hanging.
 
-This file is standalone (standard library only) because the npm CLI copies it
-to ``dist/manim.py`` and runs it as ``python3 -I manim.py [Scene] < file.py``.
+The npm CLI restores this standalone reader from its bundled resource and
+runs ``python3 -I manim.py [Scene] < file.py`` with the standard library alone.
 
 Coordinates: Manim's 14.2 x 8 unit frame maps to Lyranim's 960 x 540 logical
 pixels at 67.5 px per unit, y flipped. Font size 48 (Manim's default) maps to
@@ -85,7 +85,7 @@ RATE_FUNCS = {
     "ease_in_out_quad": "smooth",
 }
 
-SCENE_BASES = {"Scene", "MovingCameraScene", "ZoomedScene"}
+SCENE_BASES = {"Scene", "MovingCameraScene", "ZoomedScene", "LinearTransformationScene"}
 UNSUPPORTED_BASES = {
     "ThreeDScene": "3D Manim scenes are not translated. Use lyranim.models.mesh, sphere or ode for depth-sorted 3D.",
     "SpecialThreeDScene": "3D Manim scenes are not translated. Use lyranim.models.mesh for depth-sorted 3D.",
@@ -548,6 +548,229 @@ def tex_extent(value):
 # --------------------------------------------------------------------------
 
 
+def _decimal(value, places=2):
+    """Mirror JS toFixed on the exact input double, including ties."""
+    from decimal import Decimal, ROUND_HALF_UP, localcontext
+
+    if type(places) is not int or not 0 <= places <= 20 or not abs(value) < 1e21:
+        raise ValueError("Invalid decimal")
+    with localcontext() as context:
+        context.prec = 50
+        number = Decimal.from_float(float(value or 0))
+        return format(number.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP), "f")
+
+
+def _brace(a, b, *, buff=10, depth=14, direction=None, color="ink", width=2.5):
+    length = math.dist(a, b)
+    if not length:
+        raise ValueError("Coincident brace endpoints")
+    dx, dy = ((v - u) / length for u, v in zip(a, b))
+    sign = -1 if direction and dx * direction[1] - dy * direction[0] < 0 else 1
+    r, h = min(length / 5, depth / 2), length / 2
+
+    def p(x, y):
+        v = sign * (buff + depth * y)
+        return [a[0] + (dx * x - dy * v), a[1] + (dy * x + dx * v)]
+
+    points = [p(0, 0), p(r, 0.5), p(h - r, 0.5), p(h, 1), p(h + r, 0.5), p(length - r, 0.5), p(length, 0)]
+    return dict(kind="path", points=points, color=color, width=width)
+
+
+def _bars(
+    values, *, at=(480, 250), width=600, height=300, names=None, colors=("cyan", "amber", "violet"), range=None
+):
+    n = len(values)
+    if not 0 < n <= 256 or not colors or names is not None and len(names) != n:
+        raise ValueError("Invalid chart")
+    x, y = at
+    low, high = min(*values, 0), max(*values, 0)
+    lo, hi = range or (low, high or (0 if low else 1))
+    if not (
+        lo <= low
+        and hi >= high
+        and lo < hi
+        and width > 0
+        and height > 0
+        and all(map(math.isfinite, [*values, x, y, width, height, lo, hi]))
+    ):
+        raise ValueError("Invalid chart")
+    dx, left, bottom, k = width / n, x - width / 2, y + height / 2, height / (hi - lo)
+    base = bottom + lo * k
+    items = [dict(kind="path", points=[[left, base], [left + width, base]], color="muted")]
+    for i, v in enumerate(values):
+        c, mid = colors[i % len(colors)], left + dx * (i + 0.5)
+        a, b, h = mid - 0.36 * dx, mid + 0.36 * dx, base - v * k
+        if v:
+            items.append(
+                dict(
+                    kind="path",
+                    points=[[a, base], [a, h], [b, h], [b, base]],
+                    closed=True,
+                    color=c,
+                    fill=c,
+                    fillOpacity=0.45,
+                )
+            )
+        if names is not None:
+            items.append(dict(kind="text", value=names[i], at=[mid, bottom + 26], size=20))
+    return items
+
+
+def _code(source, *, at=(130, 100), size=22, color="ink", focus=()):
+    x, y = at
+    lines = source.replace("\r\n", "\n").split("\n")
+    if len(lines) > 2048:
+        raise ValueError("Too many lines")
+    items = []
+    for i, line in enumerate(lines):
+        s = line.replace("\t", "    ")
+        body = s.lstrip()
+        pos = [x + 0.61 * size * (len(s) - len(body)), y + 1.65 * size * i]
+        items.append(
+            dict(kind="text", value=body or "\u200b", at=pos, align="left", size=size, color=color, family="mono")
+        )
+    for cue in focus:
+        effect = dict(cue, kind="indicate")
+        line = effect.pop("line")
+        if not 1 <= line <= len(lines):
+            raise ValueError("Invalid line number")
+        items[line - 1].setdefault("effects", []).append(effect)
+    return items
+
+
+def _boolean(name, left, right, *, charge=None, **style):
+    """Split, classify and trace oriented edges with the same tolerance as TypeScript."""
+
+    def cross(a, b):
+        return a[0] * b[1] - a[1] * b[0]
+
+    def delta(a, b):
+        return a[0] - b[0], a[1] - b[1]
+
+    def edges(parts):
+        if isinstance(parts, dict):
+            parts = [parts]
+        elif parts and not isinstance(parts[0], dict):
+            parts = [{"points": parts}]
+        outlines = [p for p in parts if p.get("width") != 0]
+        for part in outlines or parts:
+            v = part["points"]
+            if not 3 <= len(v) <= 2048:
+                raise ValueError("Expected polygon")
+            for i, a in enumerate(v):
+                b = v[(i + 1) % len(v)]
+                if len(a) != 2 or not all(map(math.isfinite, a)):
+                    raise ValueError("Invalid point")
+                if math.dist(a, b) > 1e-8:
+                    yield a, b, delta(b, a), [0.0, 1.0]
+
+    a, b = list(edges(left)), list(edges(right))
+    n = len(a) + len(b)
+    if n > 2048:
+        raise ValueError("Too many edges")
+    budget = 12000000
+
+    def cut(p, t):
+        nonlocal budget
+        if 0 < t < 1:
+            budget -= n
+            if budget < 0:
+                raise ValueError("Excessive intersections")
+            p[3].append(t)
+
+    def project(p, point):
+        x, y = delta(point, p[0])
+        u, v = p[2]
+        cut(p, (x * u + y * v) / (u * u + v * v))
+
+    if charge:
+        charge(n * n)
+    for p in a:
+        for q in b:
+            d, det = delta(q[0], p[0]), cross(p[2], q[2])
+            if abs(det) > 1e-10:
+                t, s = cross(d, q[2]) / det, cross(d, p[2]) / det
+                if -1e-10 <= t <= 1 + 1e-10 and -1e-10 <= s <= 1 + 1e-10:
+                    cut(p, t)
+                    cut(q, s)
+            elif abs(cross(d, p[2])) < 1e-10:
+                project(p, q[0])
+                project(p, q[1])
+                project(q, p[0])
+                project(q, p[1])
+
+    def inside(x, y, parts):
+        hit = False
+        for (u, v), (w, z), _, _ in parts:
+            if (v > y) != (z > y) and x < u + (w - u) * (y - v) / (z - v):
+                hit = not hit
+        return hit
+
+    def choose(x, y):
+        l, r = inside(x, y, a), inside(x, y, b)
+        return {"Union": l or r, "Intersection": l and r, "Difference": l and not r, "Exclusion": l != r}[name]
+
+    def key(p):
+        return tuple(math.floor(x * 1e7 + 0.5) for x in p)
+
+    if charge:
+        charge(12000000 - budget)
+    vertices, links = {}, {}
+    for (x, y), _, (u, v), cuts in a + b:
+        k = 1e-7 / math.hypot(u, v)
+        dx, dy = -v * k, u * k
+        coords = [[x + u * t, y + v * t] for t in sorted(cuts)]
+        for p, q in zip(coords, coords[1:]):
+            if key(p) == key(q):
+                continue
+            h, j = (p[0] + (q[0] - p[0]) * 0.5), (p[1] + (q[1] - p[1]) * 0.5)
+            take = choose(h + dx, j + dy)
+            if take == choose(h - dx, j - dy):
+                continue
+            if not take:
+                p, q = q, p
+            vertices[key(p)] = p
+            links.setdefault(key(p), {})[key(q)] = q
+
+    rings, hole = [], False
+    while links:
+        start = index = next(iter(links))
+        ring = []
+        while True:
+            if index not in links:
+                raise ValueError("Open Boolean contour")
+            choices = links[index]
+            if ring and len(choices) > 1:
+
+                def angle(q):
+                    x, y = delta(q, ring[-1])
+                    return math.atan2(y, x)
+
+                prev = angle(ring[-2] if len(ring) > 1 else vertices[start])
+                p = min(choices.values(), key=lambda q: (prev - angle(q)) % math.tau)
+            else:
+                p = next(iter(choices.values()))
+            ring.append(p)
+            del choices[key(p)]
+            if not choices:
+                del links[index]
+            index = key(p)
+            if index == start:
+                break
+        if len(ring) >= 3:
+            hole |= math.fsum(cross(p, q) for p, q in zip(ring, ring[1:] + ring[:1])) < 0
+            rings.append(ring)
+    props = dict(style, kind="path", closed=True)
+    items = []
+    if style.get("fill") and hole:
+        pts = [p for r in rings for p in [*r, r[0], rings[0][0]]]
+        items.append(dict(props, width=0, points=pts))
+        if style.get("width") == 0:
+            return items
+        del props["fill"]
+    return items + [dict(props, points=r) for r in rings]
+
+
 class Translator:
     def __init__(self, source, scene_name=None):
         self.source = source
@@ -561,6 +784,12 @@ class Translator:
         self.trackers = []
         self.redraws = []
         self.camera = Camera()
+        self.loupe = None
+        self.zoom_camera, self.zoom_display = Camera(), Camera()
+        self.zoom_display.center = list(unscreen([790, 150]))[:2]
+        self.zoom_display.width = 224 / UNIT
+        self.zoom_camera.width = self.zoom_display.width / 3
+        self.sample_serial = None
         self.sampling = None  # time at which trackers report sampled values
         self.reads = None  # dependency recorder while sampling a redraw
         self.names = {}
@@ -700,6 +929,8 @@ class Translator:
             for t, v in zip(target.elts, seq):
                 self.assign(t, v, env)
         elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id == "self":
+            if self.sampling is not None:
+                raise Problem(target,"E-updater","Cannot mutate scene in a redraw")
             self.self_attrs[target.attr] = value
             if isinstance(value, Mob) and value.name is None:
                 value.name = target.attr
@@ -986,13 +1217,17 @@ class Translator:
                 return value.members[attr]
             raise Problem(node, "E-unsupported-call", f"{value.name}.{attr} is not supported")
         if isinstance(value, SelfRef):
+            if attr == "zoomed_camera":
+                return Namespace(attr, {"frame": self.zoom_camera})
+            if attr == "zoomed_display":
+                return self.zoom_display
             if attr == "camera":
                 return CameraRef()
             if attr in self.self_attrs:
                 return self.self_attrs[attr]
             if attr in self.methods:
                 return Bound(value, attr)
-            if attr in ("play", "wait", "add", "remove", "next_section", "clear", "bring_to_front", "bring_to_back", "add_foreground_mobject", "add_foreground_mobjects", "pause", "add_sound", "renderer", "wait_until"):
+            if attr in ("play", "wait", "add", "remove", "next_section", "clear", "bring_to_front", "bring_to_back", "add_foreground_mobject", "add_foreground_mobjects", "pause", "add_sound", "renderer", "wait_until", "activate_zooming", "apply_matrix", "add_vector", "add_transformable_mobject", "add_moving_mobject"):
                 return Bound(value, attr)
             raise Problem(node, "E-unsupported-call", f"self.{attr} is not supported")
         if isinstance(value, CameraRef):
@@ -1000,8 +1235,12 @@ class Translator:
                 return self.camera
             raise Problem(node, "E-unsupported-call", f"self.camera.{attr} is not supported", "Use self.camera.frame in a MovingCameraScene.")
         if isinstance(value, (Mob, Tracker, Camera)):
+            if isinstance(value, Camera) and attr == "width":
+                return value.width
             if attr == "animate":
                 return Proxy(value, node)
+            if isinstance(value, Mob) and value.extra.get("code") and attr in ("code", "code_lines"):
+                return value
             if isinstance(value, Mob) and attr in ("width", "height"):
                 x0, y0, x1, y1 = self.bounds(value)
                 return (x1 - x0) / UNIT if attr == "width" else (y1 - y0) / UNIT
@@ -1176,6 +1415,8 @@ class Translator:
             "MarkupText",
             "Paragraph",
             "Title",
+            "Union", "Difference", "Intersection", "Exclusion",
+            "BraceBetweenPoints", "BarChart", "Code",
             "DecimalNumber",
             "Integer",
             "Variable",
@@ -1322,7 +1563,80 @@ class Translator:
             places = 0 if name == "Integer" else k.get("num_decimal_places", 2)
             if not isinstance(places, int) or not 0 <= places <= 20:
                 raise Problem(n, "E-type", "num_decimal_places must be an integer from 0 to 20")
-            return self.tex_mob(f"{v:.{places}f}", k, n)
+            return self.tex_mob(_decimal(v, places), k, n)
+        if name == "BraceBetweenPoints":
+            self.kw(k, {"point_1", "point_2", "buff", "direction", "color", "stroke_width"}, n, name)
+            p, q = [
+                screen(self.point(a[i] if i < len(a) else k.get(key, CONSTANTS[d]), n))
+                for i, (key, d) in enumerate([("point_1", "LEFT"), ("point_2", "RIGHT")])
+            ]
+            d = self.point(a[2] if len(a) > 2 else k.get("direction", CONSTANTS["ORIGIN"]), n)
+            it = _brace(p, q, buff=self.num(k.get("buff", 0.2), n) * UNIT, direction=[d[0], -d[1]])
+            m = self.leaf("path", self.style(it, k, n), n)
+            m.extra["brace_dir"] = d
+            return m
+        if name == "BarChart":
+            self.kw(k, {"values", "bar_names", "bar_colors", "x_length", "y_length", "y_range"}, n, name)
+            raw = a[0] if a else k["values"]
+            if not isinstance(raw, (tuple, list)) or not 1 <= len(raw) <= 256:
+                raise Problem(n, "E-geometry", "Expected 1 to 256 bars")
+            values = [self.num(v, n) for v in raw]
+            names = k.get("bar_names", a[1] if len(a) > 1 else None)
+            if names is not None and (
+                not isinstance(names, (tuple, list))
+                or len(names) != len(raw)
+                or not all(isinstance(x, (str, int, float)) for x in names)
+            ):
+                raise Problem(n, "E-type", "Expected one label per bar")
+            colors = [self.color(c, n) for c in k.get("bar_colors", ["cyan", "amber", "violet"])]
+            limits = [self.num(v, n) for v in k.get("y_range") or ()][:2] or None
+            items = _bars(
+                values,
+                names=None if names is None else list(map(str, names)),
+                colors=colors,
+                range=limits,
+                width=self.num(k.get("x_length", 8), n) * UNIT,
+                height=self.num(k.get("y_length", 4), n) * UNIT,
+            )
+            return self.group([self.leaf(q["kind"], q, n) for q in items], n)
+        if name == "Code":
+            source = k.get("code_string", k.get("code"))
+            if not isinstance(source, str) or a or "code_file" in k or "file_name" in k:
+                raise Problem(
+                    n, "E-unsupported-call", "Code requires explicit code_string= text. File access is disabled."
+                )
+            self.kw(k, {"code_string", "code", "language", "font_size"}, n, name)
+            self.charge(len(source), n)
+            items = _code(source, size=self.num(k.get("font_size", 26.4), n) * TEX_SCALE)
+            result = self.group([self.leaf("text", q, n) for q in items], n)
+            result.extra["code"] = True
+            self.place(result, "move_to", [CONSTANTS["ORIGIN"]], {}, n)
+            return result
+        if name in ("Union", "Intersection", "Difference", "Exclusion"):
+            self.kw(k, {"stroke_color", "color", "stroke_width", "fill_color", "opacity", "fill_opacity"}, n, name)
+            if len(a) < 2 or name == "Difference" and len(a) != 2 or not all(isinstance(x, Mob) for x in a):
+                raise Problem(n, "E-geometry", f"{name} needs two closed shapes")
+
+            def contours(m):
+                parts = []
+                vertices = 0
+                for leaf in m.leaves():
+                    vertices += len((leaf.item or {}).get("points", ()))
+                    if vertices > 4096:
+                        raise Problem(n, "E-budget", "Too many Boolean vertices")
+                    parts.append(self.snapshot(leaf).item)
+                if not all(p and p.get("closed") for p in parts):
+                    raise Problem(n, "E-geometry", "Expected closed paths")
+                return parts
+
+            style = self.style({"kind": "path"}, k, n)
+            style.pop("kind")
+            parts = contours(a[0])
+            for m in a[1:]:
+                parts = _boolean(
+                    name, parts, contours(m), charge=lambda work: self.charge((work + 7) // 8, n), **style
+                )
+            return self.group([self.leaf("path", p, n) for p in parts], n)
         if name in ("Dot", "SmallDot"):
             self.kw(k, {"color", "radius", "point", "fill_opacity", "stroke_width", "opacity"}, n, name)
             p = self.point(a[0] if a else k.get("point", CONSTANTS["ORIGIN"]), n)
@@ -1455,6 +1769,8 @@ class Translator:
                 v = self.call_closure(a[0], [t], {}, n)
                 pts.append(self.point(v, n) if name == "ParametricFunction" else vec(t, self.num(v, n, "function value"), 0))
             return self.path_mob(pts, k, n, default="amber")
+        if self.sampling is not None and name in ("ValueTracker","always_redraw"):
+            raise Problem(n,"E-updater","Create dependencies outside redraw functions")
         if name == "ValueTracker":
             t = Tracker(self.num(a[0] if a else k.get("value", 0), n), n)
             self.trackers.append(t)
@@ -1639,6 +1955,8 @@ class Translator:
             else:
                 w, h = text_box(it)
                 x, y = now["at"]
+                if it.get("align") == "left":
+                    x += w/2
                 boxes.append((x - w / 2, y - h / 2, x + w / 2, y + h / 2))
         if not boxes:
             return (480, 270, 480, 270)
@@ -1648,7 +1966,7 @@ class Translator:
         if isinstance(m, Camera):
             return vec(m.center[0], m.center[1], 0)
         if self.sampling is not None and m.leaf and m.kind in ("tex", "text", "dot"):
-            if self.reads is not None:
+            if self.reads is not None and m.serial <= self.sample_serial:
                 self.reads.add(m)
             return unscreen(position_at(m.item, self.sampling))
         x0, y0, x1, y1 = self.bounds(m)
@@ -1838,11 +2156,36 @@ class Translator:
             it = leaf.item
             if "points" in it:
                 it["points"] = [f(p) for p in it["points"]]
+                leaf.extra["matrix"] = True
             elif "at" in it:
                 it["at"] = f(it["at"])
 
     # ---------------------------------------------------------- methods
     def method(self, obj, name, args, kw, n):
+        if self.sampling is not None:
+            # Readers may observe captured dependencies. Only fresh mobjects
+            # (the isolated updater argument or a new drawing) can be edited.
+            if isinstance(obj, Mob):
+                read = name.startswith("get_") or name in (
+                    "copy",
+                    "c2p",
+                    "n2p",
+                    "p2c",
+                    "coords_to_point",
+                    "point_to_coords",
+                    "plot",
+                    "point_from_proportion",
+                )
+                if not read and (
+                    name in ("add_updater", "remove_updater", "clear_updaters")
+                    or obj.serial <= self.sample_serial
+                    or any(x.serial <= self.sample_serial for x in obj.leaves())
+                ):
+                    raise Problem(n, "E-updater", "A redraw cannot change captured mobjects")
+                if name == "become" and len(args) == 1 and isinstance(args[0], Mob):
+                    return self.snapshot(args[0])
+            elif not (isinstance(obj, Tracker) and name == "get_value"):
+                raise Problem(n,"E-updater","A redraw cannot change scene state")
         if isinstance(obj, SelfRef):
             return self.self_method(name, args, kw, n)
         if isinstance(obj, Proxy):
@@ -1888,8 +2231,44 @@ class Translator:
         if name == "remove" and not m.leaf:
             m.children = [c for c in m.children if c not in args]
             return m
+        if name in ("clear_updaters", "remove_updater") and m.kind == "redraw" and "base" in m.extra:
+            if name == "remove_updater" and (not args or args[0] is not m.extra.get("fn")):
+                raise Problem(n, "E-updater", "Updater does not match")
+            m.extra["freeze"] = self.time
+            return m
         if name in ("add_updater", "remove_updater"):
-            raise Problem(n, "E-updater", "updaters run arbitrary code every frame and are not translated", "Use always_redraw(lambda: ...) driven by a ValueTracker; Lyranim samples it into keyframes.")
+            fn = args[0] if args else None
+            call = fn.body if isinstance(fn, Closure) and fn.is_lambda and len(fn.params) == 1 else None
+            while (
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and call.func.attr
+                in ("set_value", "set_x", "set_y", "move_to", "next_to", "become", "set_color", "set_opacity")
+            ):
+                call = call.func.value
+            if (
+                name != "add_updater"
+                or len(args) != 1
+                or kw
+                or not m.leaf
+                or m.kind == "redraw"
+                or not isinstance(call, ast.Name)
+                or call is fn.body
+                or call.id != fn.params[0]
+            ):
+                raise Problem(
+                    n,
+                    "E-updater",
+                    "Use a single-argument lambda that sets an absolute value or position",
+                    "Use always_redraw(lambda: ...) driven by a ValueTracker for other redraws.",
+                )
+            self.make_redraw(m, n, fn=fn)
+            return m
+        if name == "get_value" and "number" in m.extra:
+            tracker = m.extra["number"]
+            return self.method(tracker, name, args, kw, n)
+        if name == "get_value" and m.kind == "tex":
+            return float(m.item["value"])
         if name == "become":
             raise Problem(n, "E-unsupported-call", ".become() is not supported", "Use Transform(a, b) or ReplacementTransform(a, b).")
         if name in COSMETIC:
@@ -2140,13 +2519,21 @@ class Translator:
             self.warn(n, "W-partial-color", f".{name}() is not translated; Lyranim colors whole formulas", "Split the formula into separate MathTex objects or use Scene.match(..., highlight=[...]).")
             return m
         elif name == "set_value":
-            if m.leaf and m.kind == "tex" and re.fullmatch(r"-?\d+(\.\d+)?", m.item["value"]):
-                places = len(m.item["value"].split(".")[1]) if "." in m.item["value"] else 0
-                new = f"{self.num(args[0], n):.{places}f}"
-                if m.on:
-                    self.effect(m, {"kind": "match", "start": self.time, "duration": 0, "tex": new, "pathArc": 0, "trail": False})
-                else:
-                    m.item["value"] = new
+            new = self.num(args[0] if args else kw.get("value"), n)
+            if m.kind == "tex" and re.fullmatch(r"-?\d+(\.\d+)?", m.item["value"]):
+                old = m.item["value"]
+                places = len(old.partition(".")[2])
+                if not animated and not m.on:
+                    m.item["value"] = _decimal(new, places)
+                    return m
+                self.make_redraw(m, n, number=Tracker(float(old), n), places=places)
+            if "number" in m.extra:
+                v = m.extra["number"]
+                start, d, r = animated or (self.time, 0, "linear")
+                v.keys.append((start, start + d, v.value, new, r or "smooth"))
+                v.value = new
+                if animated and not m.on:
+                    self.reveal(m,"create",start,0,None,n)
                 return m
             raise Problem(n, "E-unsupported-call", ".set_value() needs a DecimalNumber or ValueTracker")
         for leaf in m.leaves():
@@ -2209,14 +2596,22 @@ class Translator:
         return [vec(dx / UNIT, -dy / UNIT, 0)], {}, "shift"
 
     def camera_method(self, cam, name, args, kw, n, instant):
+        if name == "get_center":
+            return self.center(cam)
         if name == "save_state":
             cam.saved = (list(cam.center), cam.width)
             return cam
         if name == "restore":
             if cam.saved:
                 cam.center, cam.width = list(cam.saved[0]), cam.saved[1]
+                if instant:
+                    self.focus_to(cam, self.time, 0, None)
             return cam
-        if name == "move_to":
+        if name == "to_corner" and cam is self.zoom_display:
+            u = self.point(args[0] if args else CONSTANTS["UR"], n)
+            margin = cam.width / 2 + self.num(kw.get("buff", 0.5), n)
+            cam.center = [(x > 0 and 1 or x < 0 and -1 or 0) * (s - margin) for x, s in zip(u, (FRAME_X, FRAME_Y))]
+        elif name == "move_to":
             p = self.point(args[0], n)
             cam.center = [p[0], p[1]]
         elif name == "shift":
@@ -2228,18 +2623,69 @@ class Translator:
             cam.width = self.num(args[0] if args else kw.get("width"), n)
         else:
             raise Problem(n, "E-unsupported-call", f"camera.frame.{name}() is not supported")
+        if not cam.width > 0 or not math.isfinite(cam.width):
+            raise Problem(n, "E-type", "Invalid camera width")
         if instant:
             self.focus_to(cam, self.time, 0, None)
         return cam
 
     def focus_to(self, cam, start, duration, ease_name):
-        entry = {"center": screen(cam.center), "zoom": (2 * FRAME_X) / cam.width, "start": start, "duration": duration}
+        entry = {
+            "center": screen(cam.center),
+            "zoom": (2 * FRAME_X) / cam.width,
+            "start": start,
+            "duration": duration,
+        }
         if ease_name and ease_name != "smooth":
             entry["ease"] = ease_name
-        self.focus.append(entry)
+        if cam is self.zoom_camera:
+            if self.loupe:
+                entry["zoom"] = self.zoom_display.width / cam.width
+                self.loupe.setdefault("track", []).append(entry)
+        elif cam is self.zoom_display:
+            if self.loupe:
+                raise Problem(None, "E-unsupported-call", "Position the inset before activation")
+        else:
+            self.focus.append(entry)
 
     # -------------------------------------------------------- self.* calls
     def self_method(self, name, args, kw, n):
+        if name == "activate_zooming":
+            if self.loupe:
+                raise Problem(n, "E-unsupported-call", "Loupe already active")
+            display, cam = self.zoom_display, self.zoom_camera
+            r = display.width * UNIT / 2
+            if r > 480:
+                raise Problem(n, "E-geometry", "Inset exceeds stage")
+            self.loupe = dict(
+                at=screen(display.center),
+                radius=r,
+                start=self.time,
+                center=screen(cam.center),
+                zoom=display.width / cam.width,
+            )
+            if (args and args[0]) or kw.get("animate"):
+                self.info(n, "I-zoom", "The loupe appears immediately. Animate its frame to pan or zoom.")
+            return None
+        if name in ("add_transformable_mobject", "add_moving_mobject"):
+            name = "add"
+        if name == "add_vector":
+            x = args[0] if args else kw["vector"]
+            v = x if isinstance(x, Mob) else self.construct("Vector", [x], {"color": kw.get("color", "cyan")}, n)
+            if kw.get("animate", True):
+                self.play([self.animation("Create", [v], {}, n)], {}, n)
+            else:
+                self.self_method("add", [v], {}, n)
+            return v
+        if name == "apply_matrix":
+            mat = args[0] if args else kw["matrix"]
+            active = [m for m in self.order if m.on and m.kind != "redraw"]
+            if not active:
+                active = [
+                    self.self_method("add_vector", [CONSTANTS[d]], {"color": c, "animate": False}, n)
+                    for d, c in (("RIGHT", "cyan"), ("UP", "amber"))
+                ]
+            return self.play([self.animation("ApplyMatrix",[mat,self.group(active,n)],{},n)],kw,n)
         if name in self.methods:
             return self.call_closure(self.methods[name], args, dict(kw), n)
         if name == "wait":
@@ -2301,7 +2747,7 @@ class Translator:
             return Anim("compose", n, subs=subs, lag=self.num(k.get("lag_ratio", 0.05), n), **{x: k[x] for x in ("run_time", "rate_func") if x in k})
         if name in ("Restore",):
             if a and isinstance(a[0], Camera):
-                return Anim("camera_restore", n, **k)
+                return Anim("camera_restore", n, camera=a[0], **k)
             raise Problem(n, "E-unsupported-call", "Restore() is supported for self.camera.frame only", "Animate back explicitly with .animate.move_to(...)")
         if name == "MoveToTarget":
             m = a[0]
@@ -2324,7 +2770,7 @@ class Translator:
             return Anim("retarget", n, [m], target=shadow, **k)
         if name == "ApplyMatrix":
             mat, m = a[0], a[1]
-            shadow = self.copy(m)
+            shadow = self.snapshot(m)
             self.apply_matrix(shadow, mat, n)
             return Anim("retarget", n, [m], target=shadow, **k)
         if name == "Rotate":
@@ -2473,10 +2919,10 @@ class Translator:
             return start + d
         if a.kind == "decimal":
             m = a.mobs[0]
-            self.restyle(m, "set_value", [a.kw["value"]], {}, a.node, animated=(start, d))
+            self.restyle(m, "set_value", [a.kw["value"]], {}, a.node, animated=(start, d, rate))
             return start + d
         if a.kind == "camera_restore":
-            cam = self.camera
+            cam = a.kw["camera"]
             if cam.saved:
                 cam.center, cam.width = list(cam.saved[0]), cam.saved[1]
             self.focus_to(cam, start, d, rate)
@@ -2507,7 +2953,7 @@ class Translator:
                 style_ops.append((name, args, kw, n))
                 continue
             if name in ("set_value",) and target.leaf:
-                self.restyle(target, "set_value", args, kw, n, animated=(start, d))
+                self.restyle(target, "set_value", args, kw, n, animated=(start, d, rate))
                 continue
             if name in ("align_to", "match_x", "match_y", "set_x", "set_y", "set_z"):
                 args, kw, name = self.normalize_alignment(shadow, name, args, kw, n)
@@ -2542,9 +2988,9 @@ class Translator:
                 if ia.get("size") != ib.get("size") or ia.get("radius") != ib.get("radius"):
                     self.warn(node, "W-size-animation", "scaling text, math or dots on screen is not animatable in Lyranim; the size stays", "Scale before adding, or Transform into a resized copy.")
             else:
-                self.path_to(a, ib["points"], start, d, rate, arc, ia.get("closed"))
+                self.path_to(a, ib["points"], start, d, rate, arc, ia.get("closed"), pointwise=b.extra.get("matrix"))
 
-    def path_to(self, leaf, points, start, d, rate, arc, closed, rigid=True):
+    def path_to(self, leaf, points, start, d, rate, arc, closed, rigid=True, pointwise=False):
         """Animate a path leaf to absolute ``points``.
 
         A rigid translation becomes a ``move`` of the whole item, so its
@@ -2566,7 +3012,10 @@ class Translator:
             a.extra["offset"] = off
         else:
             rel = [[p[0] - off[0], p[1] - off[1]] for p in points]
-            self.effect(a, {"kind": "morph", "start": start, "duration": d, "to": [{"points": rel, "closed": bool(closed)}]}, rate)
+            effect = {"kind": "morph", "start": start, "duration": d, "to": [{"points": rel, "closed": bool(closed)}]}
+            if pointwise and len(rel)==len(base):
+                effect["pointwise"] = True
+            self.effect(a, effect, rate)
         a.extra["points"] = [list(p) for p in points]
 
     def transform(self, a, b, how, start, d, rate, arc, node):
@@ -2712,20 +3161,50 @@ class Translator:
             leaf.extra["removed"] = start + d
 
     # ------------------------------------------------------- redraw
+    def make_redraw(self, m, n, **extra):
+        # Probe first. An unsupported callback leaves the original intact.
+        base = self.snapshot(m)
+        base.item.pop("effects", None)
+        temp = Mob("redraw", node=n, base=base, **extra)
+        probe = self.redraw_value(temp, self.time)
+        if m.on:
+            old = self.copy(m)
+            if all(e["start"] == self.time and not e["duration"] for e in old.item.get("effects", ())):
+                self.order.remove(m)
+            else:
+                old.on = True
+                old.extra["emitted"] = old.item
+                self.order[self.order.index(m)] = old
+                self.hide(old, self.time, 0, None, n)
+            m.on = False
+        else:
+            old = None
+        m.kind, m.item = "redraw", None
+        m.extra = dict(temp.extra, probe=probe, line=m.extra.get("line", n.lineno))
+        if old:
+            self.reveal(m, "create", self.time, 0, None, n)
+
     def redraw_value(self, m, t):
-        saved = self.sampling
-        self.sampling = t
+        saved = self.sampling, self.sample_serial
+        self.sampling = self.time if t is None else t
+        self.sample_serial = Mob._serial
         try:
-            v = self.call_closure(m.extra["fn"], [], {}, m.node)
+            args = [self.copy(m.extra["base"])] if "base" in m.extra else []
+            if "number" in m.extra:
+                v = args[0]
+                x = self.method(m.extra["number"], "get_value", [], {}, m.node)
+                v.item["value"] = _decimal(x, m.extra["places"])
+            else:
+                v = self.call_closure(m.extra["fn"], args, {}, m.node)
         finally:
-            self.sampling = saved
+            self.sampling, self.sample_serial = saved
         if not isinstance(v, Mob):
             raise Problem(m.node, "E-type", "always_redraw() must return a mobject")
         return v
 
     def bake_redraw(self, m, end):
         added = m.extra.get("added", 0.0)
-        stop = m.extra.get("removed", end)
+        stop = min(m.extra.get("removed", end), m.extra.get("freeze", end))
         self.reads = set()
         try:
             self.redraw_value(m, added)
@@ -2859,6 +3338,9 @@ class Translator:
         except Problem as p:
             self.diag.add("error", p.node, p.code, p.message, p.hint)
             tape = None
+        except (ArithmeticError, ValueError, RecursionError, TypeError, IndexError, KeyError, AttributeError) as e:
+            self.diag.add("error", scene,"E-updater",f"Sampling failed: {e}")
+            tape = None
         return self.result(tape, scene.name)
 
     def finish(self, title):
@@ -2888,6 +3370,8 @@ class Translator:
         self.check_collisions(items, lines)
         last = max([end] + [e["start"] + e["duration"] for it in items for e in it.get("effects", [])] + [f["start"] + f["duration"] for f in self.focus])
         block = {"id": "main", "start": 0, "height": 540, "items": tidy(items)}
+        if self.loupe:
+            block["loupe"] = tidy(self.loupe)
         if self.focus:
             block["focus"] = tidy(self.focus)
         tape = {"version": 1, "title": title, "duration": r6(last) or 1, "blocks": [block]}
@@ -3092,7 +3576,6 @@ def translate(source, scene=None):
     Returns a :class:`TranslationResult` whose ``tape`` is ``None`` only when
     nothing could be translated (syntax error, no or ambiguous Scene).
     """
-    Mob._serial = 0
     if not isinstance(source, str) or len(source.encode("utf-8")) > MAX_BYTES:
         raise ValueError("Scene over 200 KB")
     return Translator(source, scene).translate()

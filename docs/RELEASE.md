@@ -16,6 +16,7 @@ npm run check:manuscript
 npm run check:dev -- --built
 npm run check:dev -- --offline
 npm run check:web
+for engine in chromium firefox webkit; do node scripts/check-templates.mjs "$engine"; done
 npm run review:site -- local
 npm run pack:verified -- output/v2.3/release
 npm run check:package -- output/v2.3/release/lyranim-2.3.0.tgz
@@ -25,7 +26,9 @@ python3 -m pip wheel --no-deps --wheel-dir output/v2.3/wheels ./python
 
 Use the archive emitted by `pack:verified`. npm selects the files, creates the tar and reports its digests. The build checks those digests, uses the development-only Zopfli compressor to encode the same tar with smaller gzip blocks, compares the decompressed bytes and computes fresh integrity values for the delivered file. The intermediate gzip produced by bare `npm pack` is larger. `check:package` and `verify:downstream` use the release encoding when invoked without an explicit archive. After committing, `node scripts/check-clean.mjs output/v2.3/release` compares the distribution with a fresh Git archive and offline install.
 
-See the [visual review](../gallery/VISUAL_AUDIT.md) and [capability descriptions](CAPABILITIES.md) for rendering scopes and limits. The historical commands below refer to their own releases.
+The CLI contains two private, lossless resources. The build compacts the Python reader and checks its parsed AST against the original after removal of docstrings. It bundles the minified Studio files separately. Both use the same adaptive range coder in `scripts/text-resource.mjs` with a 256 KiB decoded limit per resource and a SHA-256 check. `pack:verified` compares the restored bytes with the build inputs. Only Studio and `from-manim` unpack their respective resources, using about 68 MiB of working memory per invocation. No decoder or Python is loaded by the Web or Worker runtime. The Manim command requires a local Python 3 interpreter with its standard library. It passes the lesson as inert input to the isolated reader.
+
+See the [visual review](../gallery/VISUAL_AUDIT_V2_3.md) and [capability descriptions](CAPABILITIES.md) for rendering scopes and limits. The historical commands below refer to their own releases.
 
 # Checking a Lyranim 2.1 release
 

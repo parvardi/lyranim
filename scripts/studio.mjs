@@ -1,4 +1,4 @@
-import { brotliDecompressSync } from "node:zlib"
+import { decode } from "./text-resource.mjs"
 import { createServer } from "node:http"
 import { readFileSync } from "node:fs"
 import { dirname, join, basename } from "node:path"
@@ -9,13 +9,6 @@ import { spawn } from "node:child_process"
 import { engineSource, standaloneHTML } from "./standalone.mjs"
 
 const katex = dirname(fileURLToPath(import.meta.resolve("katex")))
-const resources =
-  typeof PACKED_STUDIO !== "undefined"
-    ? JSON.parse(
-        brotliDecompressSync(readFileSync(new URL("./studio.br", import.meta.url))).toString(),
-      )
-    : {}
-const read = (p) => resources[p] ?? readFileSync(new URL(p, import.meta.url), "utf8")
 const assets = new Map([
   ["/", "index.html"],
   ["/app.js", "app.js"],
@@ -43,6 +36,11 @@ function strip(body) {
 
 export async function studio({ file, port = 4477, open = false } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid port")
+  const resources =
+    typeof PACKED_STUDIO !== "undefined"
+      ? JSON.parse(decode(readFileSync(new URL("./studio.bin", import.meta.url))).toString())
+      : {}
+  const read = (p) => resources[p] ?? readFileSync(new URL(p, import.meta.url), "utf8")
   const project = file
     ? {
         name: basename(file),

@@ -78,16 +78,20 @@ The reader parses the file with Python's `ast` module and interprets a bounded, 
 | --- | --- |
 | Math and text | `MathTex`, `Tex` (text mode is wrapped for KaTeX), `Text`, `Title`, `DecimalNumber`, `Integer` |
 | Shapes | `Dot`, `Circle`, `Square`, `Rectangle`, `Triangle`, `RegularPolygon`, `Polygon`, `Line`, `DashedLine`, `Arrow`, `DoubleArrow`, `Vector`, `Arc`, `Ellipse`, `Elbow`, `Angle`, `RightAngle`, `SurroundingRectangle`, `Brace`, `Cross` |
+| Regions | `Union`, `Intersection`, `Difference` and `Exclusion` on closed polygonal contours |
+| Teaching | `BraceBetweenPoints`, `BarChart` and `Code(code_string=...)` with `Indicate(code.code_lines[i])` |
 | Groups | `VGroup` / `Group` with `arrange`, indexing and slicing |
 | Plots | `Axes` / `NumberPlane` / `NumberLine` with `plot`, `c2p`, `get_axis_labels`, `get_area`, `get_riemann_rectangles`, `add_coordinates`; `ParametricFunction`, `FunctionGraph` |
 | Animations | `Create`, `Write`, `FadeIn`, `FadeOut`, `Indicate`, `Transform`, `ReplacementTransform`, `TransformMatchingTex`, `TransformFromCopy`, `MoveAlongPath`, `Rotate`, `ApplyMatrix`, `LaggedStart`, `AnimationGroup`, `Succession`, `.animate` chains (`shift`, `move_to`, `next_to`, `to_edge`, `scale`, `rotate`, `apply_matrix`, ...), `run_time`, `rate_func`, `lag_ratio`, `path_arc` |
-| Live values | `ValueTracker` with `.animate.set_value` / `increment_value` and `always_redraw(lambda: ...)`. Redraws are sampled into keyframes at 24 fps (at most 480 frames) over the interval in which their inputs change. |
+| Live values | `ValueTracker` with `.animate.set_value` / `increment_value` and `always_redraw(lambda: ...)`. Redraws are sampled into keyframes at 24 fps (at most 480 intervals) over the interval in which their inputs change. |
 | Camera | `MovingCameraScene` `self.camera.frame.animate.scale(...).move_to(...)`, `save_state` / `Restore`, which become block camera `focus` entries |
+| Loupes and matrices | `ZoomedScene` with `activate_zooming` and frame tracks, `LinearTransformationScene` with `add_vector` and `apply_matrix` |
+| Updaters | A single-argument lambda may set an absolute position or value, or replace the drawing with `become`. The translator samples tracker changes into inert frames. |
 | Control flow | `for` loops over `range` or lists, `if`, comprehensions, f-strings, helper methods and functions, numpy/math functions |
 
 **Diagnostics.** Each diagnostic gives a line, a column, a stable code (`E-updater`, `E-submobject`, `W-style-animation`, `W-collision`, ...) and, where possible, a hint. Errors mark statements that were skipped. Warnings mark approximations: Lyranim cannot animate color or font size, so `.animate.set_color` keeps the original color. Lyranim has no fade-in effect, so `FadeIn` draws the object in. `W-collision` flags text and math whose estimated boxes overlap while both are visible. Extents are estimated from glyph counts, so the browser audit (`npm run audit`) is authoritative. `translate(..., strict=True)` and `from_manim` raise on any error. Item ids follow your variable names, and `metadata.manim.lines` maps each id to its source line.
 
-**Not translated, with alternatives:** `ThreeDScene` (use `models.mesh`, `models.sphere` or `models.ode`), updaters (use `always_redraw` with a `ValueTracker`), indexing into `MathTex` parts (use `{{ }}` groups and `TransformMatchingTex`), `random` (use fixed values), and per-term colors (use separate objects).
+**Not translated, with alternatives:** `ThreeDScene` (use `models.mesh`, `models.sphere` or `models.ode`), time-delta updaters (use an absolute position from a `ValueTracker`), indexing into `MathTex` parts (use `{{ }}` groups and `TransformMatchingTex`), `random` (use fixed values), and per-term colors (use separate objects).
 
 ## Command line
 

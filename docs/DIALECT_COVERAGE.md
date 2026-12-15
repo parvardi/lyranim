@@ -14,8 +14,8 @@ Each motion probe passes scene text to the [bounded reader](../python/lyranim/_m
 | --- | --- | --- |
 | Scene and time | `Scene`, `Wait` | subset |
 | Moving camera | `MovingCameraScene`, `Restore` | subset |
-| Inset camera | `ZoomedScene` | diagnostic |
-| Linear scene | `LinearTransformationScene` | diagnostic |
+| Inset camera | `ZoomedScene` | subset |
+| Linear scene | `LinearTransformationScene` | subset |
 | External and spatial scenes | `SpecialThreeDScene`, `ThreeDScene`, `VoiceoverScene` | diagnostic |
 | Writing and creation | `AddTextLetterByLetter`, `AddTextWordByWord`, `Create`, `DrawBorderThenFill`, `FadeIn`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `ShowCreation`, `SpinInFromNothing`, `SpiralIn`, `Write` | mapped |
 | Removal | `FadeOut`, `RemoveTextLetterByLetter`, `ShrinkToCenter`, `Uncreate`, `Unwrite` | mapped |
@@ -26,10 +26,13 @@ Each motion probe passes scene text to the [bounded reader](../python/lyranim/_m
 | Path, affine and target motion | `MoveAlongPath`, `Rotate`, `ApplyMatrix`, `ScaleInPlace`, `MoveToTarget`, `.animate` | subset |
 | Numbers | `Integer`, `ChangeDecimalToValue` | mapped |
 | Sampled dependencies | `ValueTracker`, `DecimalNumber`, `always_redraw` | mapped |
-| Updaters | `add_updater` | diagnostic |
+| Updaters | `add_updater` | mapped |
 | Rejected call | `ApplyFunction`, `ApplyPointwiseFunction`, `Homotopy`, `Rotating`, `Variable` | diagnostic |
 | Style timing only | `FadeToColor` | timing |
-| Specialized objects | `Union`, `Difference`, `Intersection`, `Exclusion`, `BraceBetweenPoints`, `BarChart`, `Code` | diagnostic |
+| Polygon regions | `Union`, `Difference`, `Intersection`, `Exclusion` | subset |
+| Measurements | `BraceBetweenPoints` | subset |
+| Signed bars | `BarChart` | subset |
+| Line focus | `Code` | subset |
 | Object constructors | `Angle`, `AnnularSector`, `Annulus`, `Arc`, `Arrow`, `Axes`, `BackgroundRectangle`, `Brace`, `Circle`, `Cross`, `CurvedArrow`, `DashedLine`, `Dot`, `DoubleArrow`, `Elbow`, `Ellipse`, `FunctionGraph`, `Group`, `Line`, `MarkupText`, `MathTex`, `NumberLine`, `NumberPlane`, `Paragraph`, `ParametricFunction`, `Polygon`, `Polyline`, `Rectangle`, `RegularPolygon`, `RightAngle`, `RoundedRectangle`, `Sector`, `SmallDot`, `Square`, `SurroundingRectangle`, `Tex`, `Text`, `Title`, `Triangle`, `VGroup`, `VMobject`, `Vector` | registry |
 
 ## CTAN packages and extensions

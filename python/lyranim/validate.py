@@ -588,8 +588,11 @@ def _item(item: Any, where: str, nested: bool = False) -> None:
                 raise TapeError("Invalid redraw track", f"{where}/frames/{i}")
             for j, p in enumerate(frame):
                 _item(p, f"{where}/frames/{i}/{j}", nested=True)
+    contour = len(item["points"]) if kind == "path" else 0
     for k, e in enumerate(item.get("effects") or []):
-        _effect(item, e, f"{where}/effects/{k}")
+        _effect(item, e, f"{where}/effects/{k}", contour)
+        if e["kind"] == "morph":
+            contour = len(e["to"][0]["points"]) if len(e["to"]) == 1 else 0
 
 
 def _text(item, where):
@@ -657,7 +660,7 @@ def _path(item, where):
         raise TapeError("Invalid dash pattern", where)
 
 
-def _effect(item, e, where):
+def _effect(item, e, where, contour):
     _timing(e, where)
     kind = e.get("kind")
     if kind not in _EFFECTS:
@@ -674,6 +677,8 @@ def _effect(item, e, where):
             or not isinstance(to, list)
             or not 0 < len(to) <= 256
             or not all(_geometry(p) and p["points"] for p in to)
+            or type(e.get("pointwise", False)) is not bool
+            or e.get("pointwise") and (len(to) != 1 or len(to[0]["points"]) != contour)
         ):
             raise TapeError("Invalid morph", where)
     if kind == "move" and (
@@ -776,6 +781,25 @@ def validate_tape(tape: Any) -> Dict[str, Any]:
             raise TapeError("Too many items", where)
         for j, item in enumerate(b["items"]):
             _item(item, f"{where}/items/{j}")
+        if "loupe" in b:
+            lens = b["loupe"]
+            if (
+                not isinstance(lens, dict)
+                or not _point(lens.get("center"))
+                or not _point(lens.get("at"))
+                or not _pos(lens.get("zoom"))
+                or not _pos(lens.get("radius"))
+                or lens["radius"] > 480
+                or not _num(lens.get("start"))
+                or lens["start"] < 0
+                or not isinstance(lens.get("track", []), list)
+                or len(lens.get("track", [])) > 10000
+            ):
+                raise TapeError("Invalid loupe", where)
+            for k, f in enumerate(lens.get("track", [])):
+                _timing(f, f"{where}/loupe/track/{k}")
+                if not _point(f.get("center")) or not _pos(f.get("zoom")):
+                    raise TapeError("Invalid loupe pose", where)
         for k, f in enumerate(b.get("focus") or []):
             _timing(f, f"{where}/focus/{k}")
             if not _point(f.get("center")) or not _pos(f.get("zoom")):

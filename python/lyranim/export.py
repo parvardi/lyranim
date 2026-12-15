@@ -213,6 +213,24 @@ def _route_at(points, k):
     return list(points[-1])
 
 
+def _focus(item, theme, t):
+    if item["kind"] != "text" or item.get("family") != "mono":
+        return item
+    for e in item.get("effects", []):
+        if e["kind"] == "indicate" and e["start"] <= t < e["start"] + e["duration"]:
+            k = min(1, 3 * math.sin(math.pi * _progress(t, e)))
+            color = item.get("color", "ink")
+            if isinstance(color, dict):
+                color = color["dark" if theme == "obsidian-cinema" else "light"]
+            first, last = THEMES[theme].get(color, color), THEMES[theme]["amber"]
+            rgb = "#"
+            for i in (1, 3, 5):
+                a, b = int(first[i : i + 2], 16), int(last[i : i + 2], 16)
+                rgb += format(math.floor(a + (b - a) * k + 0.5), "02x")
+            return dict(item, color=rgb)
+    return item
+
+
 def _state(item: Mapping[str, Any], t: float) -> Dict[str, Any]:
     scale = 1.0
     alpha, draw, offset = item.get("opacity", 1), 1.0, [0.0, 0.0]
@@ -237,6 +255,10 @@ def _state(item: Mapping[str, Any], t: float) -> Dict[str, Any]:
             value = e["tex"]
         elif kind == "morph" and t >= e["start"] + e["duration"]:
             geometry = e["to"]
+        elif kind == "morph" and e.get("pointwise") and t >= e["start"]:
+            source = (geometry or [item])[0]["points"]
+            target = e["to"][0]
+            geometry = [dict(target, points=[_arc_mix(p, q, _clamp(k)) for p, q in zip(source, target["points"])])]
     return {"scale": scale, "alpha": alpha, "draw": draw, "offset": offset, "value": value, "geometry": geometry}
 
 
@@ -291,7 +313,7 @@ class _Picture:
                 opts.append("{Stealth}-{Stealth}" if arrow == "both" else "-{Stealth}")
             cmd = "\\draw"
             if item.get("fill") is not None and closed:
-                cmd = "\\filldraw"
+                cmd = "\\fill" if item.get("width") == 0 else "\\filldraw"
                 opts.append("fill=" + self.paint(item["fill"]))
                 opts.append(f"fill opacity={_r(item.get('fillOpacity', 1) * st['alpha'])}")
             cubics = g.get("cubics") if st["draw"] >= 1 and not st["offset"][0] and not st["offset"][1] else None
@@ -328,6 +350,8 @@ class _Picture:
         dx, dy = st["offset"]
         value = st["value"]
         body = f"$\\displaystyle {_math(value)}$" if item["kind"] == "tex" else latex_text(" ".join(value.split("\n")))
+        if item.get("family") == "mono" and item["kind"]=="text":
+            body = "\\texttt{" + body.replace("\u200b","") + "}"
         opts = [
             f"anchor={anchor}",
             "text=" + self.paint(item.get("color", "ink")),
@@ -363,6 +387,108 @@ def _redraw_frame(item: Mapping[str, Any], t: float, params=None) -> Sequence[Ma
     return out
 
 
+def _loupe(lens, t, items, points=None):
+    """Project only the drawn geometry. Keep disconnected runs separate."""
+    if not lens or t < lens["start"]:
+        return []
+    from .geometry import _mix, _sub, _add, _scale, _dot, _perp, _cross, _dist, arc_points
+
+    center, z, at, r = lens["center"], lens["zoom"], lens["at"], lens["radius"]
+    for pose in lens.get("track", []):
+        if pose["start"] <= t:
+            k = _progress(t, pose)
+            center = _mix(center, pose["center"], k)
+            z += (pose["zoom"] - z) * k
+    rim = arc_points(at, r, steps=151)
+    parts = []
+
+    def project(p):
+        return _add(at, _scale(_sub(p, center), z))
+
+    def path(coords, **opts):
+        parts.append(dict(kind="path", points=coords, **opts))
+
+    def fill(coords, paint, opacity, fill_opacity):
+        v = list(map(project, coords))
+        if any(_dist(p, at) > r for p in v):
+            for a, b in zip(rim, rim[1:]):
+                if not v:
+                    break
+                d, p, out = _sub(b, a), v[-1], []
+                k = _cross(d, _sub(p, a))
+                for q in v:
+                    l = _cross(d, _sub(q, a))
+                    if (k < 0) != (l < 0):
+                        out.append(_mix(p, q, k / (k - l)))
+                    if l >= 0:
+                        out.append(q)
+                    p, k = q, l
+                v = out
+        if len(v) >= 3:
+            path(v, closed=True, width=0, fill=paint, opacity=opacity, fillOpacity=fill_opacity)
+
+    distance = _dist(at, center)
+    if distance > r + r / z:
+        u = _scale(_sub(at, center), 1 / distance)
+        path([_add(center, _scale(u, r / z)), _sub(at, _scale(u, r))], color="muted", dash="4 5")
+    path(rim, closed=True, width=0, fill="paper")
+    for item in items:
+        st = _state(item, t)
+        draw, opacity, offset = st["draw"], st["alpha"], st["offset"]
+        if draw <= 0 or opacity <= 0:
+            continue
+        color = item.get("color", "ink")
+        if item["kind"] == "dot":
+            pos = _add(item["at"], offset)
+            if not item.get("constrained"):
+                pos = (points or {}).get(item.get("id"), pos)
+            radius = item.get("radius", 5) * draw
+            d = _dist(pos, center)
+            if d + radius <= r / z:
+                parts.append(
+                    dict(kind="dot", at=project(pos), color=color, opacity=opacity, radius=radius * z)
+                )
+            elif d - radius < r / z:
+                fill(arc_points(pos, radius, steps=151), color, opacity, 1)
+        elif item["kind"] == "path":
+            for g in st["geometry"] or [item]:
+                v = [_add(p, offset) for p in _prefix(g["points"], draw)]
+                if g.get("closed") and draw >= 1:
+                    if item.get("fill"):
+                        fill(v, item["fill"], opacity, item.get("fillOpacity", 1))
+                    v += v[:1]
+                w = item.get("width", 2.5) * z
+                if not 0 < w < 2 * r:
+                    continue
+                run = []
+                opts = dict(color=color, width=w, opacity=opacity)
+                if item.get("dash"):
+                    opts["dash"] = item["dash"]
+                for a, b in zip(v, v[1:]):
+                    length = _dist(b, a)
+                    if not length:
+                        continue
+                    u = _scale(_sub(b, a), 1 / length)
+                    k = _sub(center, a)
+                    m = _dot(k, u)
+                    h2 = ((r - w / 2) / z) ** 2 - _dot(k, _perp(u)) ** 2
+                    h = math.sqrt(max(0, h2))
+                    start, end = max(0, m - h), min(length, m + h)
+                    if end > start:
+                        if not run:
+                            run.append(project(_add(a, _scale(u, start))))
+                        run.append(project(_add(a, _scale(u, end))))
+                    if end <= start or end < length:
+                        if len(run) > 1:
+                            path(run, **opts)
+                        run = []
+                if len(run) > 1:
+                    path(run, **opts)
+    path(arc_points(center, r / z, steps=151), closed=True, color="cyan")
+    path(rim, closed=True, color="cyan")
+    return parts
+
+
 def to_tikz(
     tape: Mapping[str, Any],
     time: Optional[float] = None,
@@ -393,11 +519,13 @@ def to_tikz(
             f"  \\fill[{pic.paint('paper')}] (0,0) rectangle ({960},{_r(block['height'])});"
         )
 
+    geometry = []
+
     def emit(item: Mapping[str, Any]) -> None:
         kind = item["kind"]
         if kind == "redraw":
             for p in _redraw_frame(item, t):
-                emit({**p, "effects": p.get("effects", [])})
+                emit({**p, "effects": [*item.get("effects", []), *p.get("effects", [])]})
             return
         if kind == "model":
             if item["model"]["type"] in ("olympiad", "inequality", "lattice"):
@@ -438,6 +566,8 @@ def to_tikz(
         if kind in ("legacy", "field", "arrow"):
             pic.lines.append(f"  % {kind} item is exported by the browser exporter only")
             return
+        if block.get("loupe"):
+            geometry.append(item)
         st = _state(item, t)
         if st["alpha"] <= 0:
             return
@@ -446,9 +576,11 @@ def to_tikz(
         elif kind == "dot":
             pic.dot(item, st)
         else:
-            pic.text(item, st)
+            pic.text(_focus(item, pic.theme, t), st)
 
     for item in block["items"]:
+        emit(item)
+    for item in _loupe(block.get("loupe"), t, geometry):
         emit(item)
     title = latex_text(" ".join(tape["title"].split()))  # one line: stays inside the % comment
     return "\n".join(

@@ -22,7 +22,7 @@
     "dist/*.d.mts",
     "dist/*/index.d.mts",
     "dist/adapters/lyran-ai-v6.d.ts",
-    "dist/studio.br",
+    "dist/studio.bin",
     "dist/index.js",
     "dist/katex.js",
     "dist/react.js",
@@ -40,7 +40,7 @@
     "dist/capabilities/manifest.js",
     "dist/capabilities.json",
     "dist/style.css",
-    "dist/manim.py.br",
+    "dist/manim.py.bin",
     "licenses/KaTeX-FONTS.txt"
   ],
   "exports": {

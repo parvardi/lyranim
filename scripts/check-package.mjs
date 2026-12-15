@@ -66,6 +66,14 @@ import {createLyranimPlayer} from 'lyranim/react'
 import {defineLyranim} from 'lyranim/element'
 import {rk45Trajectory} from 'lyranim/science'
 import {CalcChainBoard} from 'lyranim/proof'
+import {type RedrawOptions,Code,DecimalNumber,ZoomedScene,LinearTransformationScene,ValueTracker,always_redraw,addUpdater,BarChart,BraceBetweenPoints,Union} from 'lyranim/manim'
+const shape=BraceBetweenPoints([0,0],[12,12])
+const lens=new ZoomedScene("Readout").add(BarChart([1,2]),Code("mean()")).activateZooming()
+const redraw:RedrawOptions={duration:2, steps:24}
+const readout:LyranimTapeV1=lens.play(always_redraw(new ValueTracker(-1),1,DecimalNumber,redraw)).zoomTo([500,110],3).toTape()
+const map=new LinearTransformationScene("Map").add(shape).applyMatrix([[1,0],[1,1]])
+const drag=addUpdater(shape,new ValueTracker(0),2,(p,x)=>{p.points[0][0]=x})
+const both=Union([[0,0],[1,0],[0,1]],[[0,0],[1,1],[1,0]])
 import {fromTikz} from 'lyranim/tikz'
 import {extractFigures} from 'lyranim/tikz'
 import {autoload,encodeScene,decodeScene,type SceneView} from 'lyranim/web'
@@ -143,6 +151,9 @@ const p:Promise<Player>=el.ready
   assert.match(command(exe, ["--help"]), /lyranim studio/)
   const tape = JSON.parse(command(exe, ["from-manim", resolve("examples/distribute.py")]))
   assert.equal(tape.version, 1)
+  const zoom = JSON.parse(command(exe, ["from-manim", resolve("examples/manim-lens.py")]))
+  assert.ok(zoom.blocks[0].loupe.track.length)
+  assert.equal(zoom.blocks[0].items.filter((x) => x.kind === "redraw").length, 2)
   command(exe, ["from-tikz", resolve("examples/projection.tex"), "-o", "scene.json"])
   const tikz = resolve("tests/tikz-v23/02-lines.tex")
   const drawing = JSON.parse(command(exe, ["from-tikz", tikz, "--geometry", "--static"]))

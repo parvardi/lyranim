@@ -6,7 +6,7 @@
 // the earlier 11 kB literal importer cost about 3.5 kB. The rest of the
 // package packs to about 182 kB. Measured on 2026-12-14: 214,465 bytes.
 // 2.3.0 keeps the same limit. The AST-checked translator now ships in
-// dist/manim.py.br and is decompressed only for the from-manim command.
+// dist/manim.py.bin and is decompressed only for the from-manim command.
 // The verified distribution re-encodes npm's exact tar stream with Zopfli.
 // Always measure the delivered .tgz, including all headers and file contents.
 export const PACKAGE_BUDGET = 220000

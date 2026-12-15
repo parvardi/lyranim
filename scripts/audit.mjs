@@ -120,6 +120,11 @@ export async function auditTapes(
         for (const k of [0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.75, 0.9, 1])
           times.add(k === 1 ? last : b.start + (end - b.start) * k)
         for (const e of b.focus ?? []) checkpoints(e)
+        if (b.loupe) {
+          checkpoints({ start: b.loupe.start, duration: 0 })
+          for (const e of b.loupe.track ?? []) checkpoints(e)
+          flash(Math.max(b.start, b.loupe.start), end, "loupe")
+        }
         for (const x of b.items) inspect(x, b.start, end)
         const names = new Set(
           b.items.flatMap((x) =>

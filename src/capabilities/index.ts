@@ -22,6 +22,7 @@ export type LyranimModule =
   | "lyranim/geometry"
   | "lyranim/graphing"
   | "lyranim/layout"
+  | "lyranim/manim"
   | "lyranim/math"
   | "lyranim/models"
   | "lyranim/morph"
@@ -140,7 +141,50 @@ const rows = (module: LyranimModule, list: Row[]): CapabilityEntry[] =>
     ...(tape ? { tape } : {}),
   }))
 
+const scenes = ["MovingCameraScene", "ZoomedScene", "LinearTransformationScene"]
+const updates = ["addUpdater", "add_updater", "always_redraw"]
+function manim(id: string, summary: string, signatures: Record<string, string>): CapabilityEntry {
+  return {
+    id: "manim:" + id,
+    module: "lyranim/manim",
+    exports: Object.keys(signatures),
+    summary,
+    signatures,
+  }
+}
 const primitives = [
+  manim(
+    "scenes",
+    "Camera tracks, inset loupes and matrix animations",
+    Object.fromEntries(scenes.map((n) => [n, "new (title: string) => " + n])),
+  ),
+  manim("redraw", "Compile tracker callbacks to seekable frames", {
+    ValueTracker: "new (value: number, name?: string) => ValueTracker",
+    ...Object.fromEntries(
+      [...updates, "alwaysRedraw"].map((n) => [
+        n,
+        n.startsWith("add")
+          ? "(item: Primitive, tracker: ValueTracker, to: number, update: Update, options?: RedrawOptions) => Animation"
+          : "(tracker: ValueTracker, to: number, draw: Draw, options?: RedrawOptions) => Animation",
+      ]),
+    ),
+  }),
+  manim(
+    "regions",
+    "Boolean operations on closed contours",
+    Object.fromEntries(
+      ["Union", "Intersection", "Difference", "Exclusion"].map((n) => [
+        n,
+        "(left: Region, right: Region, style?: BooleanStyle) => Array<Path>",
+      ]),
+    ),
+  ),
+  manim("display", "Measurements, signed bars and code line focus", {
+    DecimalNumber: "(value: number, options?: DecimalOptions) => TextItem",
+    BraceBetweenPoints: "(a: XY, b: XY, options?: BraceOptions) => Path",
+    BarChart: "(values: Array<number>, options?: BarOptions) => Array<Primitive>",
+    Code: "(source: string, options?: CodeOptions) => Array<TextItem>",
+  }),
   ...rows("lyranim/tape", [
     [
       "item:path",
@@ -179,7 +223,11 @@ const primitives = [
       { item: "redraw" },
     ],
     ["author:compose", "AnimationGroup LaggedStart Succession play wait", "Compose animations"],
-    ["author:scene", "scene block focus ValueTracker", "Generator-based scene authoring"],
+    [
+      "author:scene",
+      ["scene block focus ValueTracker", ...scenes, ...updates].join(" "),
+      "Generator-based scene authoring",
+    ],
   ]),
   ...rows("lyranim/element", [
     ["element:lyranim-player", "defineLyranim", "<lyranim-player> custom element"],

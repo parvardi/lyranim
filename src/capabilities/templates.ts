@@ -62,7 +62,109 @@ function tikz(
   return { id, title, domain, lang: "tikz", source }
 }
 
+export function study(
+  id: string,
+  title: string,
+  block: Partial<LyranimTapeV1["blocks"][number]> & {
+    items: LyranimTapeV1["blocks"][number]["items"]
+  },
+  duration: number,
+  domain: StudioTemplate["domain"] = "linear",
+  sliders?: LyranimTapeV1["sliders"],
+): StudioTemplate {
+  const tape: LyranimTapeV1 = {
+    version: 1,
+    title,
+    duration,
+    blocks: [{ id, start: 0, height: 540, ...block }],
+    sliders,
+  }
+  return { id, title, lang: "tape", domain, source: JSON.stringify(tape) }
+}
+
 export const constructions: StudioTemplate[] = [
+  study(
+    "inset",
+    "A moving magnifier",
+    {
+      loupe: {
+        at: [745, 230],
+        radius: 142,
+        start: 0,
+        center: [210, 300],
+        zoom: 3,
+        track: [{ center: [432, 250], zoom: 4, start: 0, duration: 4 }],
+      },
+      items: [
+        {
+          kind: "path",
+          points: [
+            [98, 300],
+            [340, 300],
+            [432, 250],
+            [485, 310],
+          ],
+          color: "cyan",
+          width: 3,
+        },
+        { kind: "dot", at: [432, 250], radius: 4, color: "amber" },
+        { kind: "text", value: "Follow the corner", at: [290, 140], family: "serif", size: 34 },
+        {
+          kind: "tex",
+          value: "3\\times\\;\\to\\;4\\times",
+          at: [745, 438],
+          color: "amber",
+          size: 26,
+        },
+      ],
+    },
+    4,
+    "geometry",
+  ),
+  study(
+    "shear",
+    "Area under a shear",
+    {
+      items: [
+        {
+          kind: "path",
+          points: [
+            [360, 170],
+            [560, 170],
+            [560, 370],
+            [360, 370],
+          ],
+          closed: true,
+          fill: "cyan",
+          fillOpacity: 0.25,
+          color: "cyan",
+          effects: [
+            {
+              kind: "morph",
+              pointwise: true,
+              to: [
+                {
+                  points: [
+                    [460, 170],
+                    [660, 170],
+                    [460, 370],
+                    [260, 370],
+                  ],
+                  closed: true,
+                },
+              ],
+              start: 0,
+              duration: 3,
+            },
+          ],
+        },
+        { kind: "tex", value: "(x,y)\\mapsto (x+y,y)", at: [480, 80], size: 30 },
+        { kind: "tex", value: "\\det A=1", at: [480, 451], color: "amber", size: 28 },
+      ],
+    },
+    3,
+  ),
+
   tikz(
     "tkz-center",
     "The circumcenter",
