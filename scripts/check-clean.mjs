@@ -79,7 +79,7 @@ try {
     ),
   )
   console.log(counts)
-  assert.ok(counts.tests >= 1457 && counts.tests === counts.pass)
+  assert.ok(counts.tests >= 1458 && counts.tests === counts.pass)
   for (const key of ["fail", "skipped", "cancelled", "todo"]) assert.equal(counts[key], 0)
   exec(["run", "test:python"])
   if (review) {

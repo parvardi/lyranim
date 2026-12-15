@@ -71,14 +71,18 @@ export function reviewSources() {
     "src/tape.ts",
     "tests/v2-exports.json",
     "tests/coverage-tex.json",
+    "tests/portable-v6.json",
     "tests/tikz-v23/fixtures.mjs",
-    ...["tests/tikz-v22", "tests/tikz-v23"].flatMap((dir) => [
-      dir + "/native.json",
-      ...readdirSync(dir, { withFileTypes: true })
-        .filter((f) => f.isFile() && /^\d\d-[\w-]+\.tex$/.test(f.name))
-        .map((f) => dir + "/" + f.name)
-        .sort(),
-    ]),
+    // Only include named inputs from the two native reference manifests.
+    ...["tests/tikz-v22", "tests/tikz-v23"].flatMap((dir) => {
+      const manifest = dir + "/native.json"
+      const { points } = JSON.parse(readFileSync(manifest, "utf8"))
+      const inputs = Object.keys(points).map((name) => {
+        assert.match(name, /^\d\d-[\w-]+\.tex$/)
+        return dir + "/" + name
+      })
+      return [manifest, ...inputs]
+    }),
     "docs/WEB_STUDIO.md",
     "examples/manuscript.tex",
     "python/README.md",
@@ -195,9 +199,13 @@ export function reviewIndex(root, passes, films = []) {
   const marker = '"__RECORDS__"'
   assert.equal(template.split(marker).length, 2)
   const html = template.replace(marker, () => JSON.stringify(records).replaceAll("<", "\\u003c"))
-  const files = ["index.html"]
   writeFileSync(join(root, "index.html"), html)
-  // Preserve relative links in the audit notes inside the archive.
+  return ["index.html", ...copyReviewSources(root)]
+}
+
+// Validate the offline documentation independently of the expensive gallery render.
+export function copyReviewSources(root) {
+  const files = []
   for (const file of reviewSources()) {
     const dest = join(root, file)
     mkdirSync(dirname(dest), { recursive: true })
