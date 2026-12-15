@@ -369,6 +369,7 @@ def to_tikz(
     *,
     theme: Optional[str] = None,
     background: bool = True,
+    cli=None,
 ) -> str:
     """A standalone LaTeX document for the frame at ``time`` (default: the end)."""
     tape = validate_tape(dict(tape))
@@ -378,6 +379,13 @@ def to_tikz(
     theme = theme or tape.get("theme", "obsidian-cinema")
     if theme not in THEMES:
         raise ValueError("Unknown theme")
+    if cli is not None:
+        from ._engine import run_cli
+
+        args = ["to-tikz", "-", "--portable", "--time", str(t), "--theme", theme]
+        if not background:
+            args.append("--transparent")
+        return run_cli(cli, tape, args)
     block = [b for b in tape["blocks"] if b["start"] <= t][-1]
     pic = _Picture(theme)
     if background:

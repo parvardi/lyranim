@@ -94,12 +94,14 @@
     "pack:verified": "node scripts/pack-verified.mjs",
     "verify:downstream": "node scripts/verify-downstream.mjs",
     "audit:coverage": "npm run compile && node scripts/audit-coverage.mjs",
+    "check:tikz-v23": "npm run compile && node scripts/check-tikz-v23.mjs",
     "check:tikz-v22": "npm run compile && node scripts/check-tikz-v22.mjs"
   },
   "dependencies": {
     "katex": "0.19.1"
   },
   "devDependencies": {
+    "@gfx/zopfli": "1.0.15",
     "@jridgewell/sourcemap-codec": "1.6.0",
     "@types/node": "22.20.8",
     "@types/react": "^19.3.3",

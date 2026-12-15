@@ -1,0 +1,13 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usetikzlibrary{positioning,fit}
+% @points A B C F
+\begin{document}
+% @title A fitted pair of states
+\begin{tikzpicture}[minimum size=1cm,outer sep=0pt]
+\node[draw] (A) at (0,0) {$A$};
+\node[draw,right=1.5cm of A] (B) {$B$};
+\node[draw,below=1cm of B] (C) {$C$};
+\node[draw,blue,dashed,inner sep=.3cm,fit=(A)(B)] (F) {};
+\draw[->] (B) -- (C);
+\end{tikzpicture}
+\end{document}

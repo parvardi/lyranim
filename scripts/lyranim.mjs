@@ -7,7 +7,14 @@ import { spawnSync } from "node:child_process"
 
 import { auditTapes } from "./audit.mjs"
 import { upgradeTex } from "./upgrade-tex.mjs"
-import { parseTape, adaptTape, fromTikz, toTikzTex, renderPosterSvg } from "../dist/index.js"
+import {
+  parseTape,
+  adaptTape,
+  fromTikz,
+  compileTikz,
+  toTikzTex,
+  renderPosterSvg,
+} from "../dist/index.js"
 import { browserSession } from "./browser.mjs"
 import { studio } from "./studio.mjs"
 import { renderVideo } from "./video.mjs"
@@ -100,12 +107,16 @@ if (command === "autoload") {
   console.log(JSON.stringify(summary))
   if (summary.errors) process.exitCode = 1
 } else if (command === "from-tikz" && file) {
-  const tape = fromTikz(readFileSync(file, "utf8"), {
-    title: flags.includes("--title") ? flag("--title") : undefined,
-    draggable: !flags.includes("--static"),
-    animate: !flags.includes("--still"),
-    duration: flags.includes("--duration") ? Number(flag("--duration")) : undefined,
-  })
+  const tape = (flags.includes("--geometry") ? compileTikz : fromTikz)(
+    readFileSync(file === "-" ? 0 : file, "utf8"),
+    {
+      title: flags.includes("--title") ? flag("--title") : undefined,
+      draggable: flags.includes("--static") ? false : undefined,
+      animate: flags.includes("--still") ? false : undefined,
+      duration: flags.includes("--duration") ? Number(flag("--duration")) : undefined,
+      ...(flags.includes("--options") ? JSON.parse(flag("--options")) : {}),
+    },
+  )
   const json = JSON.stringify(tape, null, 2) + "\n"
   if (flags.includes("-o")) writeFileSync(flag("-o"), json)
   else process.stdout.write(json)
@@ -181,7 +192,7 @@ if (command === "autoload") {
   }
 } else {
   console.log(
-    "lyranim upgrade-tex manuscript.tex [-o directory]\nlyranim autoload [-o lyranim-autoload.global.js]\nlyranim studio [lesson.ts|tape.json|diagram.tex] [--port 4477] [--no-open]\nlyranim poster scene.json|diagram.tex [-o card.svg] [--samples count] [--time seconds] [--theme name]\nlyranim export scene.json|diagram.tex -o frame.tex|svg|html|json|mp4|webm [--time seconds] [--theme name] [--transparent]\nlyranim render-video scene.json -o film.mp4|webm [--fps 60] [--from seconds] [--to seconds] [--png]\nlyranim bundle-html scene.json|diagram.tex [-o lesson.html] [--mode cinema|scroll] [--autoplay] [--no-controls]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex [-o tape.json] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
+    "lyranim upgrade-tex manuscript.tex [-o directory]\nlyranim autoload [-o lyranim-autoload.global.js]\nlyranim studio [lesson.ts|tape.json|diagram.tex] [--port 4477] [--no-open]\nlyranim poster scene.json|diagram.tex [-o card.svg] [--samples count] [--time seconds] [--theme name]\nlyranim export scene.json|diagram.tex -o frame.tex|svg|html|json|mp4|webm [--time seconds] [--theme name] [--transparent]\nlyranim render-video scene.json -o film.mp4|webm [--fps 60] [--from seconds] [--to seconds] [--png]\nlyranim bundle-html scene.json|diagram.tex [-o lesson.html] [--mode cinema|scroll] [--autoplay] [--no-controls]\nlyranim to-tikz scene.json [-o frame.tex] [--ms milliseconds] [--portable]\nlyranim from-tikz diagram.tex|- [-o tape.json] [--geometry] [--static] [--still] [--duration seconds]\nlyranim worksheet tape.json -o sheet.pdf|svg|tex\nlyranim audit [tape.json] [--both-themes] [--fps 1-240] [--all-sliders]\nlyranim from-manim input.py [--scene Name] [-o tape.json]",
   )
   if (command && command !== "--help") process.exitCode = 1
 }

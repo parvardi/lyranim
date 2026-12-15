@@ -32,6 +32,7 @@ import {
 import { createHash } from "node:crypto"
 import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { compressPackage } from "./compress-package.mjs"
 import { spawnSync } from "node:child_process"
 
 const args = process.argv.slice(2)
@@ -127,7 +128,8 @@ try {
       here,
     )
     if (!packed.ok) throw Error("npm pack failed\n" + packed.output)
-    tarball = join(work, JSON.parse(packed.output.slice(packed.output.indexOf("[")))[0].filename)
+    const [raw] = JSON.parse(packed.output.slice(packed.output.indexOf("[")))
+    tarball = join(work, (await compressPackage(work, raw)).filename)
   }
   const bytes = readFileSync(tarball).length
   report.candidate.tarball = { bytes, sha256: sha(tarball) }
@@ -170,7 +172,9 @@ try {
   // package.json and lockfile. Model the upgrade under test: the harness copies
   // (never the source) pin whichever build is installed, as a sync would.
   const manifests = ["package.json", "package-lock.json"].filter((f) => existsSync(join(source, f)))
-  const original = Object.fromEntries(manifests.map((f) => [f, readFileSync(join(source, f), "utf8")]))
+  const original = Object.fromEntries(
+    manifests.map((f) => [f, readFileSync(join(source, f), "utf8")]),
+  )
   const pin = (version, integrity) => {
     if (original["package.json"]) {
       const pkg = JSON.parse(original["package.json"])
@@ -191,8 +195,7 @@ try {
       writeFileSync(join(harness, "package-lock.json"), JSON.stringify(lock, null, 2) + "\n")
     }
   }
-  const integrity =
-    "sha512-" + createHash("sha512").update(readFileSync(tarball)).digest("base64")
+  const integrity = "sha512-" + createHash("sha512").update(readFileSync(tarball)).digest("base64")
   const installCandidate = () => {
     clear(join(modules, "lyranim"))
     mkdirSync(join(modules, "lyranim"))

@@ -16,6 +16,8 @@ import {
 import {
   type Cubic,
   type Circle as CircleType,
+  type Dock,
+  dockPath,
   type Line,
   Circle,
   lineCubic,
@@ -50,6 +52,8 @@ import {
   unwrap,
   xyz,
 } from "./syntax.js"
+import { positionNode, hatch } from "./diagrams.js"
+import type { Dialect } from "./extension.js"
 import { pathStyle, intersections, parts, decorate } from "./paths.js"
 
 export type TikzOptions = {
@@ -123,6 +127,8 @@ export function picture(
   config: TikzOptions,
   vars: Vars,
   styles: Map<string, string>,
+  dialect?: Dialect,
+  wire?: typeof import("./circuits.js").dipole,
 ) {
   const colors = new Map(
     [...source.matchAll(/\\definecolor\s*\{([\w-]+)\}\s*\{HTML\}\s*\{([\da-f]{6})\}/gi)].map(
@@ -149,11 +155,19 @@ export function picture(
   const global: Named = Object.create(null)
   const items: Primitive[] = [],
     decorators = new Map<Path, Options>(),
+    sizes = new Map<string, Dock>(),
     nodes = new Set<string>()
   const term = (s: string) => pgfMath(s, vars)
   let budget = 12000,
     expanded = 4000000,
     vertices = 0
+  function output(sourceSpan: SourceSpan) {
+    return (p: Primitive) => {
+      if (p.kind === "path") vertices += p.points.length
+      if (--budget < 0 || vertices > 300000) throw Error("TikZ expansion budget exceeded")
+      items.push({ ...p, sourceSpan: p.sourceSpan ?? sourceSpan })
+    }
+  }
   function makeNode(
     at: XY,
     body: string,
@@ -277,7 +291,10 @@ export function picture(
           const [where, caption] = split(v, ":")
           makeNode(at, caption ?? where, options(caption ? where : "above"), sourceSpan)
         }
-      } else makeNode(at, c.group(), attrs, sourceSpan, id)
+      } else {
+        if (!pixels) at = positionNode(attrs, at, coords, sizes, id, output(sourceSpan))
+        makeNode(at, c.group(), attrs, sourceSpan, id)
+      }
       if (c.skip().rest) throw Error("Unexpected " + c.rest.slice(0, 32))
       return
     }
@@ -309,6 +326,10 @@ export function picture(
             ? [circle]
             : parts(reversed ? g.points.slice().reverse() : g.points, g.closed)),
         )
+      if (style.has("pattern")) {
+        hatch(g, style, output(sourceSpan))
+        if (!style.has("fill")) g.fill = undefined
+      }
       if (g.width || g.fill) {
         items.push(g)
         if (style.has("decoration")) decorators.set(g, style)
@@ -347,7 +368,18 @@ export function picture(
           (g.arrow && (handles.has(first) || handles.has(last))))
       ) {
         const [from, to] = back ? [last, first] : [first, last]
-        g.dock = { from: from || undefined, to: to || undefined, pad: 8 }
+        const box = (key: string) => sizes.get(key)
+        if (box(from) || box(to)) {
+          const cut = dockPath(g, box(from), box(to), 0.02)
+          if (cut.points.length < 2) return
+          g = { ...g, ...cut }
+        }
+        if ((!box(from) && from) || (!box(to) && to))
+          g.dock = {
+            from: box(from) ? undefined : from || undefined,
+            to: box(to) ? undefined : to || undefined,
+            pad: 8,
+          }
       }
       emit(g, undefined, back, style)
     }
@@ -456,13 +488,36 @@ export function picture(
             chain.push([a, first, second, current])
             curved = true
           } else {
-            const b = point()
+            const loop = [...edge.keys()].find((k) => /^loop\b/.test(k))
+            const b = loop && c.eat("()") ? a : point()
+            if (join === "to" && wire?.(a, b, edge, coords, output(sourceSpan))) {
+              stroke(chain.splice(0), curved, false, startName, from, o)
+              startName = lastName
+              curved = false
+              current = b
+              along = (t) => mix(a, b, t)
+              for (const n of notes)
+                if (n.body) makeNode(along(0.5), n.body, n.style, sourceSpan, n.id)
+              continue
+            }
             if (join === "|-") corner = elbow(matrix, a, b)
             if (join === "-|") corner = elbow(matrix, b, a)
             if (corner) line(corner)
             const left = edge.has("bend left"),
               right = edge.has("bend right")
-            if (!corner && (left || right || edge.has("out") || edge.has("in"))) {
+            if (loop) {
+              const t = loop.includes("right")
+                ? 0
+                : loop.includes("left")
+                  ? Math.PI
+                  : loop.includes("below")
+                    ? -Math.PI / 2
+                    : Math.PI / 2
+              const k = 2.4 * (sizes.get(from)?.radius ?? 0.55) + 0.8
+              chain.push([a, add(a, cis(t + 0.55, k)), add(a, cis(t - 0.55, k)), b])
+              current = b
+              arcEdge = true
+            } else if (!corner && (left || right || edge.has("out") || edge.has("in"))) {
               // PGF's default control length is 0.3915 of the local chord.
               // Bend angles are relative to it. Explicit in/out are absolute.
               const d = localPoint({ ...matrix, o: a }, b)
@@ -742,9 +797,37 @@ export function picture(
         }
         continue
       }
-      const kind = c
-        .take(/^\\(?:coordinate|node|draw|path|filldraw|fill|shadedraw|shade|pic)\b/)
-        .slice(1)
+      const kind = /^\\pic\b[^;]*\{braid\s*=/.test(c.rest)
+        ? ""
+        : c.take(/^\\(?:coordinate|node|draw|path|filldraw|fill|shadedraw|shade|pic)\b/).slice(1)
+      if (!kind && dialect) {
+        const span = { start: original(start), end: original(start) }
+        dialect({
+          c,
+          span,
+          coords,
+          items,
+          o: scope.style,
+          num: term,
+          at: (s) => tikzCoordinate(s, coords, vars, scope.matrix),
+          stroke: (s) => {
+            const i = items.length
+            statement("draw", s, scope, span)
+            const g = items.splice(i)
+            if (!g.every((p) => p.kind === "path")) throw Error("Expected strand")
+            return g as Path[]
+          },
+          base: (id, raw) => {
+            if (--budget < 0) throw Error("TikZ expansion budget exceeded")
+            statement("coordinate", "(" + id + ") at (" + raw + ")", scope, span)
+          },
+          emit: output(span),
+        })
+        if (c.i > start) {
+          span.end = original(c.i)
+          continue
+        }
+      }
       if (!kind)
         throw Error("Unsupported TikZ command at " + start + " near " + c.rest.slice(0, 28))
       const body = c.until(";")
@@ -757,15 +840,19 @@ export function picture(
     if (nested) throw Error("Missing scope end")
   }
   const c = new Cursor(source),
-    tag = "\\begin{tikzpicture}"
+    env = source.includes("\\begin{circuitikz}") ? "circuitikz" : "tikzpicture",
+    tag = "\\begin{" + env + "}"
   const pos = source.indexOf(tag)
   let list = ""
   if (pos >= 0) {
-    const stop = source.indexOf("\\end{tikzpicture}", pos)
+    const stop = source.indexOf("\\end{" + env + "}", pos)
     if (stop < 0) throw Error("Missing end of tikzpicture")
     c.s = source.slice(0, stop)
     c.i = pos + tag.length
     list = c.options()
+  } else if (source.includes("\\begin{document}")) {
+    c.i = source.indexOf("\\begin{document}") + "\\begin{document}".length
+    c.s = source.slice(0, source.indexOf("\\end{document}", c.i))
   }
   // Camera settings usually precede the picture in the preamble.
   if (pos > 0) {

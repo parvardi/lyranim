@@ -15,6 +15,7 @@ from typing import List, Optional
 from . import __version__
 from .export import AUTOLOAD_URL, standalone_html, to_tikz, typescript_module
 from .manim import translate
+from .tikz import from_tikz
 from .narration import to_webvtt
 from .poster import audit, render_poster_svg
 from .share import STUDIO_URL, studio_url
@@ -153,12 +154,30 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--cli", default="lyranim")
     p.set_defaults(run=audit_cmd)
 
+    p = sub.add_parser("from-tikz", help="import a drawing through the npm CLI")
+    p.add_argument("file")
+    p.add_argument("-o", "--out")
+    p.add_argument("--cli", default="lyranim")
+    p.add_argument("--duration", type=float, default=5)
+    p.add_argument("--static", action="store_true")
+    p.add_argument("--still", action="store_true")
+    p.set_defaults(
+        run=lambda a: _write(
+            a.out,
+            from_tikz(
+                sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8"),
+                cli=a.cli, duration=a.duration, draggable=not a.static, animate=not a.still,
+            ).to_json(indent=2),
+        )
+    )
+
     p = sub.add_parser("tikz", help="export one frame as a standalone TikZ document")
     p.add_argument("file")
     p.add_argument("-o", "--out")
     p.add_argument("--time", type=float)
     p.add_argument("--theme", choices=["obsidian-cinema", "warm-monograph"])
-    p.set_defaults(run=lambda a: _write(a.out, to_tikz(_load(a.file), a.time, theme=a.theme)))
+    p.add_argument("--cli", help="use the npm CLI for all live models")
+    p.set_defaults(run=lambda a: _write(a.out, to_tikz(_load(a.file), a.time, theme=a.theme, cli=a.cli)))
 
     p = sub.add_parser("html", help="export a standalone .html page")
     p.add_argument("file")

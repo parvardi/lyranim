@@ -38,25 +38,25 @@ Tier 1 covers core lessons, tier 2 covers specialized diagrams, and tier 3 track
 
 | Tier | Package or library | Scope | Local file | Import |
 | --- | --- | --- | --- | --- |
-| 1 | `tkz-base` | coordinates and drawing helpers | `tkz-base.sty` | unclaimed |
-| 1 | `tkz-euclide` | Euclidean constructions | `tkz-euclide.sty` | unclaimed |
-| 1 | `tkz-tab` | sign and variation tables | `tkz-tab.sty` | unclaimed |
+| 1 | `tkz-base` | coordinates and drawing helpers | `tkz-base.sty` | [subset](../tests/tikz-v23/04-base.tex) |
+| 1 | `tkz-euclide` | Euclidean constructions | `tkz-euclide.sty` | [subset](../tests/tikz-v23/03-secant.tex) |
+| 1 | `tkz-tab` | sign and variation tables | `tkz-tab.sty` | [subset](../tests/tikz-v23/05-variation.tex) |
 | 1 | `pgfplots` | Cartesian axes and series | `pgfplots.sty` | [subset](../examples/bell.tex) |
-| 1 | `pgfplots.fillbetween` | area between curves | `tikzlibrarypgfplots.fillbetween.code.tex` | unclaimed |
-| 1 | `pgfplots.groupplots` | axis arrays | `tikzlibrarypgfplots.groupplots.code.tex` | unclaimed |
-| 1 | `pgfplots.polar` | polar axes | `tikzlibrarypgfplots.polar.code.tex` | unclaimed |
-| 1 | `pgfplots.errors` | explicit error bars | `pgfplots.sty` | unclaimed |
+| 1 | `pgfplots.fillbetween` | area between curves | `tikzlibrarypgfplots.fillbetween.code.tex` | [subset](../tests/tikz-v23/08-area.tex) |
+| 1 | `pgfplots.groupplots` | axis arrays | `tikzlibrarypgfplots.groupplots.code.tex` | [subset](../tests/tikz-v23/09-groups.tex) |
+| 1 | `pgfplots.polar` | polar axes | `tikzlibrarypgfplots.polar.code.tex` | [subset](../tests/tikz-v23/10-polar.tex) |
+| 1 | `pgfplots.errors` | explicit error bars | `pgfplots.sty` | [subset](../tests/tikz-v23/11-uncertainty.tex) |
 | 1 | `tikz-3dplot` | orthographic frames | `tikz-3dplot.sty` | [subset](../tests/tikz-v22/23-cube.tex) |
 | 1 | `tikz-cd` | commutative diagrams | `tikz-cd.sty` | [subset](../examples/chase.tex) |
-| 1 | `forest` | bracket trees | `forest.sty` | unclaimed |
-| 1 | `tikz-qtree` | bracket trees | `tikz-qtree.sty` | unclaimed |
+| 1 | `forest` | bracket trees | `forest.sty` | [subset](../tests/tikz-v23/12-forest.tex) |
+| 1 | `tikz-qtree` | bracket trees | `tikz-qtree.sty` | [subset](../tests/tikz-v23/13-qtree.tex) |
 | 2 | `tkz-berge` | graph families | `tkz-berge.sty` | unclaimed |
-| 2 | `quantikz` | quantum gates | `quantikz.sty` | unclaimed |
-| 2 | `circuitikz` | dipoles | `circuitikz.sty` | unclaimed |
-| 2 | `braids` | signed braid words | `tikzlibrarybraids.code.tex` | unclaimed |
-| 2 | `knots` | crossing gaps | `tikzlibraryknots.code.tex` | unclaimed |
-| 2 | `ytableau` | Young tableaux | `ytableau.sty` | unclaimed |
-| 2 | `youngtab` | Young tableaux | `youngtab.sty` | unclaimed |
+| 2 | `quantikz` | quantum gates | `quantikz.sty` | [subset](../tests/tikz-v23/21-quantum.tex) |
+| 2 | `circuitikz` | dipoles | `circuitikz.sty` | [subset](../tests/tikz-v23/20-circuit.tex) |
+| 2 | `braids` | signed braid words | `tikzlibrarybraids.code.tex` | [subset](../tests/tikz-v23/18-braid.tex) |
+| 2 | `knots` | crossing gaps | `tikzlibraryknots.code.tex` | [subset](../tests/tikz-v23/19-knot.tex) |
+| 2 | `ytableau` | Young tableaux | `ytableau.sty` | [subset](../tests/tikz-v23/06-tableau.tex) |
+| 2 | `youngtab` | Young tableaux | `youngtab.sty` | [subset](../tests/tikz-v23/07-young.tex) |
 | 3 | `chemfig` | molecules | `chemfig.sty` | unclaimed |
 | 3 | `tikz-feynman` | particle diagrams | `tikz-feynman.sty` | unclaimed |
 | 3 | `tikz-karnaugh` | logic maps | `tikzlibrarykarnaugh.code.tex` | unclaimed |
@@ -75,7 +75,7 @@ Rows merge same-named PGF and TikZ files. Subsets refer to individual operations
 | `arrows` | pgf, tikz | unclaimed |
 | `arrows.meta` | pgf | subset · stealth tip |
 | `arrows.spaced` | pgf | unclaimed |
-| `automata` | tikz | unclaimed |
+| `automata` | tikz | [subset](../tests/tikz-v23/14-automaton.tex) |
 | `babel` | tikz | unclaimed |
 | `backgrounds` | tikz | unclaimed |
 | `bending` | tikz | unclaimed |
@@ -106,7 +106,7 @@ Rows merge same-named PGF and TikZ files. Subsets refer to individual operations
 | `decorations.text` | pgf, tikz | unclaimed |
 | `er` | tikz | unclaimed |
 | `fadings` | pgf, tikz | unclaimed |
-| `fit` | tikz | unclaimed |
+| `fit` | tikz | [subset](../tests/tikz-v23/15-fit.tex) |
 | `fixedpointarithmetic` | pgf, tikz | unclaimed |
 | `folding` | tikz | unclaimed |
 | `fpu` | pgf, tikz | unclaimed |
@@ -125,13 +125,13 @@ Rows merge same-named PGF and TikZ files. Subsets refer to individual operations
 | `math` | tikz | unclaimed |
 | `matrix` | tikz | unclaimed |
 | `mindmap` | tikz | unclaimed |
-| `patterns` | pgf, tikz | unclaimed |
+| `patterns` | pgf, tikz | [subset](../tests/tikz-v23/16-patterns.tex) |
 | `patterns.meta` | pgf, tikz | unclaimed |
 | `perspective` | tikz | unclaimed |
 | `petri` | tikz | unclaimed |
 | `plothandlers` | pgf, tikz | unclaimed |
 | `plotmarks` | pgf, tikz | unclaimed |
-| `positioning` | tikz | unclaimed |
+| `positioning` | tikz | [subset](../tests/tikz-v23/15-fit.tex) |
 | `profiler` | pgf | unclaimed |
 | `quotes` | tikz | [subset](../tests/tikz-v22/20-quoted-sides.tex) |
 | `rdf` | tikz | unclaimed |
@@ -151,7 +151,7 @@ Rows merge same-named PGF and TikZ files. Subsets refer to individual operations
 | `shapes.multipart` | pgf, tikz | unclaimed |
 | `shapes.symbols` | pgf, tikz | unclaimed |
 | `snakes` | pgf, tikz | unclaimed |
-| `spy` | tikz | unclaimed |
+| `spy` | tikz | [subset](../tests/tikz-v23/17-spy.tex) |
 | `svg.path` | pgf, tikz | unclaimed |
 | `through` | tikz | unclaimed |
 | `timelines` | pgf | unclaimed |

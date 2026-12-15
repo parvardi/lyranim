@@ -11,30 +11,15 @@ from html import escape
 import json
 import math
 import re
-import subprocess
 from typing import Any, Mapping, Optional
 
 from . import geometry as g
+from ._engine import run_cli as _engine
 from .export import _prefix, _progress, _r, _redraw_frame, _state
 from .models import constructive_frame
 from .validate import THEMES, validate_tape, _num, _point
 
 __all__ = ["render_poster_svg", "renderPosterSvg", "audit"]
-
-
-def _engine(cli, tape, args):
-    command = [cli] if isinstance(cli, str) else list(cli)
-    result = subprocess.run(
-        [*command, *args],
-        input=json.dumps(tape, allow_nan=False),
-        encoding="utf-8",
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=600,
-    )
-    if result.returncode and not (args[0] == "audit" and result.returncode == 1 and result.stdout):
-        raise ValueError(result.stderr or "Lyranim CLI failed")
-    return result.stdout
 
 
 def audit(tape, *, both_themes=False, fps=None, all_sliders=False, cli="lyranim"):

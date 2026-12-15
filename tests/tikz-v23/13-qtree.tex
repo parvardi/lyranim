@@ -1,0 +1,9 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tikz-qtree}
+% @points R L M N
+\begin{document}
+% @title A three-way branch
+\begin{tikzpicture}[level distance=2cm,sibling distance=1cm,minimum size=1cm,inner sep=0pt,outer sep=0pt,anchor=center]
+\Tree [.\node[anchor=center] (R) {$S$}; \node[anchor=center] (L) {$A$}; \node[anchor=center] (M) {$B$}; \node[anchor=center] (N) {$C$}; ]
+\end{tikzpicture}
+\end{document}

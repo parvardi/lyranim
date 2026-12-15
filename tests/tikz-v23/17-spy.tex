@@ -1,0 +1,15 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usetikzlibrary{spy}
+% @points S T A B
+\begin{document}
+% @title A magnified crossing
+\begin{tikzpicture}[spy using outlines={circle,magnification=3,size=2.5cm,connect spies}]
+\coordinate (A) at (-2,-1);
+\coordinate (B) at (2,1);
+\coordinate (S) at (0,0);
+\coordinate (T) at (4,0);
+\draw[thick,blue] (A)--(B);
+\draw[thick,red] (-2,1)--(2,-1);
+\spy on (S) in node at (T);
+\end{tikzpicture}
+\end{document}

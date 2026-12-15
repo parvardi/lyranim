@@ -1,0 +1,14 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usetikzlibrary{patterns}
+% @points A B C D
+\begin{document}
+% @title A clipped diagonal hatch
+\begin{tikzpicture}
+\coordinate (A) at (0,0);
+\coordinate (B) at (3,0);
+\coordinate (C) at (1.5,2);
+\coordinate (D) at (4.5,2);
+\filldraw[pattern=north east lines,pattern color=blue] (A)--(B)--(C)--cycle;
+\filldraw[pattern=north west lines,pattern color=red] (C)--(B)--(D)--cycle;
+\end{tikzpicture}
+\end{document}

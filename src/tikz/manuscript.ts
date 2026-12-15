@@ -86,7 +86,8 @@ class ExpansionError extends Error {
     super(message)
   }
 }
-const groupName = /^(?:tikzpicture|tikzcd|axis)$/
+const groupName =
+  /^(?:tikzpicture|tikzcd|axis|groupplot|polaraxis|forest|circuitikz|quantikz|ytableau)$/
 
 // Keep offsets in UTF-16 so source ranges still address the exact original
 // file, including CRLF, surrogate pairs, comments and literal examples.
@@ -207,7 +208,7 @@ export function extractFigures(text: string) {
     figures: ManuscriptFigure[] = []
   const diagnostics: ManuscriptDiagnostic[] = []
   const tokens =
-    /\\(?:\\|(?:begin|end)\s*\{\s*[\w*-]+\s*\}|(?:newcommand|renewcommand|providecommand|tikzset|definecolor)\b\*?|label\s*\{[^{}\n]*\}|tcblower\b|tdplotset(?:maincoords|rotatedcoords|rotatedcoordsorigin)\b)/g
+    /\\(?:\\|(?:begin|end)\s*\{\s*[\w*-]+\s*\}|(?:newcommand|renewcommand|providecommand|tikzset|definecolor)\b\*?|label\s*\{[^{}\n]*\}|tcblower\b|(?:young|yng|ytableaushort)\b|tdplotset(?:maincoords|rotatedcoords|rotatedcoordsorigin)\b)/g
   const stack: string[] = []
   const known = declarations(code)
   const containers: Container[] = []
@@ -320,7 +321,7 @@ export function extractFigures(text: string) {
       parts.push({ text: visible, start })
       // Normalize environment delimiters only after locating macro calls.
       source = expand(parts, constants).replace(
-        /\\(begin|end)\s*\{\s*(tikzpicture|tikzcd|axis)\s*\}/g,
+        /\\(begin|end)\s*\{\s*(tikzpicture|tikzcd|axis|groupplot|polaraxis|forest|circuitikz|quantikz|ytableau)\s*\}/g,
         "\\$1{$2}",
       )
       if (source.length > 250000) throw Error("Expanded figure exceeds 250000 characters")
@@ -328,7 +329,7 @@ export function extractFigures(text: string) {
         axes &&
         stack[0] === "tikzpicture" &&
         /\\(?:draw|path|node|coordinate|fill|pic|foreach)\b/.test(
-          source.replace(/\\begin\{axis\}[\s\S]*?\\end\{axis\}/g, ""),
+          source.replace(/\\begin\{(axis|groupplot|polaraxis)\}[\s\S]*?\\end\{\1\}/g, ""),
         )
       )
         issue("Unsupported drawing outside a pgfplots axis")
@@ -378,6 +379,20 @@ export function extractFigures(text: string) {
     const env = /^\\(begin|end)\s*\{\s*([\w*-]+)\s*\}$/.exec(m[0])
     if (!env) {
       if (stack.length) continue
+      if (/^\\(?:young|yng|ytableaushort)$/.test(m[0])) {
+        const c = new Cursor(code)
+        c.i = tokens.lastIndex
+        start = m.index
+        stack.push("tableau")
+        try {
+          c.group(m[0] === "\\ytableaushort" ? "{" : "(")
+          tokens.lastIndex = c.i
+          emit(c.i)
+        } catch {
+          emit(tokens.lastIndex, "Incomplete Young tableau")
+        }
+        continue
+      }
       const box = containers.at(-1)
       if (m[0].startsWith("\\label")) {
         if (box && !box.label && !box.seen) box.label = m[0].slice(m[0].indexOf("{") + 1, -1).trim()
@@ -425,8 +440,13 @@ export function extractFigures(text: string) {
     if (!groupName.test(name)) continue
     if (direction === "begin") {
       if (!stack.length) start = m.index
-      else if (stack.length > 1 || name !== "axis" || stack[0] !== "tikzpicture") nested = true
-      if (name === "axis") axes++
+      else if (
+        stack.length > 1 ||
+        !/^(?:axis|groupplot|polaraxis)$/.test(name) ||
+        stack[0] !== "tikzpicture"
+      )
+        nested = true
+      if (/^(?:axis|groupplot|polaraxis)$/.test(name)) axes++
       stack.push(name)
     } else if (!stack.length) {
       diagnostics.push({

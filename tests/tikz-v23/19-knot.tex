@@ -1,0 +1,14 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usetikzlibrary{knots}
+% @points A B C D
+\begin{document}
+% @title Alternating crossings
+\begin{tikzpicture}
+\coordinate (A) at (-2,-1); \coordinate (B) at (2,1);
+\coordinate (C) at (-2,1); \coordinate (D) at (2,-1);
+\begin{knot}[clip width=4]
+\strand[very thick,blue] (A) -- (B);
+\strand[very thick,red] (C) -- (D);
+\end{knot}
+\end{tikzpicture}
+\end{document}

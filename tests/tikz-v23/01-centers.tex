@@ -1,0 +1,23 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tkz-euclide}
+% @points A B C O G H I N K
+\begin{document}
+% @title Six centers, one triangle
+\begin{tikzpicture}
+\tkzDefPoint(0,0){A}
+\tkzDefPoint(5,0){B}
+\tkzDefPoint(1.8,3){C}
+\tkzDefTriangleCenter[circum](A,B,C)\tkzGetPoint{O}
+\tkzDefTriangleCenter[centroid](A,B,C)\tkzGetPoint{G}
+\tkzDefTriangleCenter[ortho](A,B,C)\tkzGetPoint{H}
+\tkzDefTriangleCenter[in](A,B,C)\tkzGetPoint{I}
+\tkzDefTriangleCenter[euler](A,B,C)\tkzGetPoint{N}
+\tkzDefTriangleCenter[symmedian](A,B,C)\tkzGetPoint{K}
+\tkzDrawPolygon[thick](A,B,C)
+\tkzDrawCircle[blue](O,A)
+\tkzDrawSegments[red](O,H)
+\tkzDrawPoints(O,G,H,I,N,K)
+\tkzLabelPoints[below](A,B)
+\tkzLabelPoints[above](C)
+\end{tikzpicture}
+\end{document}

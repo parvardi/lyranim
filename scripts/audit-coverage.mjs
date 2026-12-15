@@ -141,6 +141,20 @@ probe(
   (i) => i[0].points.length > 10,
   String.raw`\draw[decorate,decoration={snake}] (0,0)--(2,0);`,
 )
+import { dialects } from "../tests/tikz-v23/fixtures.mjs"
+const measured = JSON.parse(read("tests/tikz-v23/native.json"))
+for (const [name, { file, source }] of Object.entries(dialects)) {
+  probe(
+    name,
+    "tests/tikz-v23/" + file,
+    (_, c) =>
+      Object.entries(measured.points[file]).every(
+        ([key, [x, y]]) =>
+          c[key] && Math.hypot(x - c[key][0], y - c[key][1]) < measured.toleranceCm,
+      ),
+    source,
+  )
+}
 for (const id of caps.tikzSupport.libraries)
   assert.ok(checks.has(id === "cd" ? "tikz-cd" : id), "No probe for " + id)
 for (const id of checks.keys())

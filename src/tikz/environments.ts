@@ -1,4 +1,18 @@
-import { type XY, add, sub, scale, mix, perp, unit, clamp, seq } from "../math.js"
+import {
+  type XY,
+  type Bounds,
+  cis,
+  arc,
+  add,
+  inside,
+  sub,
+  scale,
+  mix,
+  perp,
+  unit,
+  clamp,
+  seq,
+} from "../math.js"
 import { type Primitive, type Color, type SourceSpan, path, tex, label, dotAt } from "../tape.js"
 import { type Cubic, ArcLengthLUT, bend, catmullRom } from "../geometry/index.js"
 import { Axes, parametric, clipSegment } from "../graphing/index.js"
@@ -179,116 +193,281 @@ function domain(value: string, vars: Vars): XY {
   if (numbers.length !== 2 || numbers[0] >= numbers[1]) throw Error("Invalid plot domain")
   return numbers as XY
 }
-export function compileAxis(source: string, vars: Vars) {
-  const { opts, body, offset, sourceSpan } = environment(source, "axis")
-  const data: {
-    opts: Options
-    range: XY
-    points?: XY[]
-    fn?: (x: number) => number
-    sourceSpan: SourceSpan
-  }[] = []
+type Series = {
+  opts: Options
+  range: XY
+  points?: XY[]
+  errors?: [XY, XY][]
+  fn?: (x: number) => number
+  sourceSpan: SourceSpan
+  between?: string[]
+}
+
+export function compileAxis(source: string, vars: Vars, view: View = {}) {
+  const polar = source.includes("\\begin{polaraxis}"),
+    group = source.includes("\\begin{groupplot}")
+  const { opts, body, offset, sourceSpan } = environment(
+    source,
+    polar ? "polaraxis" : group ? "groupplot" : "axis",
+  )
+  const num = (s: string) => pgfMath(s, vars)
+  const g = options(opts.get("group style") ?? "")
+  const [nx, ny] = (g.get("group size") ?? "1 by 1").split(/\s+by\s+/).map(Number)
+  if (![nx, ny].every((n) => Number.isInteger(n) && n > 0 && n <= 8) || nx * ny > 16)
+    throw Error("Invalid plot grid")
+  const w = num(opts.get("width") ?? (polar ? "6" : "8")),
+    h = num(opts.get("height") ?? (polar ? String(w) : "4"))
+  const dx = w + num(g.get("horizontal sep") ?? "1cm"),
+    dy = h + num(g.get("vertical sep") ?? "1cm")
+  const width = w + (nx - 1) * dx,
+    height = h + (ny - 1) * dy
+  const z = view.scale ?? Math.min(756 / width, 378 / height)
+  if (!(Math.min(w, h, dx, dy, z) > 0 && Number.isFinite(z))) throw Error("Invalid axis size")
+  const origin: XY = view.origin ?? [478 - (width * z) / 2, 245 + (h - height / 2) * z]
+  const items: Primitive[] = [],
+    coordinates: Record<string, XY> = Object.create(null)
   const c = new Cursor(body)
-  const num = (k: string, d: number) => (opts.has(k) ? pgfMath(opts.get(k)!, vars) : d)
-  while (c.skip().rest) {
-    const start = offset + c.i
-    if (c.eat("\\addlegendentry")) {
-      c.group()
-      c.eat(";")
-      continue
-    }
-    c.expect("\\addplot")
-    c.eat("+")
-    const o = options(c.options())
-    const range = domain(o.get("domain") ?? opts.get("domain") ?? "-5:5", vars)
-    let points: XY[] | undefined, fn: ((x: number) => number) | undefined
-    if (c.eat("coordinates")) {
-      points = []
-      const list = new Cursor(c.group())
-      while (list.skip().rest) points.push(tikzCoordinate(list.group("("), {}, vars))
-    } else {
-      const expr = c.group()
-      fn = (x) => {
-        try {
-          return pgfMath(expr, { ...vars, x })
-        } catch (error) {
-          if (String(error).includes("Invalid PGF")) return NaN
-          throw error
+  let pane = 0
+  do {
+    if (++pane > nx * ny) throw Error("Too many plots")
+    if (group) c.expect("\\nextgroupplot")
+    const local = group ? options(c.options(), new Map(), opts) : opts
+    const left = origin[0] + z * dx * ((pane - 1) % nx),
+      bottom = origin[1] + z * dy * Math.floor((pane - 1) / nx)
+    const bounds: Bounds = [left, left + w * z, bottom - h * z, bottom]
+    const value = (key: string, def: number) => (local.has(key) ? num(local.get(key)!) : def)
+    const marks = new Map<string, XY>()
+    const series: Series[] = []
+    while (c.skip().rest && !c.rest.startsWith("\\nextgroupplot")) {
+      const start = offset + c.i
+      if (c.eat("\\addlegendentry")) {
+        c.group()
+        c.eat(";")
+        continue
+      }
+      if (c.eat("\\coordinate")) {
+        const id = c.group("(")
+        c.expect("at")
+        marks.set(id, tikzCoordinate(c.group("(").replace(/^axis cs:\s*/, ""), {}, vars))
+        c.expect(";")
+        continue
+      }
+      c.expect("\\addplot")
+      c.eat("+")
+      const o = options(c.options())
+      const range = domain(
+        o.get("domain") ?? local.get("domain") ?? (polar ? "0:360" : "-5:5"),
+        vars,
+      )
+      const s: Series = { opts: o, range, sourceSpan: { start, end: start } }
+      if (c.eat("coordinates")) {
+        s.points = []
+        s.errors = []
+        const list = new Cursor(c.group())
+        const point = () => tikzCoordinate(list.group("("), {}, vars)
+        while (list.skip().rest) {
+          s.points.push(point())
+          if (list.eat("+-")) {
+            const err = point()
+            s.errors.push([err, err])
+          } else {
+            const plus: XY = list.eat("+") ? point() : [0, 0],
+              minus: XY = list.eat("-") ? point() : [0, 0]
+            s.errors.push([minus, plus])
+          }
+        }
+      } else if (c.eat("fill")) {
+        c.expect("between")
+        s.between = options(c.options())
+          .get("of")
+          ?.split(/\s+and\s+/)
+        if (s.between?.length !== 2) throw Error("Expected two plot names")
+      } else {
+        const expr = c.group()
+        s.fn = (x) => {
+          try {
+            return pgfMath(expr, { ...vars, x })
+          } catch (e) {
+            if (String(e).includes("Invalid PGF")) return NaN
+            throw e
+          }
         }
       }
+      c.expect(";")
+      s.sourceSpan.end = offset + c.i
+      if (series.push(s) > 128) throw Error("Too many series")
     }
-    c.expect(";")
-    data.push({ opts: o, range, points, fn, sourceSpan: { start, end: offset + c.i } })
-  }
-  const scan = data
-    .flatMap(
-      (d) =>
-        d.points ??
-        seq(101, (i) => {
-          const x = d.range[0] + (i * (d.range[1] - d.range[0])) / 100
-          return [x, d.fn!(x)] as XY
-        }),
-    )
-    .filter((q) => q.every(Number.isFinite))
-  if (!scan.length || scan.length > 50000) throw Error("Missing or excessive plot data")
-  const axis = (key: string, j: number) => {
-    const v = scan.map((p) => p[j]),
-      min = Math.min(...v),
-      max = Math.max(...v)
-    const step = opts.has(key + "tick distance")
-      ? num(key + "tick distance", 1)
-      : max - min > 10
-        ? Math.ceil((max - min) / 8)
-        : 1
-    const d = min === max ? 1 : 0
-    return { range: [num(key + "min", min - d), num(key + "max", max + d)] as XY, step }
-  }
-  const axes = new Axes(axis("x", 0), axis("y", 1), { x: 100, y: 56, width: 756, height: 378 })
-  const items: Primitive[] = axes
-    .grid(!opts.has("hide axis"), opts.has("grid") ? 2 : 1)
-    .filter((p) => !opts.has("hide axis") && (p.kind !== "path" || opts.has("grid") || p.arrow))
-    .map((p) => ({ ...p, sourceSpan }))
-  for (const [key, at] of [
-    ["xlabel", [880, 465]],
-    ["ylabel", [80, 29]],
-  ] as const)
-    if (opts.has(key))
-      items.push(tex(math(opts.get(key)!), [...at], { size: 22, sourceSpan, prefer: "avoid" }))
-  for (const [i, d] of data.entries()) {
-    const style = pathStyle(d.opts),
-      color = (
+    const scan = series
+      .flatMap(
+        (d) =>
+          d.points ??
+          (d.fn
+            ? seq(101, (i) => {
+                const x = d.range[0] + (i * (d.range[1] - d.range[0])) / 100
+                return [x, d.fn!(x)] as XY
+              })
+            : []),
+      )
+      .filter((q) => q.every(Number.isFinite))
+    if (!scan.length || scan.length > 50000) throw Error("Missing or excessive plot data")
+    const axis = (key: string, j: number) => {
+      const v = scan.map((p) => p[j]),
+        min = Math.min(...v),
+        max = Math.max(...v)
+      const step = value(key + "tick distance", max - min > 10 ? Math.ceil((max - min) / 8) : 1)
+      const d = min === max ? 1 : 0
+      return {
+        range: [value(key + "min", polar ? 0 : min - d), value(key + "max", max + d)] as XY,
+        step,
+      }
+    }
+    const axes = new Axes(axis("x", 0), axis("y", 1), {
+      x: left,
+      y: bounds[2],
+      width: w * z,
+      height: h * z,
+    })
+    const center: XY = [left + (w * z) / 2, bottom - (h * z) / 2],
+      r = (z * Math.min(w, h)) / 2
+    const project = polar
+      ? ([a, y]: XY) => add(center, cis(-degrees(a), r * axes.y.project(y)))
+      : axes.point
+    if (!local.has("hide axis")) {
+      if (polar) {
+        for (const f of [0.5, 1])
+          items.push(
+            path(arc(center, r * f), { color: "muted", width: 1, sourceSpan, closed: true }),
+          )
+        for (let j = 0; j < 4; j++) {
+          const v = cis((-Math.PI * j) / 4, r)
+          items.push(
+            path([sub(center, v), add(center, v)], { color: "major", sourceSpan, width: 1 }),
+          )
+        }
+        for (let j = 0; j < 4; j++)
+          items.push(
+            tex(j * 90 + "^\\circ", add(center, cis((-Math.PI * j) / 2, r + 25)), {
+              size: 17,
+              sourceSpan,
+            }),
+          )
+      } else
+        items.push(
+          ...axes
+            .grid(true, local.has("grid") ? 2 : 1)
+            .filter((p) => p.kind !== "path" || local.has("grid") || p.arrow)
+            .map((p) => ({ ...p, sourceSpan })),
+        )
+    }
+    for (const [key, at] of [
+      ["xlabel", [bounds[1] + 24, bottom + 31]],
+      ["ylabel", [left - 20, bounds[2] - 27]],
+      ["title", [center[0], bounds[2] - 30]],
+    ] as const)
+      if (local.has(key))
+        items.push(tex(math(local.get(key)!), [...at], { size: 22, sourceSpan, prefer: "avoid" }))
+    for (const [key, p] of marks) {
+      const q = project(p)
+      coordinates[key] = [(q[0] - origin[0]) / z, (origin[1] - q[1]) / z]
+    }
+    const named = new Map<string, XY[][]>()
+    for (const [i, d] of series.entries()) {
+      const o = d.opts,
+        style = pathStyle(o)
+      const color = (
         style.color === "ink" ? ["cyan", "amber", "coral", "emerald"][i % 4] : style.color
       ) as Color
-    const bounds: [number, number, number, number] = [100, 856, 56, 434]
-    const settings = {
-      ...style,
-      width: Math.max(2.5, style.width ?? 0),
-      color,
-      sourceSpan: d.sourceSpan,
-    }
-    if (d.points) {
-      const p = d.points.map(axes.point)
-      if (!d.opts.has("only marks")) {
-        if (d.opts.has("smooth") && p.length > 1) items.push(path(catmullRom(p), settings))
-        else
-          for (let j = 1; j < p.length; j++) {
-            const line = clipSegment(p[j - 1], p[j], bounds)
-            if (line.length) items.push(path(line, settings))
-          }
+      const ink = {
+        ...style,
+        width: Math.max(2.5, style.width ?? 0),
+        color,
+        sourceSpan: d.sourceSpan,
       }
-      if (d.opts.get("mark") !== "none")
-        for (const at of p)
-          if (at[0] >= 100 && at[0] <= 856 && at[1] >= 56 && at[1] <= 434)
+      if (d.between) {
+        const [a, b] = d.between.map((id) => named.get(id))
+        if (!a || !b || polar) throw Error("Unknown or non-Cartesian band")
+        for (const points of bands(a, b))
+          items.push(
+            path(points, {
+              closed: true,
+              width: 0,
+              fill: ink.fill ?? color,
+              fillOpacity: o.has("fill opacity") ? ink.fillOpacity : 0.22,
+              sourceSpan: d.sourceSpan,
+            }),
+          )
+        continue
+      }
+      let runs: XY[][]
+      if (d.points) {
+        const p = d.points.map(project)
+        runs = [p]
+        const segment = (a: XY, b: XY) => {
+          const pts = clipSegment(a, b, bounds)
+          if (pts.length) items.push(path(pts, ink))
+        }
+        if (!o.has("only marks") && o.get("draw") !== "none") {
+          if (o.has("smooth") && p.length > 1) items.push(path(catmullRom(p), ink))
+          else for (let j = 1; j < p.length; j++) segment(p[j - 1], p[j])
+        }
+        p.forEach((at, j) => {
+          if (!inside(at, bounds)) return
+          if (o.get("mark") !== "none")
             items.push(dotAt(at, { color, radius: 4, sourceSpan: d.sourceSpan }))
-    } else {
-      const seeds = Number(d.opts.get("samples") ?? opts.get("samples") ?? 32)
-      const runs = parametric((x) => axes.point([x, d.fn!(x)]), d.range, {
-        bounds,
-        tolerance: 0.15,
-        seeds,
-      })
-      for (const run of runs) items.push(path(run, settings))
+          for (let k = 0; k < 2; k++) {
+            const axis = k ? "y" : "x"
+            const dir = o.get(axis + " dir") ?? o.get("error bars/" + axis + " dir") ?? "both"
+            const cap: XY = k ? [5, 0] : [0, 5]
+            for (const s of [-1, 1]) {
+              const err = d.errors![j][s === 1 ? 1 : 0][k]
+              if (!err || !(dir === "both" || dir === (s === 1 ? "plus" : "minus"))) continue
+              const end = project(add(d.points![j], k ? [0, s * err] : [s * err, 0]))
+              segment(at, end)
+              segment(sub(end, cap), add(end, cap))
+            }
+          }
+        })
+      } else {
+        const seeds = Number(o.get("samples") ?? local.get("samples") ?? 32)
+        runs = parametric((x) => project([x, d.fn!(x)]), d.range, {
+          bounds,
+          tolerance: 0.15,
+          seeds,
+        })
+        if (o.get("draw") !== "none") for (const run of runs) items.push(path(run, ink))
+      }
+      const name = o.get("name path") ?? o.get("name path global")
+      if (name) named.set(name, runs)
+      if (items.length > 12000) throw Error("Too many plot items")
     }
-  }
-  return { items, coordinates: {}, origin: [480, 270] as XY, scale: 1 }
+  } while (group && c.skip().rest)
+  if (c.skip().rest) throw Error("Unexpected group plot")
+  return { items, coordinates, origin, scale: z }
+}
+
+// Pair runs by x. Clip to the common domain before closing polygons so
+// gaps at poles stay empty even when the two curves use different meshes.
+function bands(a: XY[][], b: XY[][]) {
+  const result: XY[][] = []
+  let work = 100000
+  for (const u of a)
+    for (const v of b) {
+      if ((work -= u.length + v.length) < 0) throw Error("Excessive fill")
+      const l = Math.max(u[0][0], v[0][0]),
+        r = Math.min(u.at(-1)![0], v.at(-1)![0])
+      if (!(l < r)) continue
+      const clip = (p: XY[]) => {
+        const pts: XY[] = []
+        for (let i = 1; i < p.length; i++) {
+          const [a, b] = [p[i - 1], p[i]]
+          if (b[0] <= a[0]) throw Error("Expected increasing x")
+          if (b[0] <= l || a[0] >= r) continue
+          if (!pts.length) pts.push(mix(a, b, clamp((l - a[0]) / (b[0] - a[0]))))
+          pts.push(mix(a, b, clamp((r - a[0]) / (b[0] - a[0]))))
+        }
+        return pts
+      }
+      result.push([...clip(u), ...clip(v).reverse()])
+    }
+  return result
 }

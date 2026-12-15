@@ -1,0 +1,22 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tkz-euclide}
+% @points A B C P Q R T U V H N
+\begin{document}
+% @title Tangent segments from a point
+\begin{tikzpicture}
+\tkzDefPoints{0/0/A,2/0/B,4/2/C}
+\tkzDefLine[tangent from=C](A,B)\tkzGetPoints{P}{Q}
+\tkzDefLine[tangent at=B](A)\tkzGetPoint{R}
+\tkzDefLine[bisector](A,B,C)\tkzGetPoint{T}
+\tkzDefLine[bisector out](A,B,C)\tkzGetPoint{U}
+\tkzDefLine[symmedian](A,B,C)\tkzGetPoint{V}
+\tkzDefLine[euler](A,B,C)\tkzGetPoints{H}{N}
+\tkzDrawCircle[blue](A,B)
+\tkzDrawSegments[thick](P,C Q,C)
+\tkzDrawSegments[dashed](A,P A,Q A,C)
+\tkzMarkRightAngle[size=.22](A,P,C)
+\tkzMarkRightAngle[size=.22](A,Q,C)
+\tkzLabelPoints[above](P,C)
+\tkzLabelPoints[below](Q,A)
+\end{tikzpicture}
+\end{document}

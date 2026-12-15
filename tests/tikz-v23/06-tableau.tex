@@ -1,0 +1,13 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{ytableau}
+% @points extent
+\begin{document}
+% @title A standard Young tableau
+% @measure \setbox0=\hbox{\ignorespaces
+\begin{ytableau}
+ 1 & 2 & 4 & 7 \\
+ 3 & 5 & 8 \\
+ 6 & 9
+\end{ytableau}
+% @measure \unskip}\lyread{extent}{\pgfpoint{\wd0}{\dimexpr\ht0+\dp0\relax}}\box0
+\end{document}

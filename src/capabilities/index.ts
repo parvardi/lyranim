@@ -497,19 +497,44 @@ const geometryModes = withCalls([
   ...rows("lyranim/discrete", [["linear:map", "", "Linear map model", { model: "linear" }]]),
 ])
 
+const compilers =
+  "compileTkz compilePlots compileTrees compileTables compileCircuits compileWeave".split(" ")
 const tikzSupport: TikzSupport = {
-  entries: rows("lyranim/tikz", [
-    [
-      "fromTikz",
-      "fromTikz compileTikz",
-      "TikZ, tikz-cd and pgfplots to a live tape",
-      { model: "tikz" },
-    ],
-    ["toTikzTex", "toTikzTex toTikzTexMeasured", "Tape frame to standalone pdfLaTeX"],
-    ["extractFigures", "extractFigures", "Manuscript figure extraction (upgrade-tex)"],
-    ["tikz:math", "pgfMath tikzCoordinate pathIntersections", "Bounded PGF math and coordinates"],
-  ]),
-  environments: ["tikzpicture", "scope", "tikzcd", "axis"],
+  entries: [
+    {
+      id: "tikz:packs",
+      module: "lyranim/tikz",
+      exports: compilers,
+      summary: "Independent geometry, plot, tree, table, circuit and braid compilers",
+      signatures: Object.fromEntries(
+        compilers.map((name) => [name, "(source: string, config?: TikzOptions) => TikzDrawing"]),
+      ),
+    },
+    ...rows("lyranim/tikz", [
+      [
+        "fromTikz",
+        "fromTikz compileTikz",
+        "TikZ, tikz-cd and pgfplots to a live tape",
+        { model: "tikz" },
+      ],
+      ["toTikzTex", "toTikzTex toTikzTexMeasured", "Tape frame to standalone pdfLaTeX"],
+      ["extractFigures", "extractFigures", "Manuscript figure extraction (upgrade-tex)"],
+      ["tikz:math", "pgfMath tikzCoordinate pathIntersections", "Bounded PGF math and coordinates"],
+    ]),
+  ],
+  environments: [
+    "tikzpicture",
+    "scope",
+    "tikzcd",
+    "axis",
+    "groupplot",
+    "polaraxis",
+    "forest",
+    "circuitikz",
+    "quantikz",
+    "knot",
+    "ytableau",
+  ],
   commands: [
     "\\draw",
     "\\path",
@@ -528,6 +553,9 @@ const tikzSupport: TikzSupport = {
     "\\tdplotsetmaincoords",
     "\\tdplotsetrotatedcoords",
     "\\tdplotsetrotatedcoordsorigin",
+    ..."tkzDefPoint tkzDefPoints tkzDefTriangleCenter tkzDefLine tkzInterLL tkzInterLC tkzInterCC tkzGetPoint tkzGetPoints tkzDrawPolygon tkzDrawCircle tkzDrawSegments tkzDrawPoints tkzMarkAngle tkzMarkRightAngle tkzMarkSegments tkzLabelPoints tkzTabInit tkzTabLine tkzTabVar Tree nextgroupplot addplot spy braid strand young ytableaushort yng gate ctrl targ meter qw"
+      .split(" ")
+      .map((name) => "\\" + name),
   ],
   operations: [
     "--",
@@ -556,6 +584,9 @@ const tikzSupport: TikzSupport = {
     "cd",
     "pgfplots",
     "tikz-3dplot",
+    ..."tkz-euclide tkz-base tkz-tab pgfplots.fillbetween pgfplots.groupplots pgfplots.polar pgfplots.errors forest tikz-qtree automata positioning fit spy patterns braids knots quantikz circuitikz ytableau youngtab".split(
+      " ",
+    ),
   ],
   coordinateSystems: [
     "xy",

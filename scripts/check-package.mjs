@@ -10,6 +10,7 @@ import { chromium } from "playwright"
 import v1 from "../tests/v1-exports.json" with { type: "json" }
 import v2 from "../tests/v2-exports.json" with { type: "json" }
 import meta from "../package.json" with { type: "json" }
+import { compressPackage } from "./compress-package.mjs"
 import { PACKAGE_BUDGET } from "./package-budget.mjs"
 
 const contracts = Object.fromEntries(
@@ -26,18 +27,12 @@ function command(binary, args, cwd = dir) {
   return r.stdout
 }
 try {
-  const tarball = process.argv[2]
-    ? resolve(process.argv[2])
-    : join(
-        dir,
-        JSON.parse(
-          command(
-            "npm",
-            ["pack", "--json", "--ignore-scripts", "--pack-destination", dir],
-            process.cwd(),
-          ),
-        )[0].filename,
-      )
+  let tarball = process.argv[2] && resolve(process.argv[2])
+  if (!tarball) {
+    const flags = ["pack", "--json", "--ignore-scripts", "--pack-destination", dir]
+    const [raw] = JSON.parse(command("npm", flags, process.cwd()))
+    tarball = join(dir, (await compressPackage(dir, raw)).filename)
+  }
   const bytes = readFileSync(tarball)
   const sum = createHash("sha256").update(bytes).digest("hex")
   console.log(bytes.length + " bytes, SHA-256 " + sum)
@@ -149,6 +144,11 @@ const p:Promise<Player>=el.ready
   const tape = JSON.parse(command(exe, ["from-manim", resolve("examples/distribute.py")]))
   assert.equal(tape.version, 1)
   command(exe, ["from-tikz", resolve("examples/projection.tex"), "-o", "scene.json"])
+  const tikz = resolve("tests/tikz-v23/02-lines.tex")
+  const drawing = JSON.parse(command(exe, ["from-tikz", tikz, "--geometry", "--static"]))
+  assert.deepEqual(drawing.coordinates.M, [2, 0])
+  const imported = JSON.parse(command(exe, ["from-tikz", tikz]))
+  assert.ok(imported.blocks[0].items.some((item) => item.model?.type === "tikz"))
   const poster = command(exe, [
     "poster",
     "scene.json",

@@ -1,0 +1,21 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tkz-euclide}
+% @points A B C P Q U V F M
+\begin{document}
+% @title Perpendicular bisector and altitude
+\begin{tikzpicture}
+\tkzDefPoints{0/0/A,4/0/B,1/2.5/C}
+\tkzDefLine[mediator](A,B)\tkzGetPoints{P}{Q}
+\tkzDefLine[parallel=through C](A,B)\tkzGetPoint{U}
+\tkzDefLine[orthogonal=through C](A,B)\tkzGetPoint{V}
+\tkzDefLine[altitude](A,C,B)\tkzGetPoint{F}
+\tkzInterLL(A,B)(P,Q)\tkzGetPoint{M}
+\tkzDrawPolygon(A,B,C)
+\tkzDrawSegments[dashed,blue](P,Q C,F C,U)
+\tkzMarkRightAngle[size=.25](B,F,C)
+\tkzMarkAngle[size=.4](C,B,A)
+\tkzMarkSegments[mark=||](A,M M,B)
+\tkzLabelPoints[below](A,F,M,B)
+\tkzLabelPoints[above](C)
+\end{tikzpicture}
+\end{document}

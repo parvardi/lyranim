@@ -3,22 +3,62 @@ import { type XY, finite } from "../math.js"
 import { type LyranimTapeV1, type ColorField, type Primitive, parseTape, model } from "../tape.js"
 import { sliders } from "../adapters/lyran-ai-v6.js"
 import { type TikzOptions, picture } from "./compiler.js"
+import { tableau, variation } from "./tables.js"
+import { spy } from "./diagrams.js"
+import { dipole, quantum } from "./circuits.js"
+import { weave } from "./weave.js"
+import { tree } from "./trees.js"
+import { euclid } from "./tkz.js"
+import type { Dialect, Context } from "./extension.js"
 import { compileAxis, compileCD } from "./environments.js"
 import { Cursor, options } from "./syntax.js"
 export { pgfMath, tikzCoordinate } from "./syntax.js"
 export { pathIntersections } from "./paths.js"
 export type { TikzOptions } from "./compiler.js"
 
-export function compileTikz(
-  source: string,
-  config: TikzOptions = {},
-): {
+export type TikzDrawing = {
   fields?: ColorField[]
   items: Primitive[]
   coordinates: Record<string, XY>
   origin: XY
   scale: number
-} {
+}
+export function compileTikz(source: string, config: TikzOptions = {}) {
+  return compile(source, config, allCommands, compileAxis, dipole)
+}
+function tables(d: Context) {
+  if (d.c.rest.startsWith("\\tkzTabInit")) variation(d)
+  else if (/^\\(?:begin\{ytableau\}|ytableaushort|young|yng)/.test(d.c.rest)) tableau(d)
+}
+function allCommands(d: Context) {
+  const start = d.c.i
+  quantum(d)
+  if (start === d.c.i) spy(d)
+  if (start === d.c.i) tables(d)
+  if (start === d.c.i) weave(d)
+  if (start === d.c.i) tree(d)
+  if (start === d.c.i) euclid(d)
+}
+/** Geometry-only compiler for a Worker that does not import the other dialects. */
+export const compileTkz = (source: string, config?: TikzOptions) =>
+  compile(source, config ?? {}, euclid)
+export const compileCircuits = (source: string, config?: TikzOptions) =>
+  compile(source, config ?? {}, quantum, undefined, dipole)
+export const compileWeave = (source: string, config?: TikzOptions) =>
+  compile(source, config ?? {}, weave)
+export const compileTrees = (source: string, config?: TikzOptions) =>
+  compile(source, config ?? {}, tree)
+export const compileTables = (source: string, config?: TikzOptions) =>
+  compile(source, config ?? {}, tables)
+export const compilePlots = (source: string, config?: TikzOptions) =>
+  compile(source, config ?? {}, undefined, compileAxis)
+function compile(
+  source: string,
+  config: TikzOptions,
+  dialect?: Dialect,
+  axis?: typeof compileAxis,
+  wire?: typeof dipole,
+): TikzDrawing {
   if (
     typeof source !== "string" ||
     source.length > (source.includes("\\pgfdeclarehorizontalshading") ? 4000000 : 250000) ||
@@ -42,11 +82,12 @@ export function compileTikz(
       options(c.group(), styles)
     }
   }
-  const result = code.includes("\\begin{tikzcd}")
-    ? compileCD(code, config)
-    : code.includes("\\begin{axis}")
-      ? compileAxis(code, vars)
-      : picture(code, config, vars, styles)
+  const result =
+    axis && code.includes("\\begin{tikzcd}")
+      ? compileCD(code, config)
+      : axis && /\\begin\{(?:axis|polaraxis|groupplot)\}/.test(code)
+        ? axis(code, vars, config)
+        : picture(code, config, vars, styles, dialect, wire)
   const { duration = 5, start = 0 } = config
   finite(duration, start)
   if (!(duration > 0 && start >= 0)) throw Error("Invalid TikZ timing")

@@ -14,6 +14,7 @@ from .poster import audit, render_poster_svg, renderPosterSvg
 from .proof import CalcChainBoard, CaseSplitTree, InductionTree, ProblemStatement, ProofGoalCard, TheoremStage, lean_anchor
 from .scene import Scene, from_manim
 from .share import decode_scene, encode_scene, studio_url
+from .tikz import compile_tikz, from_tikz
 from .validate import TapeError, is_valid_tape, validate_tape
 
 __version__ = "2.3.0"
@@ -32,6 +33,8 @@ __all__ = [
     "TapeError",
     "decode_scene",
     "encode_scene",
+    "compile_tikz",
+    "from_tikz",
     "from_manim",
     "geometry",
     "is_valid_tape",

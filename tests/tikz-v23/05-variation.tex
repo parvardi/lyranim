@@ -1,0 +1,11 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tkz-tab}
+% @points T00 T10 T20 N10 N20 N30 T11 N12 N32 T23
+\begin{document}
+% @title From the sign of the derivative to variation
+\begin{tikzpicture}
+\tkzTabInit[lgt=1.8,espcl=3,deltacl=.7]{$x$/1,$f'(x)$/1,$f(x)$/2}{$-2$,$0$,$2$}
+\tkzTabLine{,-,z,+,}
+\tkzTabVar{+/$4$,-/$0$,+/$4$}
+\end{tikzpicture}
+\end{document}

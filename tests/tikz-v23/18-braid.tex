@@ -1,0 +1,9 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usetikzlibrary{braids}
+% @points b-1-s b-2-s b-3-s b-1-0 b-1-1 b-2-1 b-3-1 b-1-e b-2-e b-3-e
+\begin{document}
+% @title Two signed generators
+\begin{tikzpicture}
+\pic[draw,braid/number of strands=3] (b) {braid={s_1 s_2^{-1}}};
+\end{tikzpicture}
+\end{document}

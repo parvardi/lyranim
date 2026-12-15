@@ -155,3 +155,23 @@ divisors = Scene("Common divisors").model(models.lattice(12), scale=78)
 ```
 
 `models.constructive_frame(spec, t, params=..., points=...)` expands a full model record into plain primitives. `lyranim.geometry` exposes `olympiad_triangle`, `euler_line`, `symmedian_point`, `radical_center`, `circle_inversion`, `olympiad_labels`, `cyclic_polygon` and `drag_vertex`. See the [model definitions and limits](../docs/CAPABILITIES.md#constructive-models).
+
+## Import a TikZ construction
+
+The optional bridge in `lyranim.tikz` calls the matching npm CLI with the source on standard input. The npm engine handles the [supported dialects](../docs/TIKZ.md) with a bounded parser. Neither a TeX process nor a browser is needed. Install the matching npm release on `PATH` or pass `cli=["node", "/path/to/lyranim/scripts/cli.mjs"]` after building the checkout.
+
+```python
+from lyranim import compile_tikz, from_tikz
+
+source = r"""\begin{tikzpicture}
+\tkzDefPoints{0/0/A,4/0/B,2/3/C}
+\tkzDefTriangleCenter[centroid](A,B,C)\tkzGetPoint{G}
+\tkzDrawPolygon(A,B,C)
+\tkzDrawPoints(G)
+\end{tikzpicture}"""
+print(compile_tikz(source)["coordinates"]["G"])
+scene = from_tikz(source, duration=4)
+page = scene.to_tikz(4, cli="lyranim", theme="warm-monograph")
+```
+
+`lyranim-py from-tikz source.tex -o lesson.json` creates a tape. Add `--static` to disable handles and `--still` to disable construction effects. For exact engine output, `lyranim-py tikz lesson.json --cli lyranim -o frame.tex` uses its portable export path. Omitting `cli` on export keeps the existing standard-library renderer.

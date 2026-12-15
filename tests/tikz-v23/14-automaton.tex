@@ -1,0 +1,14 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usetikzlibrary{positioning,automata}
+% @points p q
+\begin{document}
+% @title A deterministic two-state machine
+\begin{tikzpicture}[on grid,node distance=4cm,minimum size=1.2cm,outer sep=0pt]
+\node[state,initial] (p) at (0,0) {$p$};
+\node[state,accepting,right=of p] (q) {$q$};
+\path[->] (p) edge[bend left] node[above] {$1$} (q)
+             edge[loop above] node {$0$} ()
+          (q) edge[bend left] node[below] {$0$} (p)
+             edge[loop above] node {$1$} ();
+\end{tikzpicture}
+\end{document}

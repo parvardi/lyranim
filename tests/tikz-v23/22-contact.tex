@@ -1,0 +1,28 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tkz-euclide}
+% @points A B C I G X S J W E F D N
+\begin{document}
+% @title Points on the Nagel line
+\begin{tikzpicture}
+\tkzDefPoints{0/0/A,4/0/B,1/2/C}
+\tkzDefTriangleCenter[in](A,B,C)\tkzGetPoint{I}
+\tkzDefTriangleCenter[centroid](A,B,C)\tkzGetPoint{G}
+\tkzDefTriangleCenter[ex](A,B,C)\tkzGetPoint{X}
+\tkzDefTriangleCenter[spieker](A,B,C)\tkzGetPoint{S}
+\tkzDefTriangleCenter[gergonne](A,B,C)\tkzGetPoint{J}
+\tkzDefTriangleCenter[mittenpunkt](A,B,C)\tkzGetPoint{W}
+% A diameter has no oriented side. Resolve the pair explicitly for this
+% scalene triangle. The contact lies nearer A, the opposite point nearer B.
+\tkzDefTriangleCenter[euler](A,B,C)\tkzGetPoint{E}
+\tkzDefTriangleCenter[feuerbach](A,B,C)\tkzGetPoint{Z}
+\tkzInterLC[next to=A](I,E)(I,Z)\tkzGetPoints{F}{D}
+\tkzDefTriangleCenter[nagel](A,B,C)\tkzGetPoint{N}
+\tkzDrawPolygon[thick](A,B,C)
+\tkzDrawSegments[blue](I,N)
+\tkzDrawPoints[blue](I,G,S,N)
+\tkzLabelPoints[below](A,B)
+\tkzLabelPoints[above](C)
+\tkzLabelPoints[left](I)
+\tkzLabelPoints[right](N)
+\end{tikzpicture}
+\end{document}

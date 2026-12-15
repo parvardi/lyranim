@@ -1,0 +1,18 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tkz-euclide}
+% @points A B C D X Y U V P Q
+\begin{document}
+% @title Intersecting circles and secants
+\begin{tikzpicture}
+\tkzDefPoints{0/0/A,2/0/B,2/1/C,0/1/D}
+\tkzInterLC(A,B)(A,B)\tkzGetPoints{X}{Y}
+\tkzInterLC(D,C)(A,B)\tkzGetPoints{U}{V}
+\tkzInterCC(A,B)(B,A)\tkzGetPoints{P}{Q}
+\tkzDrawCircle[blue](A,B)
+\tkzDrawCircle[red](B,A)
+\tkzDrawSegments(U,V X,Y P,Q)
+\tkzDrawPoints(X,Y,U,V,P,Q)
+\tkzLabelPoints[above](P,U,V)
+\tkzLabelPoints[below](X,Y,Q)
+\end{tikzpicture}
+\end{document}

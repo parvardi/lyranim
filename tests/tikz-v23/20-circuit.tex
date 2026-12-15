@@ -1,0 +1,16 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[american]{circuitikz}
+% @points A B C D R1 L1 C1 V1
+\begin{document}
+% @title A series circuit
+\begin{circuitikz}
+\coordinate (A) at (0,0);
+\coordinate (B) at (0,3);
+\coordinate (C) at (5,3);
+\coordinate (D) at (5,0);
+\draw (A) to[V=$V$,name=V1] (B)
+          to[R=$R$,name=R1] (C)
+          to[L=$L$,name=L1] (D)
+          to[C=$C$,name=C1] (A);
+\end{circuitikz}
+\end{document}

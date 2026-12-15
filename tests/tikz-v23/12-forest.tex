@@ -1,0 +1,14 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{forest}
+% @points A B C D E F G
+\begin{document}
+% @title Four leaves in a full tree
+\begin{forest}
+for tree={l=1.5cm,s sep=1cm,minimum size=1cm,inner sep=0pt,outer sep=0pt,anchor=center}
+[$A$,name=A
+ [$B$,name=B [$D$,name=D] [$E$,name=E]]
+ [$C$,name=C [$F$,name=F] [$G$,name=G]]
+]
+% @measure {\pgftransformreset @anchors}
+\end{forest}
+\end{document}

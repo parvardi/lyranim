@@ -73,3 +73,7 @@ For each `studioTemplates` entry with `source`, parse the supplied JSON or compi
 | `olympiad` | `construction` selects `euler`, `symmedian`, `radical`, `inversion`, `cyclic` or `convex`. A named `handle` for the last two enables dragging A. Cyclic motion projects onto the allowed arc with a 0.28 radian gap. A turn reversal or degenerate convex drag is rejected. The measured label solver reserves dots and strokes. The Euler line is indeterminate when the circumcentre and orthocentre coincide. |
 | `inequality` | Supply 2–4096 finite `[x, lower, upper]` samples in strictly increasing x order with lower ≤ upper. The shaded band uses piecewise-linear interpolation, so ordering persists between these knots. It makes no claim about an unsampled function. |
 | `lattice` | Integer `modulus` from 2 through 120. The Hasse edges connect a divisor to its immediate divisors. The selected residue is `round((modulus - 1) u)`. Gold shows common divisors and the readout gives the gcd. |
+
+## Optional TikZ compilers
+
+The [dialect matrix](DIALECT_COVERAGE.md) links the installed PGF libraries and CTAN families to executable fixtures. The six [focused TikZ compilers](TIKZ.md#construction-packs-in-23) share `TikzOptions` and return `TikzDrawing`. Each has its own importable name and bundled Worker test.

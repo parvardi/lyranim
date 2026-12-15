@@ -1,0 +1,14 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{tkz-base}
+% @points O A B
+\begin{document}
+% @title A polar coordinate in tkz-base
+\begin{tikzpicture}
+\tkzDefPoint(0,0){O}
+\tkzDefPoint(2,0){A}
+\tkzDefPoint(60:2){B}
+\draw (O) -- (A) -- (B) -- cycle;
+\tkzLabelPoints[below](O,A)
+\tkzLabelPoints[above](B)
+\end{tikzpicture}
+\end{document}

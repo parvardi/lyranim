@@ -5,6 +5,7 @@ import { brotliDecompressSync } from "node:zlib"
 import { resolve } from "node:path"
 import { createHash } from "node:crypto"
 import meta from "../package.json" with { type: "json" }
+import { compressPackage } from "./compress-package.mjs"
 import { PACKAGE_BUDGET } from "./package-budget.mjs"
 
 const dir = resolve(process.argv[2] ?? "output/v2.1/release")
@@ -16,7 +17,8 @@ const result = spawnSync("npm", ["pack", "--json", "--pack-destination", dir], {
 if (result.error) throw result.error
 assert.equal(result.status, 0, result.stderr)
 assert.doesNotMatch(result.stdout + result.stderr, /npm warn/i)
-const [bundle] = JSON.parse(result.stdout)
+const [raw] = JSON.parse(result.stdout)
+const bundle = await compressPackage(dir, raw)
 assert.equal(bundle.filename, "lyranim-" + meta.version + ".tgz")
 const file = readFileSync(resolve(dir, bundle.filename))
 assert.equal(bundle.size, file.length)

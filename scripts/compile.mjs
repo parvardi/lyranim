@@ -132,7 +132,13 @@ for (const ext of [".js", ".mjs"])
     "dist/capabilities/index" + ext,
     'export{LYRANIM_CAPABILITIES,capabilityExports}from"./manifest.js";\n',
   )
-await copyFile("dist/capabilities/index.d.ts", "dist/capabilities/index.d.mts")
+// Omit internal catalogue maintenance notes from the installable types.
+await writeFile(
+  "dist/capabilities/index.d.mts",
+  (await readFile("dist/capabilities/index.d.ts", "utf8"))
+    .replaceAll(/\/\*\*[^]*?\*\//g, "")
+    .replaceAll(/\n +/g, "\n"),
+)
 // Ship one stylesheet for ESM users, Studio and the embedded player.
 // Preserve the authored rules, including their cascade order.
 const css = await transform(await readFile("src/player/style.css", "utf8"), {

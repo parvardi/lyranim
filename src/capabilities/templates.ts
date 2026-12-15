@@ -53,7 +53,88 @@ function board(
     source: JSON.stringify(tape),
   }
 }
+function tikz(
+  id: string,
+  title: string,
+  source: string,
+  domain: StudioTemplate["domain"] = "geometry",
+): StudioTemplate {
+  return { id, title, domain, lang: "tikz", source }
+}
+
 export const constructions: StudioTemplate[] = [
+  tikz(
+    "tkz-center",
+    "The circumcenter",
+    String.raw`\begin{tikzpicture}
+\tkzDefPoints{0/0/A,5/0/B,2/3/C}
+\tkzDefTriangleCenter[circum](A,B,C)\tkzGetPoint{O}
+\tkzDrawPolygon[thick](A,B,C)
+\tkzDrawCircle[blue](O,A)
+\tkzDrawPoints(O)
+\tkzLabelPoints[below](A,B,O)
+\tkzLabelPoints[above](C)
+\end{tikzpicture}`,
+  ),
+  tikz(
+    "tkz-signs",
+    "The minimum of a parabola",
+    String.raw`\begin{tikzpicture}
+\tkzTabInit[lgt=1.8,espcl=3,deltacl=.7]{$x$/1,$f'(x)$/1,$f(x)$/2}{$-2$,$0$,$2$}
+\tkzTabLine{,-,z,+,}
+\tkzTabVar{+/$4$,-/$0$,+/$4$}
+\end{tikzpicture}`,
+    "calculus",
+  ),
+  tikz(
+    "plots-band",
+    "Between two parabolas",
+    String.raw`\begin{tikzpicture}
+\begin{axis}[width=8cm,height=4cm,scale only axis,xmin=-1,xmax=1,ymin=0,ymax=2,domain=-1:1,samples=41]
+\addplot[blue,name path=u] {2-x^2};
+\addplot[red,name path=v] {x^2};
+\addplot[blue,fill opacity=.18] fill between[of=u and v];
+\end{axis}
+\end{tikzpicture}`,
+    "calculus",
+  ),
+  tikz(
+    "forest-split",
+    "Binary subdivision",
+    String.raw`\begin{forest}
+for tree={l=1.5cm,s sep=1cm,minimum size=1cm}
+[$8$ [$4$ [$2$] [$2$]] [$4$ [$2$] [$2$]]]
+\end{forest}`,
+    "proof",
+  ),
+  tikz(
+    "braid-sign",
+    "Opposite braid generators",
+    String.raw`\begin{tikzpicture}
+\pic[draw,braid/number of strands=3] (b) {braid={s_1 s_2^{-1}}};
+\end{tikzpicture}`,
+  ),
+  tikz(
+    "bell",
+    "Prepare a Bell pair",
+    String.raw`\begin{quantikz}
+\lstick{$|0\rangle$} & \gate{H} & \ctrl{1} & \meter{} \\
+\lstick{$|0\rangle$} & \qw & \targ{} & \meter{}
+\end{quantikz}`,
+    "linear",
+  ),
+  tikz("tableau", "Filling a Young diagram", String.raw`\young(124,35,6)`, "linear"),
+  tikz(
+    "states",
+    "Parity of a binary word",
+    String.raw`\begin{tikzpicture}[on grid,node distance=4cm,minimum size=1.2cm]
+\node[state,initial,accepting] (p) at (0,0) {$p$};
+\node[state,right=of p] (q) {$q$};
+\path[->] (p) edge[bend left] node[above] {$1$} (q) edge[loop above] node {$0$} ()
+          (q) edge[bend left] node[below] {$1$} (p) edge[loop above] node {$0$} ();
+\end{tikzpicture}`,
+    "proof",
+  ),
   board("The Euler line", "OG:GH=1:2", "Vary u to move A and compare OG and GH.", {
     type: "olympiad",
     construction: "euler",

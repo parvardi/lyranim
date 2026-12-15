@@ -7,6 +7,7 @@ import { LYRANIM_CAPABILITIES as C, capabilityExports } from "../dist/capabiliti
 import json from "../dist/capabilities.json" with { type: "json" }
 import meta from "../package.json" with { type: "json" }
 
+import { fixtures as specialized, dialects } from "./tikz-v23/fixtures.mjs"
 const categories = [
   ...C.primitives,
   ...C.proofWidgets,
@@ -194,6 +195,8 @@ test("capabilities • advertised call signatures and aliases hold for the real 
   const samples = {
     LyranimTapeV1: [L.fromTikz("\\draw (0,0)--(2,1);")],
     PosterOptions: [{ samples: 3 }],
+    string: ["\\draw (1,0)--(0,1);"],
+    TikzOptions: [{ animate: false }],
     Statement: [
       { badge: "Lemma", title: "Squares", givens: ["x\\in\\mathbb R"], goal: "x^2\\ge0" },
     ],
@@ -210,6 +213,7 @@ test("capabilities • advertised call signatures and aliases hold for the real 
   const is = {
     "Array<Primitive>": (v) => Array.isArray(v) && v.length > 0 && v.every((p) => p.kind),
     string: (v) => typeof v === "string" && v.startsWith("<svg"),
+    TikzDrawing: (v) => v.items?.length && finite(v.origin),
     OlympiadTriangle: (v) => finite(v?.K) && finite(v?.H),
     XY: finite,
     Circle: (v) => v?.kind === "circle" && finite(v.center) && v.radius > 0,
@@ -388,7 +392,17 @@ test("capabilities • every claimed TikZ command, operation and library compile
     "\\tdplotsetrotatedcoordsorigin":
       "\\tdplotsetmaincoords{70}{110}\\begin{tikzpicture}\\coordinate (P) at (1,1);\\tdplotsetrotatedcoords{0}{0}{0}\\tdplotsetrotatedcoordsorigin{(P)}\\draw[tdplot_rotated_coords] (0,0,0) -- (1,0,0);\\end{tikzpicture}",
   }
-  for (const c of T.commands) probe(fixtures[c] ?? assert.fail("No fixture for " + c))
+  Object.assign(fixtures, {
+    "\\braid": "\\braid s_1;",
+    "\\ytableaushort": "\\ytableaushort{12,3}",
+    "\\yng": "\\yng(2,1)",
+  })
+  for (const c of T.commands)
+    probe(
+      fixtures[c] ??
+        specialized.find((t) => new RegExp("\\\\" + c.slice(1) + "\\b").test(t.source))?.source ??
+        assert.fail("No fixture for " + c),
+    )
   const ops = {
     "--": "\\draw (0,0) -- (1,1);",
     "|-": "\\draw (0,0) |- (1,1);",
@@ -424,7 +438,8 @@ test("capabilities • every claimed TikZ command, operation and library compile
       "\\tdplotsetmaincoords{60}{120}\\begin{tikzpicture}[tdplot_main_coords]\\draw (0,0,0) circle (1);\\end{tikzpicture}",
   }
   for (const lib of T.libraries) {
-    const s = libraries[lib] ?? assert.fail("No fixture for library " + lib)
+    const s =
+      libraries[lib] ?? dialects[lib]?.source ?? assert.fail("No fixture for library " + lib)
     lib === "cd" || lib === "pgfplots" ? assert.ok(L.fromTikz(s).blocks[0].items.length) : probe(s)
   }
   const systems = {
@@ -453,7 +468,14 @@ test("capabilities • every claimed TikZ command, operation and library compile
     tikzcd: libraries.cd,
     axis: libraries.pgfplots,
   }
-  for (const e of T.environments) assert.ok(L.fromTikz(env[e] ?? assert.fail(e)).blocks.length)
+  for (const e of T.environments)
+    assert.ok(
+      L.fromTikz(
+        env[e] ??
+          specialized.find((t) => t.source.includes("\\begin{" + e + "}"))?.source ??
+          assert.fail(e),
+      ).blocks.length,
+    )
 })
 
 test("capabilities • npm release notifies Lyran.AI after publishing, gated and non-blocking", () => {

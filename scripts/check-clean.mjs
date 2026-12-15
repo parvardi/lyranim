@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import meta from "../package.json" with { type: "json" }
+import { gunzipSync } from "node:zlib"
 import { PACKAGE_BUDGET } from "./package-budget.mjs"
 
 const tarball = "lyranim-" + meta.version + ".tgz"
@@ -97,8 +98,13 @@ try {
   }
   exec(["run", "build"])
   const [preview] = JSON.parse(exec(["pack", "--dry-run", "--json"]))
-  const [packed] = JSON.parse(exec(["pack", "--json"]))
-  assert.deepEqual(preview, packed)
+  const [raw] = JSON.parse(exec(["pack", "--json"]))
+  assert.deepEqual(preview, raw)
+  const tar = gunzipSync(read(tarball))
+  exec(["run", "pack:verified", "--", "."])
+  const packed = JSON.parse(read("npm-pack.json"))
+  assert.ok(gunzipSync(read(tarball)).equals(tar))
+  assert.deepEqual(packed.files, raw.files)
   assert.equal(packed.filename, tarball)
   assert.equal(packed.size, read(tarball).length)
   assert.ok(packed.size < PACKAGE_BUDGET)

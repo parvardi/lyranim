@@ -55,9 +55,15 @@ export async function declarations(files) {
     const name = statement.name?.text ?? statement.declarationList?.declarations[0]?.name?.text
     let line = ""
     if (symbols.has(name)) {
-      // Keep short public notes adjacent to the exported declaration.
+      // Keep units and notation in editor hover text. The full documentation
+      // for every export is in reference.txt.
       const doc = ts.displayPartsToString(symbols.get(name).getDocumentationComment(check))
-      const summary = doc && !doc.includes("\n") && doc.length <= 68 ? "/** " + doc + " */" : ""
+      const summary =
+        /seconds|pixels|radians|timestampMs|\{\{term\}\}|\{text\}|TeX/.test(doc) &&
+        !doc.includes("\n") &&
+        doc.length <= 68
+          ? "/** " + doc + " */"
+          : ""
       line = summary + "export "
       emitted.add(name)
     }

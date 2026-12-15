@@ -2,6 +2,41 @@
 
 The [dialect coverage matrix](DIALECT_COVERAGE.md) distinguishes probed syntax, mapped animations and installed TeX libraries.
 
+## Construction packs in 2.3
+
+`compileTikz` returns named coordinates, primitives, the stage origin and scale. `fromTikz` adds the clock, slider bindings and draggable points. Each accepts the same `TikzOptions`. To keep a construction-only Worker small, import one focused compiler from `lyranim/tikz`. No TeX installation, DOM or file API participates in compilation.
+
+```ts
+import { compileTkz, fromTikz, toTikzTex } from "lyranim/tikz"
+const source = String.raw`\begin{tikzpicture}
+\tkzDefPoints{0/0/A,4/0/B,1/3/C}
+\tkzDefTriangleCenter[circum](A,B,C)\tkzGetPoint{O}
+\tkzDrawPolygon(A,B,C)
+\tkzDrawCircle[blue](O,A)
+\tkzLabelPoints[below](A,B,O)
+\tkzLabelPoints[above](C)
+\end{tikzpicture}`
+const center = compileTkz(source).coordinates.O
+const tape = fromTikz(source, { duration: 4 })
+const page = toTikzTex(tape, 4000, { theme: "warm-monograph" })
+```
+
+| Compiler | Accepted forms and scope |
+| --- | --- |
+| `compileTkz` | tkz-base and tkz-euclide points, triangle centers (including ex, Spieker, Nagel, Gergonne, Mittenpunkt and Feuerbach), midpoint, mediator, parallel, orthogonal, altitude, tangent and bisector lines, LL/LC/CC intersections and result registers, polygons, circles, segments, point labels, angle and equal-length marks. |
+| `compilePlots` | Cartesian axes, `name path` and `fill between[of=a and b]` over increasing x runs, rectangular groups up to 16 panels, polar axes in degrees and explicit horizontal or vertical errors such as `(2,3) +- (0,.2)`. Use explicit axis limits and `scale only axis` for geometric comparisons. |
+| `compileTrees` | Bracketed forest with common `for tree` spacing and named nodes, or tikz-qtree `\Tree`. Fixed leaf pitch and centered parents. At most 512 nodes and 48 levels below the root. |
+| `compileTables` | tkz-tab `Init`, `Line` and `Var`, including signs, zeros, dividers, extrema and paired one-sided values. Young diagrams via `ytableau`, `\ytableaushort`, `\young` or `\yng`. Up to 512 cells. |
+| `compileCircuits` | circuitikz two-terminal paths with R, L, C, diode, switch, battery, current and voltage sources. Quantikz rectangular gate arrays with sticks, gates, controls, targets, swaps, wires and meters. |
+| `compileWeave` | Braid pics or `\braid` with signed adjacent generators. Knot strands are cut at geometric crossings with `clip width` and `flip crossing`. |
+| `compileTikz` | All packs plus circular `\spy` insets for paths and dots. Shared core operations include positioned states, initial and accepting markers, loop edges, fitted frames, grid, dots and clipped hatches. |
+
+For an excenter, tkz selects the center opposite the second vertex. For a non-equilateral triangle the Feuerbach contact is on the ray from the nine-point center through the incenter. TeX Live 2024 can interchange antipodal endpoints when ordering a diameter by a rounded angle. The [contact example](../tests/tikz-v23/22-contact.tex) disambiguates the pair with `next to=A` for that specific triangle. Lyranim computes the contact directly.
+
+The compiler uses bounded data grammars. The [tested inputs](../tests/tikz-v23/) illustrate supported spellings. Arbitrary package macros, TeX box layout, the full forest packing algorithm and electrical or quantum simulation are outside their scope. An unsupported style can fall back to the theme. Export produces a standalone, editable vector snapshot of the selected frame. Retain the source or tape for controls, semantic construction history and re-editing the original macros.
+
+`npm run check:tikz-v23` runs pdfLaTeX with shell escape disabled on the trusted fixtures, compares named PGF coordinates in centimetres, and runs both themes through Chromium, measured export, a second pdfLaTeX pass and re-import. The strict `< 0.003 cm` bound concerns the measured anchors and dimensions in [native.json](../tests/tikz-v23/native.json). It does not describe glyph metrics or equivalence of arbitrary rendered figures. The references include Young box extents and positions relative to the first quantum cell. The ordinary test suite replays these references without TeX.
+
 ## Upgrade a book or article
 
 [Inspect the example gallery](https://parvardi.github.io/lyranim/manuscript/) and [read its source](../examples/manuscript.tex). The four figures exercise a perpendicular foot and angle marks, a moving point constructed from a circle and a chord, a commuting square and a Gaussian graph.
