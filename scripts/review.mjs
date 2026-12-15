@@ -79,12 +79,46 @@ export function reviewIndex(root, passes, films = []) {
   const marker = '"__RECORDS__"'
   assert.equal(template.split(marker).length, 2)
   const html = template.replace(marker, () => JSON.stringify(records).replaceAll("<", "\\u003c"))
-  const files = ["index.html"]
   writeFileSync(join(root, "index.html"), html)
-  // Preserve relative links in the audit notes inside the archive.
+  return ["index.html", ...copyReviewSources(root)]
+}
+
+// Validate the offline documentation independently of the expensive gallery render.
+export function copyReviewSources(root) {
+  const files = []
   for (const file of [
     "gallery/VISUAL_AUDIT_V2.md",
     "gallery/VISUAL_AUDIT_V2_1.md",
+    "gallery/VISUAL_AUDIT_V2_3.md",
+    "docs/API.md",
+    "docs/CAPABILITIES.md",
+    "docs/DIALECT_COVERAGE.md",
+    "docs/PROOF.md",
+    "docs/SCIENCE.md",
+    "docs/cookbook/manim-migration.md",
+    "examples/manim-lens.py",
+    "examples/manim-measurements.mjs",
+    "examples/notebooks/09-lean-calc-chain.ipynb",
+    "examples/perovskite.cif",
+    "examples/theorem-stage.mjs",
+    "examples/water.pdb",
+    "python/lyranim/_manim.py",
+    "scripts/audit-coverage.mjs",
+    "src/models.ts",
+    "src/showcase/index.ts",
+    "src/tape.ts",
+    "tests/coverage-tex.json",
+    "tests/v2-exports.json",
+    // Only include named inputs from the two native reference manifests.
+    ...["tests/tikz-v22", "tests/tikz-v23"].flatMap((dir) => {
+      const manifest = dir + "/native.json"
+      const { points } = JSON.parse(readFileSync(manifest, "utf8"))
+      const inputs = Object.keys(points).map((name) => {
+        assert.match(name, /^\d\d-[\w-]+\.tex$/)
+        return dir + "/" + name
+      })
+      return [manifest, ...inputs]
+    }),
     "docs/WEB_STUDIO.md",
     "examples/manuscript.tex",
     "python/README.md",
