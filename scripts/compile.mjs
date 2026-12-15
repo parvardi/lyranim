@@ -142,7 +142,19 @@ const css = await transform(await readFile("src/player/style.css", "utf8"), {
 })
 await writeFile("dist/style.css", css.code)
 await Promise.all([
-  esm("src/index.ts", "dist/index.js", { external: ["katex"] }),
+  // The re-export can be removed with the unused text renderer. Direct
+  // imports of KaTeX retain its document-mode initialization in every bundle.
+  writeFile("dist/katex.js", 'export{default}from"katex"\n'),
+  esm("src/index.ts", "dist/index.js", {
+    plugins: [
+      {
+        name: "renderer",
+        setup(b) {
+          b.onResolve({ filter: /^katex$/ }, () => ({ path: "./katex.js", external: true }))
+        },
+      },
+    ],
+  }),
   cli(),
   build({ ...config, entryPoints: ["src/react.ts"], bundle: false, outfile: "dist/react.js" }),
   declarations([...wrappers.keys()]),

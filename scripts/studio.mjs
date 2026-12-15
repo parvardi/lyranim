@@ -6,7 +6,7 @@ import { stripTypeScriptTypes } from "node:module"
 import { fileURLToPath } from "node:url"
 import { once } from "node:events"
 import { spawn } from "node:child_process"
-import { standaloneHTML } from "./standalone.mjs"
+import { engineSource, standaloneHTML } from "./standalone.mjs"
 
 const katex = dirname(fileURLToPath(import.meta.resolve("katex")))
 const resources =
@@ -50,7 +50,7 @@ export async function studio({ file, port = 4477, open = false } = {}) {
         lang: /\.tsx?$/i.test(file) ? "ts" : /\.(tex|tikz)$/i.test(file) ? "tikz" : "json",
       }
     : null
-  const engine = read("../dist/index.js")
+  const engine = engineSource()
   const server = createServer(async (req, res) => {
     const url = req.url,
       host = "127.0.0.1:" + server.address().port

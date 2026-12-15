@@ -24,6 +24,7 @@
     "dist/adapters/lyran-ai-v6.d.ts",
     "dist/studio.br",
     "dist/index.js",
+    "dist/katex.js",
     "dist/react.js",
     "dist/register.js",
     "dist/showcase/index.js",
@@ -92,6 +93,7 @@
     "check:web": "node scripts/check-web.mjs",
     "pack:verified": "node scripts/pack-verified.mjs",
     "verify:downstream": "node scripts/verify-downstream.mjs",
+    "audit:coverage": "npm run compile && node scripts/audit-coverage.mjs",
     "check:tikz-v22": "npm run compile && node scripts/check-tikz-v22.mjs"
   },
   "dependencies": {

@@ -4,6 +4,9 @@ import { dirname, join } from "node:path"
 import { adaptTape, themes } from "../dist/index.js"
 const katex = dirname(fileURLToPath(import.meta.resolve("katex")))
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8")
+// A data URL has no base for the package-local, side-effect-free re-export.
+export const engineSource = () =>
+  read("../dist/index.js").replaceAll(/from\s*["']\.\/katex\.js["']/g, 'from"katex"')
 export function notices() {
   return (
     "/*!\n" +
@@ -50,7 +53,7 @@ const moduleURL = (source) =>
 export function autoloadScript() {
   const renderer = moduleURL("export default globalThis.katex")
   const engine = moduleURL(
-    read("../dist/index.js").replaceAll(/from\s*["']katex["']/g, () => 'from"' + renderer + '"'),
+    engineSource().replaceAll(/from\s*["']katex["']/g, () => 'from"' + renderer + '"'),
   )
   return (
     notices() +
@@ -75,7 +78,7 @@ export function standaloneHTML(input, options = {}) {
     throw RangeError("Invalid initial time")
   const { fonts, css } = embedStyles()
   const imports = {
-    lyranim: moduleURL(read("../dist/index.js")),
+    lyranim: moduleURL(engineSource()),
     katex: moduleURL("export default globalThis.katex"),
   }
   const k = readFileSync(join(katex, "katex.min.js"), "utf8").replace(/<\/script/gi, "<\\/script")

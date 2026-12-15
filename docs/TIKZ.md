@@ -1,5 +1,7 @@
 # TikZ to motion
 
+The [dialect coverage matrix](DIALECT_COVERAGE.md) distinguishes probed syntax, mapped animations and installed TeX libraries.
+
 ## Upgrade a book or article
 
 [Inspect the example gallery](https://parvardi.github.io/lyranim/manuscript/) and [read its source](../examples/manuscript.tex). The four figures exercise a perpendicular foot and angle marks, a moving point constructed from a circle and a chord, a commuting square and a Gaussian graph.

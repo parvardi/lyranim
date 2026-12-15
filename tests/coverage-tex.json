@@ -1,0 +1,334 @@
+{
+  "engine": "pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2024)",
+  "latexPackages": 3256,
+  "libraries": {
+    "3d": [
+      "tikz"
+    ],
+    "angles": [
+      "tikz"
+    ],
+    "animations": [
+      "tikz"
+    ],
+    "arrows": [
+      "pgf",
+      "tikz"
+    ],
+    "arrows.meta": [
+      "pgf"
+    ],
+    "arrows.spaced": [
+      "pgf"
+    ],
+    "automata": [
+      "tikz"
+    ],
+    "babel": [
+      "tikz"
+    ],
+    "backgrounds": [
+      "tikz"
+    ],
+    "bending": [
+      "tikz"
+    ],
+    "calc": [
+      "tikz"
+    ],
+    "calendar": [
+      "tikz"
+    ],
+    "chains": [
+      "tikz"
+    ],
+    "circuits": [
+      "tikz"
+    ],
+    "circuits.ee": [
+      "tikz"
+    ],
+    "circuits.ee.IEC": [
+      "tikz"
+    ],
+    "circuits.logic": [
+      "tikz"
+    ],
+    "circuits.logic.CDH": [
+      "tikz"
+    ],
+    "circuits.logic.IEC": [
+      "tikz"
+    ],
+    "circuits.logic.US": [
+      "tikz"
+    ],
+    "curvilinear": [
+      "pgf"
+    ],
+    "datavisualization": [
+      "tikz"
+    ],
+    "datavisualization.3d": [
+      "tikz"
+    ],
+    "datavisualization.barcharts": [
+      "pgf",
+      "tikz"
+    ],
+    "datavisualization.formats.functions": [
+      "pgf",
+      "tikz"
+    ],
+    "datavisualization.polar": [
+      "pgf",
+      "tikz"
+    ],
+    "datavisualization.sparklines": [
+      "tikz"
+    ],
+    "decorations": [
+      "tikz"
+    ],
+    "decorations.footprints": [
+      "pgf",
+      "tikz"
+    ],
+    "decorations.fractals": [
+      "pgf",
+      "tikz"
+    ],
+    "decorations.markings": [
+      "pgf",
+      "tikz"
+    ],
+    "decorations.pathmorphing": [
+      "pgf",
+      "tikz"
+    ],
+    "decorations.pathreplacing": [
+      "pgf",
+      "tikz"
+    ],
+    "decorations.shapes": [
+      "pgf",
+      "tikz"
+    ],
+    "decorations.text": [
+      "pgf",
+      "tikz"
+    ],
+    "er": [
+      "tikz"
+    ],
+    "fadings": [
+      "pgf",
+      "tikz"
+    ],
+    "fit": [
+      "tikz"
+    ],
+    "fixedpointarithmetic": [
+      "pgf",
+      "tikz"
+    ],
+    "folding": [
+      "tikz"
+    ],
+    "fpu": [
+      "pgf",
+      "tikz"
+    ],
+    "graphdrawing": [
+      "pgf",
+      "tikz"
+    ],
+    "graphdrawing.circular": [
+      "pgf"
+    ],
+    "graphdrawing.evolving": [
+      "tikz"
+    ],
+    "graphdrawing.examples": [
+      "pgf"
+    ],
+    "graphdrawing.force": [
+      "pgf"
+    ],
+    "graphdrawing.layered": [
+      "pgf"
+    ],
+    "graphdrawing.trees": [
+      "pgf"
+    ],
+    "graphs": [
+      "tikz"
+    ],
+    "graphs.standard": [
+      "tikz"
+    ],
+    "intersections": [
+      "pgf",
+      "tikz"
+    ],
+    "lindenmayersystems": [
+      "pgf",
+      "tikz"
+    ],
+    "luamath": [
+      "pgf"
+    ],
+    "math": [
+      "tikz"
+    ],
+    "matrix": [
+      "tikz"
+    ],
+    "mindmap": [
+      "tikz"
+    ],
+    "patterns": [
+      "pgf",
+      "tikz"
+    ],
+    "patterns.meta": [
+      "pgf",
+      "tikz"
+    ],
+    "perspective": [
+      "tikz"
+    ],
+    "petri": [
+      "tikz"
+    ],
+    "plothandlers": [
+      "pgf",
+      "tikz"
+    ],
+    "plotmarks": [
+      "pgf",
+      "tikz"
+    ],
+    "positioning": [
+      "tikz"
+    ],
+    "profiler": [
+      "pgf"
+    ],
+    "quotes": [
+      "tikz"
+    ],
+    "rdf": [
+      "tikz"
+    ],
+    "scopes": [
+      "tikz"
+    ],
+    "shadings": [
+      "pgf",
+      "tikz"
+    ],
+    "shadows": [
+      "tikz"
+    ],
+    "shapes": [
+      "pgf",
+      "tikz"
+    ],
+    "shapes.arrows": [
+      "pgf",
+      "tikz"
+    ],
+    "shapes.callouts": [
+      "pgf",
+      "tikz"
+    ],
+    "shapes.gates.ee": [
+      "pgf"
+    ],
+    "shapes.gates.ee.IEC": [
+      "pgf"
+    ],
+    "shapes.gates.logic": [
+      "pgf"
+    ],
+    "shapes.gates.logic.IEC": [
+      "pgf",
+      "tikz"
+    ],
+    "shapes.gates.logic.US": [
+      "pgf",
+      "tikz"
+    ],
+    "shapes.geometric": [
+      "pgf",
+      "tikz"
+    ],
+    "shapes.misc": [
+      "pgf",
+      "tikz"
+    ],
+    "shapes.multipart": [
+      "pgf",
+      "tikz"
+    ],
+    "shapes.symbols": [
+      "pgf",
+      "tikz"
+    ],
+    "snakes": [
+      "pgf",
+      "tikz"
+    ],
+    "spy": [
+      "tikz"
+    ],
+    "svg.path": [
+      "pgf",
+      "tikz"
+    ],
+    "through": [
+      "tikz"
+    ],
+    "timelines": [
+      "pgf"
+    ],
+    "topaths": [
+      "tikz"
+    ],
+    "trees": [
+      "tikz"
+    ],
+    "turtle": [
+      "tikz"
+    ],
+    "views": [
+      "tikz"
+    ]
+  },
+  "locations": {
+    "tkz-base.sty": "tex/latex/tkz-base/tkz-base.sty",
+    "tkz-euclide.sty": "tex/latex/tkz-euclide/tkz-euclide.sty",
+    "tkz-tab.sty": "tex/latex/tkz-tab/tkz-tab.sty",
+    "pgfplots.sty": "tex/latex/pgfplots/pgfplots.sty",
+    "tikzlibrarypgfplots.fillbetween.code.tex": "tex/generic/pgfplots/libs/tikzlibrarypgfplots.fillbetween.code.tex",
+    "tikzlibrarypgfplots.groupplots.code.tex": "tex/generic/pgfplots/libs/tikzlibrarypgfplots.groupplots.code.tex",
+    "tikzlibrarypgfplots.polar.code.tex": "tex/generic/pgfplots/libs/tikzlibrarypgfplots.polar.code.tex",
+    "tikz-3dplot.sty": "tex/latex/tikz-3dplot/tikz-3dplot.sty",
+    "tikz-cd.sty": "tex/latex/tikz-cd/tikz-cd.sty",
+    "forest.sty": "tex/latex/forest/forest.sty",
+    "tikz-qtree.sty": "tex/latex/tikz-qtree/tikz-qtree.sty",
+    "tkz-berge.sty": "tex/latex/tkz-berge/tkz-berge.sty",
+    "quantikz.sty": "tex/latex/quantikz/quantikz.sty",
+    "circuitikz.sty": "tex/latex/circuitikz/circuitikz.sty",
+    "tikzlibrarybraids.code.tex": "tex/latex/braids/tikzlibrarybraids.code.tex",
+    "tikzlibraryknots.code.tex": "tex/latex/spath3/tikzlibraryknots.code.tex",
+    "ytableau.sty": "tex/latex/ytableau/ytableau.sty",
+    "youngtab.sty": "tex/generic/youngtab/youngtab.sty",
+    "chemfig.sty": "tex/generic/chemfig/chemfig.sty",
+    "tikz-feynman.sty": "tex/latex/tikz-feynman/tikz-feynman.sty",
+    "tikzlibrarykarnaugh.code.tex": "tex/latex/tikz-karnaugh/tikzlibrarykarnaugh.code.tex",
+    "tikzlibrarybayesnet.code.tex": "tex/latex/tikz-bayesnet/tikzlibrarybayesnet.code.tex",
+    "tikzlibraryoptics.code.tex": "tex/latex/tikz-optics/tikzlibraryoptics.code.tex"
+  }
+}
