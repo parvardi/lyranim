@@ -1,0 +1,62 @@
+{
+  "version": 6,
+  "viewport": { "width": 960 },
+  "chapterId": "complete-the-square",
+  "title": "Complete the square",
+  "source": "https://example.org/square#L1-L4",
+  "durationMs": 5250,
+  "continuity": { "macros": { "\\R": "\\mathbb{R}" }, "colors": { "bound": "#48cdc2" } },
+  "anchors": [{ "id": "square", "line": 3 }],
+  "grounding": { "kind": "illustration" },
+  "blocks": [
+    {
+      "id": "given",
+      "title": "The variables",
+      "height": 190,
+      "kind": "latex_derivation",
+      "tex": "a,b\\in\\R",
+      "lines": { "start": 1, "end": 1 }
+    },
+    {
+      "id": "claim",
+      "title": "The difference",
+      "height": 280,
+      "kind": "latex_derivation",
+      "tex": "(a+b)^2-4ab=\\htmlId{square}{(a-b)^2}\\ge 0",
+      "lines": { "start": 2, "end": 4 }
+    }
+  ],
+  "timeline": [
+    { "blockId": "given", "action": "reveal_block", "tStartMs": 0, "tEndMs": 1750 },
+    { "blockId": "claim", "action": "reveal_block", "tStartMs": 1750, "tEndMs": 5250 },
+    {
+      "blockId": "claim",
+      "action": "highlight_terms",
+      "termIds": ["square"],
+      "tStartMs": 2450,
+      "tEndMs": 4600,
+      "narrationText": "A real square is nonnegative",
+      "wordOffsetsMs": [0, 130, 530, 910, 1100],
+      "audioR2Key": "example/square.wav"
+    },
+    {
+      "blockId": "claim",
+      "action": "draw_anchored_stroke",
+      "strokeId": "underline",
+      "tStartMs": 3150,
+      "tEndMs": 4100
+    }
+  ],
+  "strokes": [
+    {
+      "id": "underline",
+      "blockId": "claim",
+      "color": "#48cdc2",
+      "width": 2,
+      "points": [
+        { "localX": 535, "localY": 160 },
+        { "localX": 655, "localY": 160 }
+      ]
+    }
+  ]
+}

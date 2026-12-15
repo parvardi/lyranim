@@ -2,13 +2,16 @@
 // its directory and is not itself a playback tape. Do not infer from filenames.
 import { globSync, readFileSync } from "node:fs"
 import { createHash } from "node:crypto"
-import { dirname } from "node:path"
+import { dirname, join } from "node:path"
 import assert from "node:assert/strict"
 
-export function portableFiles(
-  paths = globSync("../lyran-ai/portable-tapes/**/*.json").sort(),
-  read = readFileSync,
-) {
+export function portablePaths(cwd = ".") {
+  return globSync("../lyran-ai/portable-tapes/**/*.json", { cwd })
+    .sort()
+    .map((path) => join(cwd, path))
+}
+
+export function portableFiles(paths = portablePaths(), read = readFileSync) {
   const files = [],
     catalogues = [],
     traces = new Map(),

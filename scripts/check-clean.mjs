@@ -1,5 +1,5 @@
 // Rebuild a committed release without untracked files or an ancestor's
-// node_modules. Only reads the current tree and an existing tarball.
+// node_modules. Read the release and any optional chapter JSON in place.
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { execFileSync, spawnSync } from "node:child_process"
@@ -9,12 +9,14 @@ import { join, resolve } from "node:path"
 import meta from "../package.json" with { type: "json" }
 import { gunzipSync } from "node:zlib"
 import { PACKAGE_BUDGET } from "./package-budget.mjs"
+import { portableFiles } from "./portable-files.mjs"
 
 const tarball = "lyranim-" + meta.version + ".tgz"
 const release = resolve(process.argv[2] ?? "output/v2.1/release", tarball)
 const review = process.argv[3] === "--review" ? (process.argv[4] ?? "current") : null
 if (process.argv[3]) assert.ok(review && /^[\w-]+$/.test(review), "Use --review <pass-name>")
 const original = readFileSync(release)
+const corpus = portableFiles()
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex")
 const dir = mkdtempSync(join(tmpdir(), "lyranim-source-"))
 const read = (file) => readFileSync(join(dir, file))
@@ -30,6 +32,14 @@ const exec = (args) => {
       ...process.env,
       npm_config_offline: "true",
       FORCE_COLOR: "0",
+      // Only the compatibility test reads external JSON. Keep both the
+      // archived source and its installed dependencies self-contained.
+      ...(args[0] === "test"
+        ? {
+            LYRANIM_TEST_ROOT: process.cwd(),
+            LYRANIM_TEST_CHAPTERS: String(corpus.files.length),
+          }
+        : {}),
       ...(review ? { LYRANIM_PASS: review } : {}),
     },
   })
@@ -55,6 +65,12 @@ try {
   exec(["pkg", "fix"])
   assert.deepEqual(manifests.map(sha), digests)
   const output = exec(["test"])
+  assert.deepEqual(portableFiles().hashes, corpus.hashes, "Portable corpus changed")
+  console.log(
+    "Verified the bundled v6 example and",
+    corpus.files.length,
+    "external chapters in place",
+  )
   exec(["pkg", "fix"])
   assert.deepEqual(manifests.map(sha), digests)
   const counts = Object.fromEntries(
