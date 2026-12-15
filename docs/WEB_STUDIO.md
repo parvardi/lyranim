@@ -125,4 +125,4 @@ npm run review:site -- local
 LYRANIM_SITE=https://parvardi.github.io/lyranim/ npm run check:web
 ```
 
-The local check exercises both bases. The deployed check uses the live site and its own assets. See the [2.3 audit log](../gallery/VISUAL_AUDIT_V2_3.md) for the screenshot matrix and the [release guide](RELEASE.md) for CI, Pages and package verification.
+The local check exercises both bases. The deployed check uses the live site and its own assets. The [2.3 audit log](../gallery/VISUAL_AUDIT_V2_3.md) and the [archived 2.1 audit log](../gallery/VISUAL_AUDIT_V2_1.md) document the screenshot matrices for their respective builds. See the [release guide](RELEASE.md) for CI, Pages and package verification.

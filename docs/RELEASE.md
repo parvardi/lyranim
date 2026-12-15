@@ -1,6 +1,6 @@
-# Verifying the local 2.3.0 candidate
+# Verifying the local 2.3.1 candidate
 
-The Wave 10 build is a local verification candidate. The `v2.3.0` tag points to the Wave 9 sources. Both builds use version `2.3.0`, so identify the local archives by the digest in `output/v2.3/release/SHA256SUMS`. A subsequent publication requires a new version. Run these checks on `main` with the locked development tools and a prepared read-only sibling checkout. The tarball must be smaller than 220,000 bytes, have KaTeX as its only runtime dependency and import safely in a Worker. The isolated consumer tests the poster before Playwright is available. The downstream harness fingerprints the sibling checkout before and after testing the archive.
+The 2.3.1 candidate includes the Wave 10 fixes and the offline review regression test. The published `v2.3.0` tag points to the Wave 9 sources. Use the verified local archive for 2.3.1 until publication. Run these checks on `main` with the locked development tools and a prepared read-only sibling checkout. The tarball must be smaller than 220,000 bytes, have KaTeX as its only runtime dependency and import safely in a Worker. The isolated consumer tests the poster before Playwright is available. The downstream harness fingerprints the sibling checkout before and after testing the archive.
 
 ```sh
 npm test
@@ -37,13 +37,13 @@ node scripts/check-worksheets.mjs output/v2.3/worksheets
 npm run bridge
 npm run review:site -- local
 npm run pack:verified -- output/v2.3/release
-npm run check:package -- output/v2.3/release/lyranim-2.3.0.tgz
-node scripts/check-workerd.mjs output/v2.3/release/lyranim-2.3.0.tgz
+npm run check:package -- output/v2.3/release/lyranim-2.3.1.tgz
+node scripts/check-workerd.mjs output/v2.3/release/lyranim-2.3.1.tgz
 node scripts/check-studies.mjs output/v2.3/release output/v2.3/lessons
 for engine in chromium firefox webkit; do
   node scripts/check-input.mjs "$engine" output/v2.3/lessons output/v2.3/inputs
 done
-npm run verify:downstream -- --require --tarball output/v2.3/release/lyranim-2.3.0.tgz
+npm run verify:downstream -- --require --tarball output/v2.3/release/lyranim-2.3.1.tgz
 for engine in chromium firefox webkit; do
   node scripts/check-bridge-embed.mjs "$engine" output/v2.3/release
 done

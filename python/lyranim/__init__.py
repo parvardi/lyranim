@@ -44,7 +44,7 @@ from .share import decode_scene, encode_scene, studio_url
 from .tikz import compile_tikz, from_tikz
 from .validate import TapeError, is_valid_tape, validate_tape
 
-__version__ = "2.3.0"
+__version__ = "2.3.1"
 __all__ = [
     "discrete",
     "layout",

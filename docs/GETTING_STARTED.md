@@ -48,10 +48,10 @@ For a site you can host, [download the archived 2.1 Studio ZIP](https://github.c
 
 ## Embed a scene
 
-Install the package in a bundler project and import both stylesheets. The command below selects the registry version. To test this checkout’s Wave 10 build, pass the path to its verified `.tgz` to `npm install` instead. See the [release notes](RELEASE.md) for the difference.
+Install the package in a bundler project and import both stylesheets. For the local candidate, use the archive from the [release checks](RELEASE.md) and adjust the file path to its location. After publication, use `npm install lyranim@2.3.1`.
 
 ```sh
-npm install lyranim@2.3.0
+npm install ./lyranim-2.3.1.tgz
 ```
 
 ```ts
@@ -146,7 +146,7 @@ npm run check:package
 npm run bridge  # optional, requires ../lyran-ai with its dependencies installed
 ```
 
-The build writes the public Studio to `site/dist/`, the original gallery to `gallery/dist/` and the single HTML file to `dist/lyranim-gallery-2.3.0.html`. The offline check opens that file with network access disabled, selects and scrubs each study, runs editor examples and checks phone navigation.
+The build writes the public Studio to `site/dist/`, the original gallery to `gallery/dist/` and the single HTML file to `dist/lyranim-gallery-2.3.1.html`. The offline check opens that file with network access disabled, selects and scrubs each study, runs editor examples and checks phone navigation.
 
 See the [2.3 inspection log](../gallery/VISUAL_AUDIT_V2_3.md) for measured scope, visual revisions and limitations. Each full render captures 648 high-DPI frames across both themes. The [read-only bridge](BRIDGE.md) checks all available chapters against the sibling's own v6 parser and TikZ compiler. No sibling files are distributed.
 

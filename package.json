@@ -1,6 +1,6 @@
 {
   "name": "lyranim",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Code-driven mathematical animation with selectable KaTeX, interactive geometry, TikZ, scientific models and video export.",
   "type": "module",
   "license": "MIT",

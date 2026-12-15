@@ -1,4 +1,4 @@
-# Lyranim 2.3.0 · release candidate
+# Lyranim 2.3.1 · release candidate
 
 Animate mathematics with selectable KaTeX, draggable geometry, [statement-first proofs](docs/PROOF.md) and [TikZ](docs/TIKZ.md). Share a seekable JSON tape or export a self-contained HTML lesson.
 
