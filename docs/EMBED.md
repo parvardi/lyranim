@@ -120,6 +120,27 @@ await el.play()
 
 Assigning a new `el.tape` accepts a v1 object, a Lyran.AI v6 tape, or a JSON string. Each load supplies a new `ready` promise. Calling `pause()` while a request is pending cancels autoplay and any queued `play()` for that load. Scrubbing the timeline also pauses playback, including during font loading. The underlying replay is available as `el.player`. Listen for `lyranim-ready`, `lyranim-timeupdate`, `lyranim-ended` and `lyranim-error`. Their detail values are respectively the player, time in seconds, the player and the error. Removing the element aborts an active fetch and stops playback. A source without JavaScript cannot register an element. Markdown hosts that strip custom HTML or scripts should link to the standalone HTML file.
 
+### Tracing a locus
+
+In v2.3, a direct `<locus>` child supplies a sampled curve as JSON. The lesson starts at the first point. Play, seek or drag the handle. Here the endpoints of both chords lie on the unit circle. The radius drops below one along either chord.
+
+```html
+<script defer src="./lyranim-embed.global.js"></script>
+<lyranim-player mode="cinema" theme="warm-monograph">
+  <locus>
+    {
+      "title": "Radius along a chord",
+      "points": [[-1, 0], [0, 1], [1, 0]],
+      "label": "P",
+      "meter": { "target": 1, "tolerance": 0.1 },
+      "duration": 8
+    }
+  </locus>
+</lyranim-player>
+```
+
+Points use mathematical coordinates with positive y up. `center` and `meter.at` use screen coordinates with positive y down. The defaults are `[480,240]`, 150 logical pixels per unit and `[480,490]` for the readout. A supplied tape, `src` or inline JSON tape takes priority. If assembling markup programmatically, set the child’s `textContent` to `JSON.stringify(options)`. The player never evaluates an expression from the JSON.
+
 ## ESM and React
 
 When bundling your site, import the two stylesheets and `lyranim/element` for a light-DOM player. You can also call `defineLyranim()` from the root module. The React entry point is a factory. Pass the host's React instance once at module scope. The package imports no second React runtime.

@@ -2,6 +2,8 @@
 // resolver distinguishes these references from strings and local bindings.
 import ts from "typescript"
 const names = [
+  "Error",
+  "RangeError",
   ...[
     "PI",
     "max",
@@ -83,4 +85,24 @@ export function shareLiterals(source) {
     cursor = hi
   }
   return out + source.slice(cursor)
+}
+
+// Give local parameters the same one-letter names in independent functions.
+// Reserve the single letters at module scope via Terser's public name cache.
+// Cache keys contain a space, so they can never match a source identifier.
+// Terser still owns scope analysis, keyword checks and collision avoidance.
+export function compactNames() {
+  const letters = "etrinolaschudfpgmwvy"
+  const props = Object.fromEntries([...letters].map((c) => ["$local " + c, c]))
+  const nth_identifier = {
+    get(i) {
+      let name = ""
+      do {
+        name += letters[i % letters.length]
+        i = Math.floor(i / letters.length) - 1
+      } while (i >= 0)
+      return name
+    },
+  }
+  return { mangle: { nth_identifier }, nameCache: { vars: { props } } }
 }

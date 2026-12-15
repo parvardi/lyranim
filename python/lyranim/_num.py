@@ -12,3 +12,18 @@ def total(values, start=0.0):
     for v in values:
         acc += v
     return acc
+
+
+def numeric_text(value):
+    """Shortest-round-trip digits with ECMAScript exponent cutoffs."""
+    from decimal import Decimal
+
+    if not value:
+        return "0"
+    v = float(value)
+    if abs(v) >= 1e21 or abs(v) < 1e-6:
+        mantissa, exponent = repr(v).split("e")
+        return mantissa + "e" + format(int(exponent), "+d")
+    if v == int(v) and abs(v) < 2**53:
+        return str(int(v))
+    return format(Decimal(repr(v)), "f").removesuffix(".0")

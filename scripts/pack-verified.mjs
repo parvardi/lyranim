@@ -34,17 +34,17 @@ for (const path of [
   "dist/index.js",
   "dist/web/index.mjs",
   "dist/cli.js",
+  "dist/commands.bin",
   "scripts/cli.mjs",
   "dist/manim.py.bin",
-  "dist/studio.bin",
   "dist/capabilities.json",
   "dist/capabilities/index.mjs",
   "dist/capabilities/manifest.js",
 ])
   assert.ok(paths.includes(path), path)
 for (const [encoded, original] of [
+  ["commands.bin", "commands.js"],
   ["manim.py.bin", "manim.py"],
-  ["studio.bin", "studio.json"],
 ]) {
   assert.deepEqual(decode(readFileSync("dist/" + encoded)), readFileSync("dist/" + original))
 }

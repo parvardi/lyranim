@@ -261,7 +261,36 @@ def _model(m: Any, where: str) -> None:
         ):
             raise TapeError("Invalid 3D camera", where)
     t = m.get("type")
-    if t == "olympiad":
+    if t == "locus":
+        v = m.get("points")
+        if (
+            not isinstance(v, list)
+            or not 2 <= len(v) <= 4096
+            or not all(map(_point, v))
+            or "slider" in m
+            and not _valid_id(m["slider"])
+            or "label" in m
+            and (not isinstance(m["label"], str) or not 0 < len(m["label"]) <= 256)
+        ):
+            raise TapeError("Invalid locus", where)
+        if "meter" in m:
+            r = m["meter"]
+            if (
+                not isinstance(r, dict)
+                or not _num(r.get("target"))
+                or not _num(r.get("tolerance", 0))
+                or r.get("tolerance", 0) < 0
+                or "at" in r
+                and not _point(r["at"])
+                or "values" in r
+                and (
+                    not isinstance(r["values"], list)
+                    or len(r["values"]) != len(v)
+                    or not all(map(_num, r["values"]))
+                )
+            ):
+                raise TapeError("Invalid meter", where)
+    elif t == "olympiad":
         mode = m.get("construction")
         if mode not in ("euler", "symmedian", "radical", "inversion", "cyclic", "convex") or (
             "handle" in m and (mode not in ("cyclic", "convex") or not _valid_id(m["handle"]))
@@ -581,7 +610,12 @@ def _item(item: Any, where: str, nested: bool = False) -> None:
     if kind == "redraw":
         _timing(item.get("timing"), where + "/timing")
         frames = item.get("frames")
-        if not _point(item.get("range")) or not isinstance(frames, list) or not 0 < len(frames) <= 10001:
+        if (
+            type(item.get("discrete", False)) is not bool
+            or not _point(item.get("range"))
+            or not isinstance(frames, list)
+            or not 0 < len(frames) <= 10001
+        ):
             raise TapeError("Invalid redraw track", where)
         for i, frame in enumerate(frames):
             if not isinstance(frame, list):
@@ -761,6 +795,7 @@ def validate_tape(tape: Any) -> Dict[str, Any]:
             named.add(c["id"])
             prev = c["time"]
     ids, last = set(), -1
+    blocks = None
     for i, b in enumerate(t["blocks"]):
         where = f"/blocks/{i}"
         if (
@@ -779,8 +814,36 @@ def validate_tape(tape: Any) -> Dict[str, Any]:
         last = b["start"]
         if len(b["items"]) > 100000:
             raise TapeError("Too many items", where)
+        expanded = None
         for j, item in enumerate(b["items"]):
+            if isinstance(item, dict) and item.get("kind") == "redraw" and "steps" in item:
+                from .discrete import DPTable, TreeStepDiff
+
+                try:
+                    item = item.copy()
+                    steps = item.pop("steps")
+                    if (
+                        "frames" in item
+                        or not isinstance(steps, dict)
+                        or ("tables" in steps) == ("trees" in steps)
+                    ):
+                        raise ValueError("Invalid steps")
+                    opts = {k: steps[k] for k in ("start", "interval", "slider") if k in steps}
+                    if "tables" in steps:
+                        opts.update({k: steps[k] for k in ("center", "cell") if k in steps})
+                        item.update(DPTable(steps["tables"], **opts))
+                    else:
+                        item.update(TreeStepDiff(steps["trees"], **opts))
+                except (ValueError, TypeError, AttributeError, KeyError, IndexError, OverflowError) as e:
+                    raise TapeError("Invalid steps", f"{where}/items/{j}/steps") from e
+                if expanded is None:
+                    expanded = b["items"].copy()
+                expanded[j] = item
             _item(item, f"{where}/items/{j}")
+        if expanded is not None:
+            if blocks is None:
+                blocks = t["blocks"].copy()
+            blocks[i] = dict(b, items=expanded)
         if "loupe" in b:
             lens = b["loupe"]
             if (
@@ -827,7 +890,14 @@ def validate_tape(tape: Any) -> Dict[str, Any]:
         ):
             raise TapeError("Invalid slider", f"/sliders/{i}")
         names.add(x["name"])
-    return t
+    units = {x["name"] for x in t.get("sliders") or [] if x["min"] == 0 and x["max"] == 1}
+    for block in t["blocks"]:
+        for item in block["items"]:
+            if item["kind"] == "model":
+                m = item["model"]
+                if m["type"] == "locus" and m.get("slider") and m["slider"] not in units:
+                    raise TapeError("Expected a unit slider", "/sliders")
+    return dict(t, blocks=blocks) if blocks is not None else t
 
 
 def is_valid_tape(tape: Any) -> bool:

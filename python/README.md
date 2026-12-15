@@ -179,3 +179,41 @@ page = scene.to_tikz(4, cli="lyranim", theme="warm-monograph")
 ```
 
 `lyranim-py from-tikz source.tex -o lesson.json` creates a tape. Add `--static` to disable handles and `--still` to disable construction effects. For exact engine output, `lyranim-py tikz lesson.json --cli lyranim -o frame.tex` uses its portable export path. Omitting `cli` on export keeps the existing standard-library renderer.
+
+## Phone layouts, movable traces and algorithm steps
+
+`solve_configuration` takes a frame with measured label sizes, optional ink segments and fixed boxes. Its default minimum label height is 12 CSS pixels at a display width of 320. The result includes transformed anchors and segments, upright boxes and any remaining `violations`. Check the rendered result with the browser audit. `cvd_contrast` returns simulated text contrast ratios for deuteranopia and protanopia.
+
+```python
+from lyranim import (
+    Scene, DPTable, TreeStepDiff, diff_tree, Locus, InvariantMeter,
+    cvd_contrast, solve_configuration, render_poster_svg,
+)
+
+fit = solve_configuration({
+    "labels": [{"anchor": [180, 190], "w": 24, "h": 30},
+               {"anchor": [420, 270], "w": 24, "h": 30}],
+    "ink": [{"a": [180, 190], "b": [420, 270], "radius": 1.5}],
+}, viewport=320, min_height=12)
+assert not fit["violations"]
+assert min(cvd_contrast("#FFCA73", "#070B14").values()) > 4.5
+
+trace = Locus([(-1, 0), (0, 1), (1, 0)], label="P",
+              meter={"target": 1, "tolerance": 0.1}, duration=8)
+card = render_poster_svg(trace, time=2)
+readout = InvariantMeter(0.7071, target=1, tolerance=0.1)
+assert readout["color"] == "coral"
+
+paths = Scene().add(DPTable([
+    [[1, 1], [1, None]],
+    [[1, 1], [1, 2]],
+], interval=1.25))
+before = [{"id": "2", "at": [480, 170]}]
+after = before + [{"id": "3", "parent": "2", "at": [630, 330]}]
+assert diff_tree(before, after)["added"] == ["3"]
+branch = Scene().add(TreeStepDiff([before, after], interval=1.5))
+```
+
+`Locus` returns a complete tape with a slider. `lyranim.models.locus` returns just the model for `Scene.model`. Without `meter["values"]` the readout is the current distance from the origin, measured on the interpolated segment. Provide one scalar per vertex to interpolate other measurements. The comparison uses the unrounded value. The display rounds to four decimal places.
+
+`DPTable` and `TreeStepDiff` produce discrete redraw tracks. A snapshot lasts `interval` seconds. Table entries can be numbers, TeX or `None`. The table keeps its shape and the tree uses stable IDs. The same functions are available from `lyranim.discrete`. See [the v1 input forms](../docs/API.md#snapshot-edits) for editable JSON.

@@ -9,7 +9,7 @@ const digest = (bytes) => createHash("sha256").update(bytes).digest()
 function model(bytes, bit) {
   const hash = (x, y) => Math.imul(x, 263) ^ y
   // Byte suffixes, words, punctuation, character classes and indentation
-  // predict text in the bundled Python source and the Studio resources.
+  // predict text in the bundled Python source, CLI and Studio resources.
   const order = [0, 1, 2, 3, 4, 6, 10, 16]
   const history = new Int32Array(17),
     labels = new Int32Array(40),
@@ -23,9 +23,9 @@ function model(bytes, bit) {
   )
   // One pair of features per context (odds, uncontested odds). Mix
   // global weights with those selected by the last byte and two class
-  // suffixes. The final two rows depend on the current byte prefix.
+  // suffixes. Include the last two bytes and two prefix-dependent rows.
   const x = new Int32Array(80),
-    w = new Int32Array((4865 + 4096) * 80)
+    w = new Int32Array((4865 + 8192) * 80)
   let word = 0,
     prev = 0,
     p2 = 0,
@@ -61,12 +61,25 @@ function model(bytes, bit) {
       hash(sigil, b1),
       hash(sigil, shape & 4095),
       hash(first, indent) ^ b1,
+      shape & 255,
+      shape & 4095,
+      shape & 65535,
+      shape & 1048575,
+      shape & 16777215,
+      prev,
+      p2,
+      p2 ^ word,
+      prev ^ sigil,
+      hash(quote, history[2]),
+      hash(quote, history[3]),
+      hash(quote, word),
     ])
       labels[n++] = k
     for (let j = 0; j < n; j++) labels[j] = Math.imul(hash(j + 1, labels[j]), 263)
     const t = (1 + b1) * 80,
       u = (257 + (shape & 255)) * 80,
-      v = (513 + (shape & 4095)) * 80
+      v = (513 + (shape & 4095)) * 80,
+      pair = (8961 + (history[2] & 4095)) * 80
     let b = 1,
       offset = 1
     for (let mask = 128; mask; mask >>= 1) {
@@ -107,10 +120,10 @@ function model(bytes, bit) {
         let h = j * 2
         const z = ln[c] - ln[a]
         x[h] = z
-        score += z * (w[h] + w[h + t] + w[h + u] + w[h + v] + w[h + r] + w[h + q])
+        score += z * (w[h] + w[h + t] + w[h + u] + w[h + v] + w[h + r] + w[h + q] + w[h + pair])
         h++
         x[h] = a && c ? 0 : z
-        score += x[h] * (w[h] + w[h + t] + w[h + u] + w[h + v] + w[h + r] + w[h + q])
+        score += x[h] * (w[h] + w[h + t] + w[h + u] + w[h + v] + w[h + r] + w[h + q] + w[h + pair])
       }
       // Squash to a nondegenerate binary probability in units of 1/65536.
       const p = Math.max(
@@ -143,6 +156,7 @@ function model(bytes, bit) {
         w[h + v] += add
         w[h + r] += add
         w[h + q] += add
+        w[h + pair] += add
       }
     }
     const c = (bytes[i] = b - 256)

@@ -46,6 +46,8 @@ import {
   collisions,
   clipped,
   contrast,
+  type CvdContrast,
+  cvdContrast,
   boxAt,
 } from "../layout/index.js"
 import { typeset, formula, logicalBox, terms } from "../tex/index.js"
@@ -92,6 +94,8 @@ export type Report = {
   clipped: string[]
   broken: string[]
   contrast: string[]
+  cvdContrast: { vision: keyof CvdContrast; label: string; ratio: number; limit: number }[]
+  minCvdContrast: CvdContrast
   strokes: number
   minContrast: number
 }
@@ -952,6 +956,16 @@ export class Frame {
         (n) => n.dataset.broken!,
       )
     let minContrast = 21
+    const simulated: Report["cvdContrast"] = [],
+      minimum = { deuteranopia: 21, protanopia: 21 }
+    function checkVision(a: string, b: string, label: string, limit: number) {
+      const ratios = cvdContrast(a, b)
+      for (const vision of ["deuteranopia", "protanopia"] as const) {
+        const ratio = ratios[vision]
+        if (ratio < limit) simulated.push({ vision, label, ratio, limit })
+        minimum[vision] = Math.min(minimum[vision], ratio)
+      }
+    }
     for (const [i, { el, item }] of this.#entries.entries()) {
       const box = boxes[i],
         x = box.x + box.w / 2,
@@ -977,7 +991,9 @@ export class Frame {
       }
       const limit = (item.size ?? (item.kind === "tex" ? 32 : 18)) >= 24 ? 3 : 4.5
       const check = (foreground: string, opacity: number) => {
-        const ratio = contrast(hexMix(paper, foreground, opacity), paper)
+        const fg = hexMix(paper, foreground, opacity)
+        checkVision(fg, paper, item.value, limit)
+        const ratio = contrast(fg, paper)
         if (ratio < limit) low.push(item.value)
         minContrast = Math.min(minContrast, ratio)
       }
@@ -1003,6 +1019,8 @@ export class Frame {
       clipped: [...this.#pathsClipped, ...result.clipped.map((i) => names[i])],
       broken,
       contrast: low,
+      cvdContrast: simulated,
+      minCvdContrast: minimum,
       minContrast,
       strokes: this.#ink.length,
     }

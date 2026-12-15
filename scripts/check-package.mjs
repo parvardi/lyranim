@@ -68,6 +68,15 @@ import {rk45Trajectory} from 'lyranim/science'
 import {CalcChainBoard} from 'lyranim/proof'
 import {type RedrawOptions,Code,DecimalNumber,ZoomedScene,LinearTransformationScene,ValueTracker,always_redraw,addUpdater,BarChart,BraceBetweenPoints,Union} from 'lyranim/manim'
 const shape=BraceBetweenPoints([0,0],[12,12])
+import {solveConfiguration,cvdContrast,type Configuration} from 'lyranim/layout'
+import {Locus, InvariantMeter} from 'lyranim/models'
+import {TreeStepDiff,DPTable,diffTree,type Tree} from 'lyranim/discrete'
+const fit: Configuration = solveConfiguration({labels:[{anchor:[20,45],w:24,h:12}]})
+const cvd: number = cvdContrast("#000000","#ffffff").protanopia
+const motion = Locus({points:[[0,1],[1,0]],meter:{target:1}})
+const vertex:Tree=[{id:'x',at:[350,212]}]
+const steps=[DPTable([[[1,null]],[[1,1]]]),TreeStepDiff([[],vertex]),InvariantMeter(cvd,{target:21})]
+const node: string = diffTree([],vertex).added[0]
 const lens=new ZoomedScene("Readout").add(BarChart([1,2]),Code("mean()")).activateZooming()
 const redraw:RedrawOptions={duration:2, steps:24}
 const readout:LyranimTapeV1=lens.play(always_redraw(new ValueTracker(-1),1,DecimalNumber,redraw)).zoomTo([500,110],3).toTape()
@@ -184,6 +193,8 @@ const p:Promise<Player>=el.ready
   symlinkSync(resolve("node_modules/playwright"), join(dir, "node_modules/playwright"), "dir")
   const audit = JSON.parse(command(exe, ["audit", "scene.json", "--both-themes"]))
   assert.equal(audit.themes, 2)
+  assert.equal(audit["cvd-contrast"], 0)
+  assert.ok(audit.minCvdContrast.protanopia >= 3 && audit.minCvdContrast.deuteranopia >= 3)
   assert.equal(audit.failed + audit.browserErrors, 0)
   const manuscript = JSON.parse(
     command(exe, ["upgrade-tex", resolve("examples/manuscript.tex"), "-o", "figures"]),

@@ -90,6 +90,53 @@ const tape = L.scene("Midpoint rule", function* () {
 
 Constructions use IEEE-754 doubles. Degenerate objects may return no intersections or throw. The sampler has a finite probe budget, so specify known breaks. A finite Dirichlet sum is distinct from analytic continuation. The Euler-transformed eta approximation is useful away from singularities of the quotient. Check convergence for the chosen height.
 
+## Fitting a construction to a phone
+
+`solveConfiguration(frame, options?)` from `lyranim/layout` searches rotations and uniform scales of the original construction. Each `label` has an `anchor` and a measured box size `w, h` in stage pixels. Pass `ink` as line segments with stroke radii and `fixed` as reserved rectangles. All coordinates are on the 960 × 540 stage. Optional `center` moves the centroid of the anchors. Angles are radians. Set `preserve` on a free label to prefer its own position. An ordinary point label reserves a five-pixel dot.
+
+```ts
+import { barriers, solveConfiguration, type XY } from "lyranim"
+
+const vertices: XY[] = [[95, 406], [426, 99], [539, 417]]
+const fit = solveConfiguration({
+  labels: vertices.map(anchor => ({ anchor, w: 22, h: 28 })),
+  ink: barriers(vertices, 3, true),
+  fixed: [{ x: 610, y: 80, w: 300, h: 380 }],
+}, { viewport: 320, minHeight: 12 })
+
+if (fit.violations.length) throw Error(fit.violations.join(", "))
+const positions = fit.boxes.map(({ x, y, w, h }) => [x + w / 2, y + h / 2])
+```
+
+Use `fit.ink` and `fit.anchors` with the returned boxes. Set the type to fill the new box height when it has grown, then measure the actual rendering. The default 12 CSS pixel height at 320 px corresponds to 36 logical pixels. The solver keeps labels upright and adds one CSS pixel of clearance per side. It minimizes the number of residual violations before displacement and transform cost. The cost is quantized to one millionth for stable tie breaking. A bounded search can leave unresolved collisions. Check `violations` and run the browser audit. Indices after `label` address input labels. Indices after `clip` or `obstacle` address the ink followed by the reserved dots.
+
+## Snapshot edits
+
+`DPTable(tables, options?)` and `TreeStepDiff(trees, options?)` in `lyranim/discrete` generate `redraw` items with `discrete: true`. Times are seconds. Automatic playback holds each frame for `interval`, including the final frame. An optional `slider` names a zero-based integer control. `diffTree(before, after)` compares stable IDs and reports `added`, `removed`, `moved`, `reparented` and `updated` IDs. Only the root omits `parent`. The empty tree can mark the start or end of a sequence. Coordinates are explicit so a layout change remains distinguishable from a relabel.
+
+```ts
+import { DPTable, TreeStepDiff, type Tree } from "lyranim/discrete"
+
+const table = DPTable([
+  [[1, 1], [1, null]],
+  [[1, 1], [1, 2]],
+], { interval: 1.25 })
+
+const root: Tree = [{ id: "2", at: [480, 170] }]
+const branch = TreeStepDiff([
+  root,
+  [...root, { id: "3", at: [630, 330], parent: "2" }],
+], { interval: 1.25 })
+```
+
+Each rectangular table cell is a number, a TeX string or `null`. An inset border marks changes, even when an entry was cleared. A second rim marks an edited tree node or the former parent of a deleted child. Provide enough space for the labels. Both constructors return plain v1 frames. The editable Studio input can also use `{"kind":"redraw","steps":{"tables":[[[1,null]],[[1,2]]],"interval":1.25}}`. Supply exactly one of `tables` and `trees` inside `steps`. Omit `frames`. `parseTape` expands this form without modifying the source. Save its result for consumers that read v1 frames directly.
+
+## Locus and invariant meter
+
+`Locus(options)` from `lyranim/models` returns a tape with a `u` slider. [Embed the same construction in HTML](EMBED.md#tracing-a-locus) or add a `type: "locus"` model to a block. The trace joins 2 to 4,096 finite samples by straight segments. Equal parameter intervals correspond to consecutive pairs, irrespective of length. Dragging projects onto the nearest segment. At a tie, the first such segment wins. A meter compares the current distance to the model origin with `target` unless `values` supplies one scalar per vertex for linear interpolation.
+
+`InvariantMeter(value, { target, tolerance, at })` returns a math item. It compares the absolute difference using the original numbers and prints the measurement to four decimal places. The default tolerance is `0.000001`. The text shows `≤` or `>` in addition to the status color. A small displayed residual can hide a numerical discrepancy. A sampled readout is evidence about the displayed construction and cannot establish a mathematical invariant.
+
 ## Embedding and replay
 
 `player(element, tape, {mode,theme,time,autoplay,controls,captions,notes})` returns a controller. Await `ready` for the first font layout. Use `play()`, `pause()`, `seek(seconds, snap?)`, `setMode`, `setTheme`, `setSlider(name,value)`, `audit()`, `append(block,newDuration)`, `exportPage(format)` and `destroy()`. `time`, `playing`, `state` and `notes` expose the clock and user input. Pass a previous `notes` snapshot to restore the user’s undoable annotations. Append uses absolute times. Supply a mutable tape if appending.

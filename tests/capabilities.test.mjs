@@ -154,7 +154,8 @@ test("capabilities • linter rules mirror the audit gates", () => {
   for (const k of totals) assert.ok(ids.includes(k), k)
   const size = C.linterRules.find((r) => r.id === "tape-size")
   assert.ok(audit.includes("bytes >= " + size.threshold))
-  assert.equal(C.linterRules.find((r) => r.id === "contrast").threshold, 4.5)
+  for (const id of ["contrast", "cvd-contrast"])
+    assert.equal(C.linterRules.find((r) => r.id === id).threshold, 4.5)
 })
 
 test("capabilities • Studio templates follow the showcase and its domains", async () => {
@@ -193,6 +194,20 @@ test("capabilities • Studio templates follow the showcase and its domains", as
 test("capabilities • advertised call signatures and aliases hold for the real functions", () => {
   assert.equal(C.package, "lyranim")
   const samples = {
+    "Array<Table>": [[[[1, null]], [[1, 2]]]],
+    TableOptions: [{}],
+    Steps: [{}],
+    "Array<Tree>": [[[{ id: "A", at: [260, 170] }]]],
+    Tree: [[], [{ id: "B", at: [360, 230] }]],
+    Meter: [{ target: 0.5 }],
+    LocusOptions: [
+      {
+        points: [
+          [-1, 0],
+          [1, 0],
+        ],
+      },
+    ],
     Region: [
       [
         [0, 0],
@@ -205,6 +220,9 @@ test("capabilities • advertised call signatures and aliases hold for the real 
         [2, 10],
       ],
     ],
+    TemporalFrame: [{ labels: [{ anchor: [360, 240], w: 24, h: 28 }] }],
+    ConfigurationOptions: [{ viewport: 320 }],
+    Hex: ["#ffffff", "#000000"],
     BooleanStyle: [{ fill: "cyan" }],
     BarOptions: [{}],
     DecimalOptions: [{}],
@@ -245,6 +263,9 @@ test("capabilities • advertised call signatures and aliases hold for the real 
     ),
     "Array<Path>": (v) => v.length > 0 && v.every((p) => p.kind === "path" && p.closed),
     "Array<TextItem>": (v) => v.length > 0 && v.every((p) => p.kind === "text"),
+    Redraw: (v) => v.kind === "redraw" && v.discrete && v.frames.length,
+    TreeDiff: (v) => v.added.join("") === "B",
+    LyranimTapeV1: (v) => v.version === 1 && v.blocks.length === 1,
     Path: (v) => v.kind === "path" && v.points.length > 1,
     TextItem: (v) => v.kind === "tex" && finite(v.at),
     Animation: (v) => v.actions.length > 0 && Number.isFinite(v.duration),
@@ -253,6 +274,8 @@ test("capabilities • advertised call signatures and aliases hold for the real 
     TikzDrawing: (v) => v.items?.length && finite(v.origin),
     OlympiadTriangle: (v) => finite(v?.K) && finite(v?.H),
     XY: finite,
+    Configuration: (v) => v.boxes.length === 1 && !v.violations.length,
+    CvdContrast: (v) => v.protanopia > 20 && v.deuteranopia > 20,
     Circle: (v) => v?.kind === "circle" && finite(v.center) && v.radius > 0,
     Line: (v) => v?.kind === "line" && finite(v.a) && finite(v.b),
     Camera: (v) => ["phi", "theta", "gamma", "focal"].every((k) => Number.isFinite(v?.[k])),
@@ -261,7 +284,7 @@ test("capabilities • advertised call signatures and aliases hold for the real 
   for (const e of categories) {
     for (const [name, sig] of Object.entries(e.signatures ?? {})) {
       assert.ok(e.exports.includes(name), e.id + " signs a foreign export " + name)
-      const m = /^(?:new )?\((.*)\) => ([A-Za-z<> |]+)$/.exec(sig)
+      const m = /^(?:new )?\((.*)\) => ([A-Za-z][A-Za-z0-9<> |]*)$/.exec(sig)
       assert.ok(m, sig)
       const params = m[1].split(", ").map((p) => p.split(": ")[1])
       const fn = modules[e.module][name]

@@ -1,3 +1,4 @@
+import { Locus } from "./locus.js"
 import { installMeasurements, fontStyle } from "./player/styles.js"
 import { type Player, player } from "./player/index.js"
 import { type LyranimTapeV1, type Theme, themes } from "./tape.js"
@@ -223,9 +224,12 @@ export function defineLyranim(styles?: PlayerStyles) {
       this.#paused = false
       const host = this.#mount()
       host.replaceChildren()
-      const inline = this.querySelector(
+      const trace = this.querySelector<HTMLElement>(":scope > locus")
+      if (trace) trace.hidden = true
+      const script = this.querySelector(
         'script[type="application/json"]:not([data-lyranim-view])',
       )?.textContent?.trim()
+      const inline = script || trace?.textContent?.trim()
       if (this.#input == null && !this.src && !inline) {
         this.#inline = new MutationObserver(() => this.#load())
         this.#inline.observe(this, { childList: true, subtree: true, characterData: true })
@@ -244,6 +248,7 @@ export function defineLyranim(styles?: PlayerStyles) {
           task.signal.throwIfAborted()
           data = /\.(tex|tikz)$/i.test(url.pathname) ? fromTikz(body) : body
         }
+        if (data == null && !script && trace && inline) data = Locus(JSON.parse(inline))
         const time = this.#resume ?? Number(this.getAttribute("time") ?? 0)
         const rate = Number(this.getAttribute("rate") ?? 1)
         this.#resume = undefined

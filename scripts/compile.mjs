@@ -1,6 +1,6 @@
 import { build, transform } from "esbuild"
 import { minify } from "terser"
-import { define as engineBindings, shareLiterals } from "./share-literals.mjs"
+import { define as engineBindings, shareLiterals, compactNames } from "./share-literals.mjs"
 import { declarations } from "./declarations.mjs"
 import { encode } from "./text-resource.mjs"
 import { chmod, readFile, writeFile, copyFile } from "node:fs/promises"
@@ -54,6 +54,7 @@ async function esm(entry, output, options) {
   const { code } = await minify(runtime ? shareLiterals(input) : input, {
     module: true,
     ecma: 2022,
+    ...(runtime ? compactNames() : {}),
     compress: { passes: 3, reduce_vars: !runtime },
     format: { comments: false },
   })
@@ -97,14 +98,26 @@ async function cli() {
   }
   const studio = Buffer.from(JSON.stringify(pages))
   await writeFile("dist/studio.json", studio)
-  await writeFile("dist/studio.bin", encode(studio))
-  await esm("scripts/lyranim.mjs", "dist/cli.js", {
-    platform: "node",
-    target: "node22",
+  const node = { platform: "node", target: "node22" }
+  await esm("scripts/command-loader.mjs", "dist/cli.js", node)
+  await chmod("dist/cli.js", 0o644)
+  await esm("scripts/lyranim.mjs", "dist/commands.js", {
+    plugins: [
+      {
+        name: "resources",
+        setup(b) {
+          b.onResolve({ filter: /text-resource\.mjs$/ }, () => ({
+            path: "./cli.js",
+            external: true,
+          }))
+        },
+      },
+    ],
+    ...node,
     external: ["../dist/index.js", "../dist/showcase/index.js", "playwright", "katex"],
-    define: { ...config.define, PACKED_STUDIO: "true" },
+    define: { ...config.define, PACKED_STUDIO: studio.toString() },
   })
-  await chmod("dist/cli.js", 0o755)
+  await writeFile("dist/commands.bin", encode(await readFile("dist/commands.js")))
   // PyPI ships the readable translator. The npm CLI ships the same code
   // without docstrings, comments or indentation width; the script refuses
   // to write a module whose AST differs from the source.

@@ -525,8 +525,10 @@ class Scene:
                      sliders=deepcopy(self._data.get("sliders", [])))
         for s in probe["sliders"]:
             s.pop("blockId", None)
-        validate_tape(probe)
-        self._items.append(item)
+        # A compact table or tree becomes a timed redraw at this boundary.
+        prepared = validate_tape(probe)["blocks"][0]["items"][0]
+        self._items.append(prepared)
+        return prepared
 
     def add(self, *items: Union[Item, Iterable[Item]], advance=True):
         """Append raw primitives, e.g. from :func:`lyranim.proof.ProofGoalCard`.
@@ -546,8 +548,7 @@ class Scene:
                 ids.add(p["id"])
         ends = []
         for p in flat:
-            self._checked_append(p)
-            ends.append(_effect_end(p))
+            ends.append(_effect_end(self._checked_append(p)))
         if advance and ends:
             self._time = max(self._time, *ends)
         return self

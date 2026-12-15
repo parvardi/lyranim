@@ -5,9 +5,10 @@ effect rules as ``atTime`` in ``src/tape.ts`` and writes a ``standalone``
 LaTeX document using the browser exporter's conventions (``x=.75bp``,
 ``y=-.75bp``: one unit is one CSS pixel, y down).
 
-Constructive models expand natively with estimated label boxes. Other
-text is placed at its anchor and other models (e.g. crystals) leave a
-``%`` comment naming the model. For a measured, model-complete frame run
+Constructive models expand natively. Automatic labels use estimated boxes
+and visible obstacles across the active block. Fixed text stays at its
+anchor. Other models (e.g. crystals) leave a ``%`` comment naming the model.
+For a measured, model-complete frame run
 ``lyranim to-tikz scene.json`` from the npm package.
 
 Security: tapes may come from anyone. Plain text is escaped and math must
@@ -206,7 +207,7 @@ def _route_at(points, k):
     whole = total(lengths) or 1
     goal = _clamp(k) * whole
     for (a, b), seg in zip(zip(points, points[1:]), lengths):
-        if goal <= seg or seg == lengths[-1]:
+        if goal <= seg:
             u = goal / seg if seg else 0
             return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]
         goal -= seg
@@ -279,6 +280,61 @@ def _prefix(points: Sequence[Sequence[float]], k: float) -> List[List[float]]:
     return out
 
 
+def _strokes(item, st):
+    """Yield the visible path outlines used for both placement and drawing."""
+    dx, dy = st["offset"]
+    for g in st["geometry"] or [item]:
+        pts = [[x + dx, y + dy] for x, y in _prefix(g["points"], st["draw"])]
+        if len(pts) >= 2:
+            yield g, pts, bool(g.get("closed")) and st["draw"] >= 1
+
+
+def _text_size(item, st):
+    size = item.get("size", 32 if item["kind"] == "tex" else 18) * st["scale"]
+    return size * (st["draw"] if item.get("reveal") == "scale" else 1)
+
+
+def _place_tikz_labels(frame, height):
+    """Adjust only local frame offsets. A guide may follow the label in paint order."""
+    from .geometry import _place
+
+    if not any(item.get("prefer") for item, _ in frame):
+        return
+    ink, fixed, labels, states = [], [], [], []
+    for item, st in frame:
+        if item["kind"] == "path":
+            radius = item.get("width", 3) / 2
+            if radius:
+                for _, pts, closed in _strokes(item, st):
+                    ink.extend(
+                        dict(a=a, b=b, radius=radius)
+                        for a, b in zip(pts, pts[1:] + (pts[:1] if closed else []))
+                    )
+            continue
+        x, y = (a + d for a, d in zip(item["at"], st["offset"]))
+        if item["kind"] == "dot":
+            ink.append(dict(a=[x, y], b=[x, y], radius=item.get("radius", 6) * st["draw"]))
+            continue
+        size, value = _text_size(item, st), st["value"]
+        # Estimate macro glyphs, not the length of their control words.
+        math_label = item["kind"] == "tex"
+        if math_label:
+            value = re.sub(r"\\[a-zA-Z]+", "x", value).replace("{", "").replace("}", "")
+        w = size * max(1, len(value) * (0.7 if math_label else 0.58))
+        h = size * (2.4 if math_label and "frac" in st["value"] else 1.3)
+        x += w * {"left": 0.5, "right": -0.5}.get(item.get("align"), 0)
+        if item.get("prefer"):
+            labels.append(
+                ([x, y], w, h, item.get("normal", [0, -1]), item.get("gap", 9), item["prefer"] == "avoid")
+            )
+            states.append(st)
+        else:
+            fixed.append((x - w / 2, y - h / 2, w, h))
+    for st, label, (x, y, w, h) in zip(states, labels, _place(labels, ink, fixed, 960, height)):
+        st["offset"][0] += x + w / 2 - label[0][0]
+        st["offset"][1] += y + h / 2 - label[0][1]
+
+
 class _Picture:
     def __init__(self, theme: str):
         self.theme = theme
@@ -294,14 +350,7 @@ class _Picture:
         return name
 
     def path(self, item: Mapping[str, Any], st: Mapping[str, Any]) -> None:
-        geoms = st["geometry"] or [item]
-        for g in geoms:
-            pts = _prefix(g["points"], st["draw"])
-            if len(pts) < 2 or st["draw"] <= 0:
-                continue
-            dx, dy = st["offset"]
-            pts = [[x + dx, y + dy] for x, y in pts]
-            closed = bool(g.get("closed")) and st["draw"] >= 1
+        for g, pts, closed in _strokes(item, st):
             opts = [self.paint(item.get("color", "ink")), f"line width={_r(item.get('width', 3) * 0.75)}bp"]
             if st["alpha"] < 1:
                 opts.append(f"opacity={_r(st['alpha'])}")
@@ -343,8 +392,7 @@ class _Picture:
     def text(self, item, st):
         if st["draw"] <= 0:
             return
-        size = item.get("size", 32 if item["kind"] == "tex" else 18)
-        pt = size * 0.75 * st["scale"] * (st["draw"] if item.get("reveal") == "scale" else 1)
+        pt = _text_size(item, st) * 0.75
         anchor = {"left": "west", "right": "east"}.get(item.get("align", "center"), "center")
         x, y = item["at"]
         dx, dy = st["offset"]
@@ -366,8 +414,13 @@ def _redraw_frame(item: Mapping[str, Any], t: float, params=None) -> Sequence[Ma
     frames = item["frames"]
     k = _clamp(_progress(t, item["timing"]))
     a, b = item["range"]
-    if a != b and params and item.get("slider") in params:
+    manual = a != b and params and item.get("slider") in params
+    if manual:
         k = _clamp((params[item["slider"]] - a) / (b - a))
+    if item.get("discrete"):
+        if manual:
+            return frames[math.floor(k * (len(frames) - 1) + 0.5)]
+        return frames[min(len(frames) - 1, math.floor(k * len(frames) + 1e-10))]
     index = (len(frames) - 1) * k
     i = int(math.floor(index))
     f = index - i
@@ -521,67 +574,42 @@ def to_tikz(
 
     geometry = []
 
-    def emit(item: Mapping[str, Any]) -> None:
+    def expand(item: Mapping[str, Any]) -> None:
         kind = item["kind"]
         if kind == "redraw":
-            for p in _redraw_frame(item, t):
-                emit({**p, "effects": [*item.get("effects", []), *p.get("effects", [])]})
-            return
-        if kind == "model":
-            if item["model"]["type"] in ("olympiad", "inequality", "lattice"):
-                from .models import constructive_frame
-                from .geometry import _place
-
-                parts = constructive_frame(item["model"], t)
-                obstacles = []
-                labels = []
-                for p in parts:
-                    if p["kind"] == "path":
-                        ps = p["points"]
-                        for a, b in zip(ps, ps[1:] + (ps[:1] if p.get("closed") else [])):
-                            obstacles.append(dict(a=a, b=b, radius=p.get("width", 2.5) / 2))
-                    elif p["kind"] == "dot":
-                        obstacles.append(dict(a=p["at"], b=p["at"], radius=p.get("radius", 5)))
-                    elif p.get("prefer"):
-                        size = p.get("size", 20)
-                        labels.append(
-                            (
-                                p["at"],
-                                size * max(1, len(p["value"]) * 0.7),
-                                size * 1.3,
-                                p.get("normal", [0, -1]),
-                                p.get("gap", 9),
-                                False,
-                            )
-                        )
-                boxes = iter(_place(labels, obstacles, [], 960, block["height"]))
-                for p in parts:
-                    if p.get("prefer"):
-                        x, y, w, h = next(boxes)
-                        p["at"] = [x + w / 2, y + h / 2]
-                    emit({**p, "effects": [*item.get("effects", []), *p.get("effects", [])]})
+            parts = _redraw_frame(item, t)
+        elif kind == "model":
+            if item["model"]["type"] not in ("olympiad", "inequality", "lattice", "locus"):
+                pic.lines.append(f"  % model '{item['model']['type']}' is expanded by the browser exporter only")
                 return
-            pic.lines.append(f"  % model '{item['model']['type']}' is expanded by the browser exporter only")
-            return
-        if kind in ("legacy", "field", "arrow"):
+            from .models import constructive_frame
+
+            parts = constructive_frame(item["model"], t)
+        elif kind in ("legacy", "field", "arrow"):
             pic.lines.append(f"  % {kind} item is exported by the browser exporter only")
             return
-        if block.get("loupe"):
+        else:
             geometry.append(item)
-        st = _state(item, t)
-        if st["alpha"] <= 0:
             return
-        if kind == "path":
+        for p in parts:
+            expand({**p, "effects": [*item.get("effects", []), *p.get("effects", [])]})
+
+    for item in block["items"]:
+        expand(item)
+    geometry.extend(_loupe(block.get("loupe"), t, geometry))
+    frame = []
+    for item in geometry:
+        st = _state(item, t)
+        if st["alpha"] > 0 and st["draw"] > 0:
+            frame.append((item, st))
+    _place_tikz_labels(frame, block["height"])
+    for item, st in frame:
+        if item["kind"] == "path":
             pic.path(item, st)
-        elif kind == "dot":
+        elif item["kind"] == "dot":
             pic.dot(item, st)
         else:
             pic.text(_focus(item, pic.theme, t), st)
-
-    for item in block["items"]:
-        emit(item)
-    for item in _loupe(block.get("loupe"), t, geometry):
-        emit(item)
     title = latex_text(" ".join(tape["title"].split()))  # one line: stays inside the % comment
     return "\n".join(
         [

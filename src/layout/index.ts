@@ -1,4 +1,4 @@
-import { type XY, TAU, cis, angle, add, sub, norm } from "../math.js"
+import { type XY, TAU, cis, clamp, angle, add, sub, norm } from "../math.js"
 export type Box = { x: number; y: number; w: number; h: number }
 export type Barrier = { a: XY; b: XY; radius: number }
 export type Placement = {
@@ -154,19 +154,42 @@ export function solve(
   }
   return result
 }
-export function contrast(a: string, b: string) {
-  function luminance(hex: string) {
-    if (!/^#[\da-f]{6}$/i.test(hex)) throw Error("Expected #rrggbb")
-    return [1, 3, 5].reduce((sum, i, j) => {
-      const c = parseInt(hex.slice(i, i + 2), 16) / 255
-      return (
-        sum +
-        [0.2126, 0.7152, 0.0722][j] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-      )
-    }, 0)
-  }
-  const x = luminance(a),
-    y = luminance(b)
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+function light(hex: string) {
+  if (!/^#[\da-f]{6}$/i.test(hex)) throw Error("Expected #rrggbb")
+  return [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
 }
+const luminance = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+const ratio = (x: number, y: number) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+export function contrast(a: string, b: string) {
+  return ratio(luminance(light(a)), luminance(light(b)))
+}
+// Machado, Oliveira & Fernandes (2009), severity 1, doi:10.1109/TVCG.2009.113.
+// Work in linear sRGB and clip channels before computing relative luminance.
+export type Hex = string
+export function cvdContrast(foreground: Hex, background: Hex) {
+  const a = light(foreground),
+    b = light(background)
+  function compare(matrix: number[][]) {
+    const simulate = ([r, g, b]: number[]) =>
+      luminance(matrix.map(([x, y, z]) => clamp(x * r + y * g + z * b)))
+    return ratio(simulate(a), simulate(b))
+  }
+  return {
+    deuteranopia: compare([
+      [0.367322, 0.860646, -0.227968],
+      [0.280085, 0.672501, 0.047413],
+      [-0.01182, 0.04294, 0.968881],
+    ]),
+    protanopia: compare([
+      [0.152286, 1.052583, -0.204868],
+      [0.114503, 0.786281, 0.099216],
+      [-0.003882, -0.048116, 1.051998],
+    ]),
+  }
+}
+export type CvdContrast = ReturnType<typeof cvdContrast>
 export * from "./temporal-solver.js"
+export * from "./configuration.js"

@@ -1,4 +1,3 @@
-import { decode } from "./text-resource.mjs"
 import { createServer } from "node:http"
 import { readFileSync } from "node:fs"
 import { dirname, join, basename } from "node:path"
@@ -36,10 +35,7 @@ function strip(body) {
 
 export async function studio({ file, port = 4477, open = false } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid port")
-  const resources =
-    typeof PACKED_STUDIO !== "undefined"
-      ? JSON.parse(decode(readFileSync(new URL("./studio.bin", import.meta.url))).toString())
-      : {}
+  const resources = typeof PACKED_STUDIO !== "undefined" ? PACKED_STUDIO : {}
   const read = (p) => resources[p] ?? readFileSync(new URL(p, import.meta.url), "utf8")
   const project = file
     ? {

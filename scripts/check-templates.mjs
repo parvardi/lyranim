@@ -55,9 +55,15 @@ try {
           for (const fraction of times) {
             p.seek(fraction * p.tape.duration)
             await document.fonts.ready
-            const { clipped, overlaps, broken, contrast } = p.audit()
-            if (clipped.length + overlaps.length + contrast.length + broken.length)
-              problems.push({ fraction, clipped, overlaps, broken, contrast })
+            const { clipped, overlaps, broken, contrast, cvdContrast } = p.audit()
+            if (
+              clipped.length +
+              overlaps.length +
+              contrast.length +
+              broken.length +
+              cvdContrast.length
+            )
+              problems.push({ fraction, clipped, overlaps, broken, contrast, cvdContrast })
           }
           return { problems, checks: times.length }
         }, theme)

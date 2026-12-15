@@ -32,6 +32,7 @@ const summary = {
   clipped: 0,
   broken: 0,
   contrast: 0,
+  cvdContrast: 0,
   minContrast: Infinity,
 }
 try {
@@ -73,7 +74,8 @@ try {
           await document.fonts.ready
           el.player.audit()
           await document.fonts.ready
-          const { boxes, overlaps, clipped, broken, contrast, minContrast } = el.player.audit()
+          const { boxes, overlaps, clipped, broken, contrast, cvdContrast, minContrast } =
+            el.player.audit()
           const frame = el.player.root.querySelector(".ly-frame").getBoundingClientRect()
           return {
             boxes: boxes.length,
@@ -81,6 +83,7 @@ try {
             clipped,
             broken,
             contrast,
+            cvdContrast,
             minContrast,
             size: [frame.width, frame.height],
           }
@@ -97,7 +100,7 @@ try {
         summary.frames++
         summary.boxes += measured.boxes
         summary.minContrast = Math.min(summary.minContrast, measured.minContrast)
-        for (const k of ["overlaps", "clipped", "broken", "contrast"]) {
+        for (const k of ["overlaps", "clipped", "broken", "contrast", "cvdContrast"]) {
           summary[k] += measured[k].length
           if (measured[k].length) problem = true
         }
@@ -118,6 +121,7 @@ try {
       summary.clipped,
       summary.broken,
       summary.contrast,
+      summary.cvdContrast,
       errors.length,
     )
   }
@@ -259,7 +263,10 @@ try {
     JSON.stringify({ summary, sources, selections, copies, samples, errors }, null, 2),
   )
   assert.equal(summary.frames, 648)
-  assert.equal(summary.overlaps + summary.clipped + summary.broken + summary.contrast, 0)
+  assert.equal(
+    summary.overlaps + summary.clipped + summary.broken + summary.contrast + summary.cvdContrast,
+    0,
+  )
   assert.ok(summary.minContrast >= 4.5)
   assert.deepEqual(errors.slice(0, 5), [])
   for (const { selected, pixels } of selections) {

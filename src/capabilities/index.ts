@@ -152,7 +152,7 @@ function manim(id: string, summary: string, signatures: Record<string, string>):
     signatures,
   }
 }
-const primitives = [
+const primitives: CapabilityEntry[] = [
   manim(
     "scenes",
     "Camera tracks, inset loupes and matrix animations",
@@ -271,6 +271,22 @@ const primitives = [
       "Component-matched optical morphing",
     ],
   ]),
+  {
+    id: "layout:configuration",
+    module: "lyranim/layout",
+    exports: ["solveConfiguration"],
+    summary: "Fit labelled geometry to a phone viewport",
+    signatures: {
+      solveConfiguration: "(frame: TemporalFrame, options?: ConfigurationOptions) => Configuration",
+    },
+  },
+  {
+    id: "layout:cvd",
+    module: "lyranim/layout",
+    exports: ["cvdContrast"],
+    summary: "Contrast for deuteranopia and protanopia",
+    signatures: { cvdContrast: "(foreground: Hex, background: Hex) => CvdContrast" },
+  },
   ...rows("lyranim/layout", [
     [
       "layout:collisions",
@@ -306,6 +322,28 @@ const primitives = [
       "Analytic number theory figures",
     ],
   ]),
+  {
+    id: "discrete:steps",
+    module: "lyranim/discrete",
+    exports: ["DPTable", "diffTree", "TreeStepDiff"],
+    summary: "Dynamic programming and labelled tree edits",
+    signatures: {
+      DPTable: "(tables: Array<Table>, options?: TableOptions) => Redraw",
+      diffTree: "(before: Tree, after: Tree) => TreeDiff",
+      TreeStepDiff: "(trees: Array<Tree>, options?: Steps) => Redraw",
+    },
+  },
+  {
+    id: "model:locus",
+    module: "lyranim/models",
+    exports: ["Locus", "InvariantMeter"],
+    tape: { model: "locus" },
+    summary: "Scrub or drag a sampled locus and compare a measurement with its target",
+    signatures: {
+      Locus: "(options: LocusOptions) => LyranimTapeV1",
+      InvariantMeter: "(value: number, options: Meter) => TextItem",
+    },
+  },
   ...rows("lyranim/discrete", [
     [
       "discrete:graphs",
@@ -734,6 +772,12 @@ const linterRules: LinterRule[] = [
   },
   { id: "broken", severity: "error", summary: "Formula fails bounded KaTeX parsing", threshold: 0 },
   {
+    id: "cvd-contrast",
+    severity: "error",
+    summary: "Low text contrast under deuteranopia or protanopia (3 for large text)",
+    threshold: 4.5,
+  },
+  {
     id: "contrast",
     severity: "error",
     summary: "Text below WCAG AA contrast in either theme",
@@ -852,9 +896,28 @@ const mcpToolSchemas: MCPToolSchema[] = [
           required: ["start", "duration"],
           properties: { start: seconds, duration: { type: "number", exclusiveMinimum: 0 } },
         },
-        type: { type: "string", enum: ["olympiad", "inequality", "lattice"] },
+        type: { type: "string", enum: ["olympiad", "inequality", "lattice", "locus"] },
       },
       anyOf: [
+        {
+          type: "object",
+          required: ["points"],
+          properties: {
+            type: { enum: ["locus"] },
+            label: { type: "string", maxLength: 256 },
+            points: { type: "array", items: vector(2), minItems: 2, maxItems: 4096 },
+            meter: {
+              type: "object",
+              required: ["target"],
+              properties: {
+                target: { type: "number" },
+                tolerance: { type: "number", minimum: 0 },
+                at: vector(2),
+                values: { type: "array", minItems: 2, maxItems: 4096, items: { type: "number" } },
+              },
+            },
+          },
+        },
         {
           type: "object",
           required: ["construction"],

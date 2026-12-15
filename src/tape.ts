@@ -1,3 +1,5 @@
+import { DPTable, TreeStepDiff, stepIndex, type StepSource } from "./discrete/steps.js"
+import { validPoint, validId } from "./guards.js"
 import { validateStructure } from "./science/molecules.js"
 import { validateProbability } from "./science/probability.js"
 import { validateRouting } from "./science/attention.js"
@@ -141,6 +143,8 @@ export type Primitive = Dot | Path | TextItem | Link
 export type Redraw = Base & {
   kind: "redraw"
   frames: Primitive[][]
+  /** Hold one complete snapshot per interval without interpolating cells or edges. */
+  discrete?: boolean
   slider?: string
   range: XY
   timing: Timing
@@ -344,10 +348,9 @@ export function drawnPath(p: Path, k: number, offset: XY = [0, 0]): PathGeometry
 }
 export function redrawFrame(x: Redraw, t: number, params: Record<string, number>) {
   const [a, b] = x.range
-  const k =
-    x.slider && a !== b && Object.hasOwn(params, x.slider)
-      ? clamp((params[x.slider] - a) / (b - a))
-      : clamp(progress(t, x.timing))
+  const manual = !!x.slider && a !== b && Object.hasOwn(params, x.slider)
+  const k = manual ? clamp((params[x.slider!] - a) / (b - a)) : clamp(progress(t, x.timing))
+  if (x.discrete) return x.frames[stepIndex(x.frames.length, k, manual)]
   const index = (x.frames.length - 1) * k,
     i = Math.floor(index),
     f = index - i
@@ -385,9 +388,6 @@ export function redrawFrame(x: Redraw, t: number, params: Record<string, number>
     return p
   })
 }
-function validPoint(p: unknown): p is XY {
-  return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
-}
 function validGeometry(p: PathGeometry) {
   return (
     !!p &&
@@ -418,9 +418,6 @@ function validBounds(b: unknown) {
 }
 function unitInterval(x: number) {
   return Number.isFinite(x) && x >= 0 && x <= 1
-}
-function validId(id: unknown) {
-  return typeof id === "string" && /^[a-zA-Z][\w-]{0,79}$/.test(id)
 }
 function timing(c: Timing) {
   if (
@@ -582,6 +579,29 @@ function validate(item: Item, nested = false) {
           throw Error("Invalid 3D camera")
     }
     switch (m.type) {
+      case "locus": {
+        const v = m.meter
+        if (
+          !Array.isArray(m.points) ||
+          m.points.length < 2 ||
+          m.points.length > 4096 ||
+          !m.points.every(validPoint) ||
+          (m.slider !== undefined && !validId(m.slider)) ||
+          (m.label !== undefined &&
+            (typeof m.label !== "string" || !m.label || m.label.length > 256)) ||
+          (v !== undefined &&
+            (!v ||
+              !Number.isFinite(v.target) ||
+              (v.tolerance !== undefined && !(v.tolerance >= 0 && Number.isFinite(v.tolerance))) ||
+              (v.at !== undefined && !validPoint(v.at)) ||
+              (v.values !== undefined &&
+                (!Array.isArray(v.values) ||
+                  v.values.length !== m.points.length ||
+                  !v.values.every(Number.isFinite)))))
+        )
+          throw Error("Invalid locus")
+        break
+      }
       case "olympiad":
         if (
           !["euler", "symmedian", "radical", "inversion", "cyclic", "convex"].includes(
@@ -851,7 +871,12 @@ function validate(item: Item, nested = false) {
   }
   if (item.kind === "redraw") {
     timing(item.timing)
-    if (!validPoint(item.range) || !item.frames.length || item.frames.length > 10001)
+    if (
+      !validPoint(item.range) ||
+      !item.frames.length ||
+      item.frames.length > 10001 ||
+      (item.discrete !== undefined && typeof item.discrete !== "boolean")
+    )
       throw Error("Invalid redraw track")
     for (const frame of item.frames) for (const p of frame) validate(p, true)
   }
@@ -969,7 +994,8 @@ export function parseTape(input: unknown): LyranimTapeV1 {
     }
   }
   let last = -1
-  for (const b of t.blocks) {
+  let blocks: Block[] | undefined
+  for (const [index, b] of t.blocks.entries()) {
     if (
       !b.id ||
       typeof b.id !== "string" ||
@@ -989,7 +1015,31 @@ export function parseTape(input: unknown): LyranimTapeV1 {
     ids.add(b.id)
     last = b.start
     if (b.items.length > 100000) throw Error("Too many items")
-    for (const item of b.items) validate(item)
+    let expanded: Item[] | undefined
+    for (let j = 0; j < b.items.length; j++) {
+      let item = b.items[j]
+      if (item.kind === "redraw" && "steps" in item) {
+        const { steps, ...base } = item as Redraw & { steps: StepSource }
+        if (
+          item.frames !== undefined ||
+          !steps ||
+          Object.hasOwn(steps, "tables") === Object.hasOwn(steps, "trees")
+        )
+          throw Error("Invalid steps")
+        item = {
+          ...base,
+          ...("tables" in steps ? DPTable(steps.tables, steps) : TreeStepDiff(steps.trees, steps)),
+        }
+        ;(expanded ??= b.items.slice())[j] = item
+      }
+      validate(item)
+      if (item.kind === "model" && item.model.type === "locus") {
+        const { slider } = item.model
+        if (slider && !t.sliders?.some((s) => s.name === slider && s.min === 0 && s.max === 1))
+          throw Error("Expected a unit slider")
+      }
+    }
+    if (expanded) (blocks ??= t.blocks.slice())[index] = { ...b, items: expanded }
     const camera = (p: CameraPose) => validPoint(p.center) && p.zoom > 0 && Number.isFinite(p.zoom)
     const l = b.loupe
     if (
@@ -1034,7 +1084,7 @@ export function parseTape(input: unknown): LyranimTapeV1 {
       throw Error("Invalid slider")
     names.add(x.name)
   }
-  return t
+  return blocks ? { ...t, blocks } : t
 }
 export async function tapeBytes(t: LyranimTapeV1) {
   return (

@@ -1,3 +1,5 @@
+import { traceFrame, type LocusSpec } from "./locus.js"
+export { Locus, InvariantMeter, type LocusSpec, type LocusOptions, type Meter } from "./locus.js"
 import { type Constructive, constructiveFrame } from "./constructive.js"
 export type { Constructive } from "./constructive.js"
 import { type MoleculeModel, molecularFrame } from "./science/molecules.js"
@@ -66,6 +68,7 @@ let ringMesh: Face[] | undefined,
 export type Model = Reactive &
   (
     | Constructive
+    | LocusSpec
     | MoleculeModel
     | ProbabilityModel
     | AttentionModel
@@ -161,6 +164,8 @@ export function expandModel(
   const xy = ([x, y]: XY): XY => [c[0] + s * x, c[1] - s * y]
   const out: Primitive[] = []
   switch (m.type) {
+    case "locus":
+      return traceFrame(m, k)
     case "olympiad":
     case "inequality":
     case "lattice":

@@ -19,7 +19,9 @@ export async function auditTapes(
     "pacing-dead-air": 0,
     "cognitive-density": 0,
     "micro-flash": 0,
+    "cvd-contrast": 0,
   }
+  const minCvdContrast = { deuteranopia: 21, protanopia: 21 }
   const phoneChecks = { 320: 0, 390: 0 }
   const findings = []
   for (const base of tapes)
@@ -93,6 +95,18 @@ export async function auditTapes(
         for (const e of x.effects ?? []) checkpoints(e)
         if (x.kind === "redraw") {
           checkpoints(x.timing)
+          if (x.discrete && x.frames.length > 1) {
+            const step = x.timing.duration / x.frames.length
+            for (let i = 0; i < x.frames.length; i++) {
+              const a = x.timing.start + i * step
+              times.add(a).add(a + step / 2)
+              flash(
+                i ? Math.max(first, a) : first,
+                i + 1 === x.frames.length ? last : Math.min(last, a + step),
+                "step " + (i + 1),
+              )
+            }
+          }
           for (const frame of x.frames)
             for (const primitive of frame) inspect(primitive, start, end)
         }
@@ -229,6 +243,16 @@ export async function auditTapes(
           if (width !== 960) phoneChecks[width] += result.reports.length
           for (const r of result.reports) {
             minContrast = Math.min(minContrast, r.minContrast)
+            for (const vision in minCvdContrast)
+              minCvdContrast[vision] = Math.min(minCvdContrast[vision], r.minCvdContrast[vision])
+            for (const finding of r.cvdContrast)
+              issues.push({
+                rule: "cvd-contrast",
+                time: r.time,
+                width,
+                slider: r.slider,
+                ...finding,
+              })
             if (width !== 960 && (r.overlaps.length || r.clipped.length))
               issues.push({ rule: "phone-320-legibility", ...r })
             for (const k in totals)
@@ -264,6 +288,7 @@ export async function auditTapes(
     findings,
     peakGzipBytes: peak,
     minContrast: +minContrast.toFixed(2),
+    minCvdContrast,
     browserErrors: session.errors.length - startErrors,
   }
 }

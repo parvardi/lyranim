@@ -1,3 +1,8 @@
+import { type XY, mix, round, arc } from "../math.js"
+import { barriers, solveConfiguration } from "../layout/index.js"
+import { DPTable, TreeStepDiff, type Tree, type StepSource } from "../discrete/steps.js"
+import { Locus } from "../locus.js"
+import { type Redraw, type Item, type Primitive, text, tex, path, dotAt } from "../tape.js"
 import type { Constructive } from "../models.js"
 import type { LyranimTapeV1 } from "../tape.js"
 import type { StudioTemplate } from "./index.js"
@@ -65,14 +70,14 @@ function tikz(
 export function study(
   id: string,
   title: string,
-  block: Partial<LyranimTapeV1["blocks"][number]> & {
-    items: LyranimTapeV1["blocks"][number]["items"]
+  block: Omit<Partial<LyranimTapeV1["blocks"][number]>, "items"> & {
+    items: (Item | { kind: "redraw"; steps: StepSource })[]
   },
   duration: number,
   domain: StudioTemplate["domain"] = "linear",
   sliders?: LyranimTapeV1["sliders"],
 ): StudioTemplate {
-  const tape: LyranimTapeV1 = {
+  const tape = {
     version: 1,
     title,
     duration,
@@ -82,7 +87,145 @@ export function study(
   return { id, title, lang: "tape", domain, source: JSON.stringify(tape) }
 }
 
+function labelled(): StudioTemplate {
+  const [a, b, c]: XY[] = [
+    [237, 91],
+    [96, 420],
+    [520, 364],
+  ]
+  const points: XY[] = [a, b, c, mix(b, c, 0.5), mix(c, a, 0.5), mix(a, b, 0.5), [853 / 3, 875 / 3]]
+  const segments = [
+    ...barriers([a, b, c], 3, true),
+    ...points.slice(0, 3).map((p, i) => ({ a: p, b: points[3 + i], radius: 1.5 })),
+  ]
+  const solution = solveConfiguration({
+    labels: points.map((anchor) => ({ anchor, w: 31, h: 38 })),
+    ink: segments,
+    fixed: [{ x: 565, y: 84, w: 365, h: 360 }],
+  })
+  if (solution.violations.length) throw Error("Unresolved median labels")
+  const pos = (p: XY): XY => [round(p[0]), round(p[1])]
+  const items: Primitive[] = [
+    text("Triangle medians", [735, 165], { family: "serif", size: 33 }),
+    tex("AG:GD=2:1", [735, 261], { size: 36, color: "amber" }),
+    text("D is the midpoint of BC.", [735, 349], { size: 23 }),
+    ...solution.ink.map(({ a, b }, i) =>
+      path([pos(a), pos(b)], { color: i < 3 ? "cyan" : "muted", width: 3 }),
+    ),
+  ]
+  solution.boxes.forEach(({ x, y, w, h }, i) =>
+    items.push(
+      dotAt(pos(solution.anchors[i]), { color: i === 6 ? "amber" : "cyan" }),
+      tex("ABCDEFG"[i], pos([x + w / 2, y + h / 2]), {
+        size: 30,
+        color: i === 6 ? "amber" : "ink",
+        effects: [{ kind: "write", duration: 0.45, start: 0.55 * i }],
+      }),
+    ),
+  )
+  return study("fit-labels", "Fitting seven point labels", { items }, 4.5, "geometry")
+}
+function chords(): StudioTemplate {
+  const title = "Radius along a chord"
+  const tape = Locus({
+    title,
+    points: [
+      [-1, 0],
+      [0, 1],
+      [1, 0],
+    ],
+    label: "P",
+    duration: 8,
+    center: [286, 372],
+    scale: 197,
+    meter: { target: 1, tolerance: 0.1, at: [714, 273] },
+  })
+  tape.blocks[0].items.push(
+    path(
+      arc([286, 372], 197, -Math.PI, Math.PI, 32).map(([x, y]): XY => [
+        Math.round(x),
+        Math.round(y),
+      ]),
+      { width: 1.8, color: "muted", dash: "4 6" },
+    ),
+    dotAt([286, 372], { color: "muted" }),
+    tex("O", [286, 411]),
+    text(title, [714, 134], { family: "serif", size: 32 }),
+    tex("\\Delta=OP-1", [714, 201], { size: 28 }),
+    text("Drag P along the chords.", [714, 363], { size: 25 }),
+  )
+  return { id: "locus", title, domain: "geometry", lang: "tape", source: JSON.stringify(tape) }
+}
+function steps(id: string, title: string, data: StepSource, caption: Primitive) {
+  // Check the snapshots at build time. Keep the table values / node IDs
+  // editable in Studio instead of copying the strokes into each frame.
+  const track: Redraw =
+    "tables" in data ? DPTable(data.tables, data) : TreeStepDiff(data.trees, data)
+  return study(
+    id,
+    title,
+    {
+      items: [
+        { kind: "redraw", steps: data },
+        text(title, [480, 74], { size: 36, family: "serif" }),
+        caption,
+      ],
+    },
+    track.timing.duration,
+    "linear",
+    [{ name: "step", min: 0, max: track.frames.length - 1, step: 1, value: 0 }],
+  )
+}
+function routes() {
+  const rows: (number | null)[][] = [
+    [1, 1, 1, 1],
+    [1, null, null, null],
+    [1, null, null, null],
+  ]
+  const snapshots = [structuredClone(rows)]
+  for (let i = 1; i < 3; i++)
+    for (let j = 1; j < 4; j++) {
+      rows[i][j] = rows[i - 1][j]! + rows[i][j - 1]!
+      snapshots.push(structuredClone(rows))
+    }
+  return steps(
+    "dp",
+    "Counting grid paths",
+    { tables: snapshots, slider: "step", cell: [111, 78] },
+    tex("N_{i,j}=N_{i-1,j}+N_{i,j-1}", [480, 455], { size: 31, color: "cyan" }),
+  )
+}
+function rotation() {
+  const root: Tree = [
+    { id: "2", at: [310, 160] },
+    { id: "3", at: [480, 270], parent: "2" },
+  ]
+  const third: Tree[number] = { id: "4", parent: "3", at: [650, 380] }
+  return steps(
+    "tree-steps",
+    "A left rotation",
+    {
+      trees: [
+        root,
+        [...root, third],
+        [
+          { id: "3", at: [480, 160] },
+          { id: "2", at: [310, 306], parent: "3" },
+          { ...third, at: [650, 306] },
+        ],
+      ],
+      interval: 1.5,
+      slider: "step",
+    },
+    text("Double rims mark a change.", [480, 465], { size: 24 }),
+  )
+}
+
 export const constructions: StudioTemplate[] = [
+  chords(),
+  labelled(),
+  routes(),
+  rotation(),
   study(
     "inset",
     "A moving magnifier",

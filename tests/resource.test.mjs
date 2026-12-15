@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
+import ts from "typescript"
 import { decode, encode } from "../scripts/text-resource.mjs"
 
 test("CLI assets • deterministic binary round trips and integrity checks", () => {
@@ -23,16 +24,29 @@ test("CLI assets • deterministic binary round trips and integrity checks", () 
   assert.throws(() => decode(Buffer.from([4, 0, 1])))
 })
 
-test("CLI assets • restore every byte of the AST-checked reader and five Studio files", () => {
+test("CLI assets • restore every byte of the CLI, AST-checked reader and five Studio files", () => {
   const read = (name) => readFileSync("dist/" + name)
   assert.deepEqual(decode(read("manim.py.bin")), read("manim.py"))
-  const studio = decode(read("studio.bin"))
-  assert.deepEqual(studio, read("studio.json"))
+  assert.deepEqual(decode(read("commands.bin")), read("commands.js"))
+  const studio = read("studio.json")
+  const bundled = new Set()
+  function visit(n) {
+    if (ts.isStringLiteral(n)) bundled.add(n.text)
+    else ts.forEachChild(n, visit)
+  }
+  visit(ts.createSourceFile("commands.js", read("commands.js").toString(), ts.ScriptTarget.ESNext))
+  for (const [path, body] of Object.entries(JSON.parse(studio))) {
+    assert.ok(bundled.has(path), path)
+    assert.ok(bundled.has(body), path + " differs in the packaged CLI")
+  }
   assert.deepEqual(
     Object.keys(JSON.parse(studio)),
     ["index.html", "studio.css", "app.js", "worker.js", "sandbox.html"].map(
       (name) => "./studio/" + name,
     ),
   )
-  assert.doesNotMatch(read("index.js").toString(), /studio\.bin|manim\.py\.bin|node:crypto/)
+  assert.doesNotMatch(
+    read("index.js").toString(),
+    /commands\.bin|studio\.bin|manim\.py\.bin|node:crypto|node:module/,
+  )
 })

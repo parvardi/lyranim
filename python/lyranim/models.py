@@ -39,6 +39,9 @@ __all__ = [
     "triangle",
     "olympiad",
     "constructive_frame",
+    "Locus",
+    "InvariantMeter",
+    "locus",
     "inequality",
     "lattice",
     "walk",
@@ -422,8 +425,55 @@ def lattice(modulus: int) -> Spec:
     return {"type": "lattice", "modulus": modulus}
 
 
+def locus(points, *, meter=None, label=None):
+    """A piecewise linear locus. Without values the meter uses distance to the origin."""
+    from copy import deepcopy
+    from .validate import _model
+
+    spec = _opt(dict(type="locus", points=[_xy(p) for p in points]), meter=deepcopy(meter), label=label)
+    _model(dict(spec, center=[0, 0], scale=1, timing=dict(start=0, duration=1)), "locus")
+    return spec
+
+
+def Locus(points, *, meter=None, label=None, center=(480, 240), scale=150, duration=6, title="Locus"):
+    """Return the complete slider-enabled tape for an inline locus."""
+    from .validate import validate_tape
+
+    spec = locus(points, meter=meter, label=label)
+    spec.update(
+        center=_xy(center), scale=scale, slider="u", timing=dict(start=0, duration=duration, ease="linear")
+    )
+    return validate_tape(
+        dict(
+            version=1,
+            title=title,
+            duration=duration,
+            sliders=[dict(name="u", min=0, max=1, step=0.01, value=0)],
+            blocks=[dict(id="locus", height=540, start=0, items=[dict(kind="model", model=spec)])],
+        )
+    )
+
+
+def InvariantMeter(value, *, target, tolerance=1e-6, at=(480, 490)):
+    """Compare the unrounded value to its target. Display four decimal places."""
+    import re
+    from ._manim import _decimal
+    from ._num import numeric_text
+    from .scene import _number
+
+    def number(text):
+        return re.sub(r"e\+?(-?\d+)$", r"\\times10^{\1}", text)
+
+    if _number(tolerance) < 0:
+        raise ValueError("Invalid tolerance")
+    ok = abs(_number(value) - _number(target)) <= tolerance
+    digits = _decimal(value, 4) if abs(value) < 1e21 else numeric_text(value)
+    formula = number(digits) + r"\quad |\Delta|" + (r"\le " if ok else ">") + number(numeric_text(tolerance))
+    return dict(kind="tex", value=formula, at=_xy(at), size=30, color="emerald" if ok else "coral")
+
+
 def constructive_frame(m: Spec, t: float, *, params=None, points=None) -> List[Spec]:
-    """Expand one of the three constructive models at an absolute time in seconds."""
+    """Expand a constructive model at an absolute time in seconds."""
     from . import geometry as g
     from .export import _progress, _clamp
     from .validate import _model
@@ -443,6 +493,43 @@ def constructive_frame(m: Spec, t: float, *, params=None, points=None) -> List[S
 
     def dot(p, color, **opts):
         return dict(kind="dot", at=p, color=color, **opts)
+
+    if m["type"] == "locus":
+        v = m["points"]
+        k = u * (len(v) - 1)
+        i = min(len(v) - 2, math.floor(k))
+        p = g._mix(v[i], v[i + 1], k - i)
+        tip = xy(*p)
+        trail = [xy(*q) for q in v[: i + 1]]
+        if k > i:
+            trail.append(tip)
+        out = [path([xy(*q) for q in v], "muted", 2, dash="5 7")]
+        meter = m.get("meter")
+        if meter and "values" not in meter:
+            out.append(path([center, tip], "amber", 2, dash="8 5"))
+        if m.get("label"):
+            out.append(
+                dict(
+                    kind="tex",
+                    value=m["label"],
+                    at=tip,
+                    size=27,
+                    gap=14,
+                    prefer="auto",
+                    color="amber",
+                    normal=g._sub(tip, center),
+                )
+            )
+        if len(trail) > 1:
+            out.append(path(trail, "cyan", 4))
+        props = dict(id=m["slider"], draggable=True, constrained=True) if m.get("slider") else {}
+        out.append(dot(tip, "amber", radius=9, **props))
+        if meter:
+            opts = {k: meter[k] for k in ("target", "tolerance", "at") if k in meter}
+            vals = meter.get("values")
+            value = vals[i] + (vals[i + 1] - vals[i]) * (k - i) if vals else g._norm(p)
+            out.append(InvariantMeter(value, **opts))
+        return out
 
     if m["type"] == "inequality":
         v = m["samples"]

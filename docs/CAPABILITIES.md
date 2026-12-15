@@ -61,18 +61,22 @@ Add the entry in `src/capabilities/index.ts` in the same change as the export.
 | `pacing-dead-air` | More than 2.5 seconds pass without a changed rendered frame, highlight or cue. Mark an intentional reading beat with an authored timeline cue. |
 | `cognitive-density` | More than 20 simultaneous label equivalents or over 33% of stage area in label boxes. A box at most 64 × 40 counts as half. |
 | `micro-flash` | A highlight or transient reveal is visible for less than 350 ms. A short entrance that stays visible can still be read. |
+| `cvd-contrast` | Label or formula contrast falls below 4.5 after simulating deuteranopia or protanopia. The limit is 3 for items sized at least 24 logical pixels. |
+
+`player.audit()` returns per-frame `cvdContrast` findings with `vision`, `label`, `ratio` and `limit`. The CLI includes the time, width and slider stop. Both report `minCvdContrast` by simulation. The check uses the same local field and polygon fills as the ordinary text contrast check and includes colored KaTeX spans. `cvdContrast(foreground, background)` accepts two `#rrggbb` strings. It transforms linear RGB with the full-severity [Machado, Oliveira and Fernandes model](https://doi.org/10.1109/TVCG.2009.113), clips the three channels, then compares relative luminance. See the [matrix constants](https://rdrr.io/cran/palettecore/src/R/cvd.R). This is a text simulation. Pair color-coded diagram changes with labels or shape cues.
 
 These are sampling and layout checks. They cannot certify perception, prove a theorem, or cover arbitrary combinations of sliders and every drag trajectory. Crossing construction lines are valid geometry. A stroke through a visible label is a collision.
 
 ## Constructive models
 
-For each `studioTemplates` entry with `source`, parse the supplied JSON or compile its TikZ directly. `titles` disambiguates individual exports such as `invertCircle` and `circleInversion`. The `lyranim_constructive_model` schema describes the input to `model`. Use a normalized parameter 0–1 controlled by `timing` or a `slider`. Model centres and scale are screen pixels. Coordinates inside the models use positive y up.
+For each `studioTemplates` entry with `source`, call `parseTape(source)` for a tape or `fromTikz(source)` for TikZ. The [snapshot forms](API.md#snapshot-edits) expand at this boundary. The `fit-labels`, `dp`, `tree-steps` and `locus` entries demonstrate layout, table edits, a tree rotation and a slider-linked meter. `titles` disambiguates individual exports such as `invertCircle` and `circleInversion`. The `lyranim_constructive_model` schema describes the input to `model`. Use a normalized parameter 0–1 controlled by `timing` or a `slider`. Model centres and scale are screen pixels. Coordinates inside the models use positive y up.
 
 | Type | Data and interpretation |
 | --- | --- |
 | `olympiad` | `construction` selects `euler`, `symmedian`, `radical`, `inversion`, `cyclic` or `convex`. A named `handle` for the last two enables dragging A. Cyclic motion projects onto the allowed arc with a 0.28 radian gap. A turn reversal or degenerate convex drag is rejected. The measured label solver reserves dots and strokes. The Euler line is indeterminate when the circumcentre and orthocentre coincide. |
 | `inequality` | Supply 2–4096 finite `[x, lower, upper]` samples in strictly increasing x order with lower ≤ upper. The shaded band uses piecewise-linear interpolation, so ordering persists between these knots. It makes no claim about an unsampled function. |
 | `lattice` | Integer `modulus` from 2 through 120. The Hasse edges connect a divisor to its immediate divisors. The selected residue is `round((modulus - 1) u)`. Gold shows common divisors and the readout gives the gcd. |
+| `locus` | Supply `points` as a chain of 2–4096 coordinates. Optional `label` names the handle. The optional `meter` requires `target`. Its `values` array, if supplied, must match the number of points. See [measurement and interpolation](API.md#locus-and-invariant-meter). |
 
 ## Optional TikZ compilers
 

@@ -1,3 +1,5 @@
+import { stepIndex } from "../discrete/steps.js"
+import { traceParameter } from "../locus.js"
 import { Circle, dragVertex } from "../geometry/index.js"
 import { phaseDragBounds } from "../science/phase.js"
 import { cameraAt } from "./snapshot.js"
@@ -263,20 +265,28 @@ export function player(
   })
   const observer = new ResizeObserver(resize)
   observer.observe(viewport)
+  function binding(block: Block, name: string) {
+    return block.items.find((p) =>
+      p.kind === "model"
+        ? p.model.slider === name
+        : p.kind === "field"
+          ? p.evolution?.slider === name
+          : p.kind === "redraw" && p.slider === name,
+    )
+  }
   function setSlider(name: string, value: number, animate = playing) {
     const x = tape.sliders?.find((x) => x.name === name)
     if (!x || !Number.isFinite(value)) throw Error("Invalid slider")
-    const goal = clamp(value, x.min, x.max)
-    if (animate && playing) {
+    const item = binding(tape.blocks[active()], name)
+    const stepped = item?.kind === "redraw" && item.discrete
+    const goal = clamp(
+      stepped ? Math.round((value - x.min) / x.step) * x.step + x.min : value,
+      x.min,
+      x.max,
+    )
+    if (animate && playing && !stepped) {
       let motion = sliding.get(name)
       if (!motion) {
-        const item = tape.blocks[active()].items.find((p) =>
-          p.kind === "model"
-            ? p.model.slider === name
-            : p.kind === "field"
-              ? p.evolution?.slider === name
-              : p.kind === "redraw" && p.slider === name,
-        )
         const sample = (s: number) =>
           store.params[name] ??
           (item?.kind === "model"
@@ -434,18 +444,19 @@ export function player(
       !controls || !ranges.some(({ x }) => !x.blockId || x.blockId === tape.blocks[index].id)
     for (const { x, range, output } of ranges) {
       range.parentElement!.hidden = !!x.blockId && x.blockId !== tape.blocks[index].id
-      const p = tape.blocks[index].items.find(
-        (p) =>
-          (p.kind === "model" && p.model.slider === x.name) ||
-          (p.kind === "redraw" && p.slider === x.name) ||
-          (p.kind === "field" && p.evolution?.slider === x.name),
-      )
+      const p = binding(tape.blocks[index], x.name)
       const v =
         store.params[x.name] ??
         (p?.kind === "model"
           ? modelValue(p.model, time, store.params)
           : p?.kind === "redraw"
-            ? lerp(p.range[0], p.range[1], progress(time, p.timing))
+            ? p.discrete
+              ? lerp(
+                  ...p.range,
+                  stepIndex(p.frames.length, clamp(progress(time, p.timing))) /
+                    Math.max(1, p.frames.length - 1),
+                )
+              : lerp(...p.range, progress(time, p.timing))
             : p?.kind === "field" && p.evolution
               ? progress(time, p.evolution.timing)
               : x.value)
@@ -528,15 +539,18 @@ export function player(
       const item = frame.block.items.find(
         (x) =>
           x.kind === "model" &&
-          (x.model.type === "ode" || x.model.type === "olympiad"
-            ? x.model.handle === id
-            : x.model.type === "triangle" && (x.model.handles ?? ["A", "B", "C"]).includes(id)),
+          (x.model.type === "locus"
+            ? x.model.slider === id
+            : x.model.type === "ode" || x.model.type === "olympiad"
+              ? x.model.handle === id
+              : x.model.type === "triangle" && (x.model.handles ?? ["A", "B", "C"]).includes(id)),
       )
       const m = item?.kind === "model" ? item.model : undefined
       const b =
         m?.type === "ode" ? phaseDragBounds(m) : m?.type === "triangle" ? m.bounds : undefined
       const target: XY = b ? [clamp(p[0], b[0], b[1]), clamp(p[1], b[2], b[3])] : p
-      if (m?.type === "olympiad") {
+      if (m?.type === "locus") setSlider(id, traceParameter(m, p), false)
+      else if (m?.type === "olympiad") {
         const v = expandModel(m, time, store).find(
           (q) => q.kind === "path" && q.closed && q.points.length === 4,
         )

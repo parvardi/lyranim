@@ -6,7 +6,10 @@ and translate literal Manim Community scenes with :func:`from_manim`. The
 package has no dependencies and never executes the code it translates.
 """
 
-from . import geometry, manim, models, plot, proof, science
+from . import geometry, manim, models, plot, proof, science, discrete, layout
+from .discrete import DPTable, TreeStepDiff, diff_tree
+from .layout import cvd_contrast, solve_configuration
+from .models import InvariantMeter, Locus
 from .export import standalone_html, to_tikz, typescript_module
 from .narration import parse_webvtt, to_webvtt, word_offsets
 from .manim import (
@@ -43,6 +46,15 @@ from .validate import TapeError, is_valid_tape, validate_tape
 
 __version__ = "2.3.0"
 __all__ = [
+    "discrete",
+    "layout",
+    "DPTable",
+    "TreeStepDiff",
+    "diff_tree",
+    "cvd_contrast",
+    "solve_configuration",
+    "InvariantMeter",
+    "Locus",
     "MovingCameraScene",
     "ZoomedScene",
     "LinearTransformationScene",
